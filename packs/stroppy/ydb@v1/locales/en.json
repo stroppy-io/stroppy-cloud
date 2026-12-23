@@ -1,0 +1,6 @@
+{
+  "title": "YDB",
+  "about": "Storage and compute nodes of YDB.",
+  "inputs.version": "Version",
+  "metrics.ydb_load": "Node load, %"
+}

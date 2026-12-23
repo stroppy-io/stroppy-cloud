@@ -11,9 +11,9 @@ import (
 func TestLockedLinesOfRun(t *testing.T) {
 	t.Parallel()
 
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 
-	lines := ws.LockedLines("tpcc.star")
+	lines := ws.LockedLines("test.star")
 	require.Len(t, lines, 5)
 
 	require.Equal(t, "platform.calibrate(st.machines)", lines[0].Text)
@@ -39,7 +39,7 @@ func TestLockedLinesOfRun(t *testing.T) {
 func TestLockedLinesNeedRun(t *testing.T) {
 	t.Parallel()
 
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 	require.Empty(t, ws.LockedLines("pack.star"))
 	require.Empty(t, ws.LockedLines("nope.star"))
 

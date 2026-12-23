@@ -258,7 +258,7 @@ components:
       type: object
       required: [test]
       properties:
-        test: { type: string, description: owner/name@vN/<version>/<key> }
+        test: { type: string, description: 'owner/name@X.Y.Z or owner/name@vN' }
         inputs: { type: object, additionalProperties: true }
         profile_id: { type: string, format: uuid }
     StandRun:

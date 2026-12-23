@@ -1,0 +1,4 @@
+{
+  "title": "MaxScale",
+  "about": "A proxy in front of MariaDB that knows which server is the primary."
+}

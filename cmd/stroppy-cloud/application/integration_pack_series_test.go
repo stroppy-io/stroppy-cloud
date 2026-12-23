@@ -16,99 +16,48 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.starlark.net/starlark"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// seriesTexts are the texts the series module owes its step, measure and
-// test, in either language.
-const seriesTexts = `{"steps.run": "run", "measures.m": "m", "tests.x": "x"}`
-
-// stdLatency is the latency series expression of the standard helpers
-// package, loaded from the working tree's packs as a run loads it.
-func stdLatency(t *testing.T, ctx context.Context) string {
+// latencyPick is the latency expression the Metrics tab of the shipped TPC-C
+// opens with, read from the working tree as a run loads it.
+func latencyPick(t *testing.T, ctx context.Context) string {
 	t.Helper()
 
-	root := filepath.Join("..", "..", "..", "packs")
-	std, err := version.ParseModule("stroppy/std@v0")
+	root := filepath.Join("..", "..", "..")
+	module, resolved, err := resolve.Dir(ctx, resolve.DirSource{Root: filepath.Join(root, "packs")}, filepath.Join(root, "tests", "tpcc-server"))
 	require.NoError(t, err)
 
-	files, err := resolve.ReadDir(filepath.Join(root, "stroppy", "std@v0"))
+	evaluated, err := host.New(provider.Builtin(), host.DefaultLimits(), nil).Evaluate(ctx, resolved.Closure, module)
 	require.NoError(t, err)
+	require.NotNil(t, evaluated.Test)
 
-	resolved, err := resolve.Resolve(ctx, resolve.DirSource{Root: root}, std, files, nil)
-	require.NoError(t, err)
-
-	pkg, err := version.ParseModule("acme/series@v0")
-	require.NoError(t, err)
-
-	ver, err := version.Parse("0.1.0")
-	require.NoError(t, err)
-
-	module := map[string]host.File{}
-	for name, content := range map[string]string{
-		"pack.star": `pack(name = "acme/series", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "` + stdVersion(t) + `"}, exports = ["x.star"], locales = "locales")`,
-		"x.star": `
-load("stroppy/std@v0/stroppy.star", "stroppy")
-s_run = step("run", expected = seconds(1))
-m = measure("m", unit = "ms", better = "lower")
-def stand(i, env):
-    return [role("db", count = 1)]
-def run(ctx, i, st):
-    ctx.sleep(seconds(0), step = s_run)
-x = test("x", inputs = [], stand = stand, steps = [s_run], measures = [m], run = run)
-`,
-		"locales/en.json": seriesTexts, "locales/ru.json": seriesTexts,
-	} {
-		file, err := host.NewFile(name, []byte(content))
-		require.NoError(t, err)
-		module[name] = file
+	for _, pick := range evaluated.Test.Metrics {
+		if pick.Key == "latency" {
+			return pick.Expr
+		}
 	}
 
-	resolved.Closure.Put(pkg, ver, module)
+	t.Fatal("the shipped TPC-C opens its metrics without the latency")
 
-	h := host.New(nil, host.DefaultLimits(), nil)
-	evaluated, err := h.Evaluate(ctx, resolved.Closure, pkg)
-	require.NoError(t, err)
-	require.Empty(t, evaluated.Diagnostics, "the series module evaluates")
-
-	loaded, err := h.Load(ctx, resolved.Closure, pkg, "x", map[string]any{})
-	require.NoError(t, err)
-	t.Cleanup(loaded.Stop)
-
-	moduleGlobals, err := loaded.Thread.Load(loaded.Thread, "stroppy/std@v0/stroppy.star")
-	require.NoError(t, err)
-
-	release, err := starlark.Call(loaded.Thread, moduleGlobals["release"], starlark.Tuple{starlark.String("6.6.0")}, nil)
-	require.NoError(t, err)
-
-	latency, err := release.(starlark.HasAttrs).Attr("latency_ms")
-	require.NoError(t, err)
-
-	text, ok := starlark.AsString(latency)
-	require.True(t, ok, "latency_ms is a string, got %s", latency.Type())
-
-	return text
+	return ""
 }
 
-// pushHistogram writes one cumulative sample of a latency histogram for
-// every transaction, at Victoria's own clock: `count` iterations fell in
-// the bucket (1, 10] so far, none below 1.
-func pushHistogram(t *testing.T, base string, txs []string, count int) {
+// pushHistogram writes one cumulative sample of the iteration histogram at
+// Victoria's own clock: `count` iterations fell in the bucket (1, 10] so
+// far, none below 1.
+func pushHistogram(t *testing.T, base string, count int) {
 	t.Helper()
 
-	lines := []string{}
-	for _, tx := range txs {
-		lines = append(lines,
-			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="1",tx_name="%s"} 0`, tx),
-			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="10",tx_name="%s"} %d`, tx, count),
-			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="+Inf",tx_name="%s"} %d`, tx, count),
-		)
+	lines := []string{
+		`stroppy_iteration_duration_bucket{le="1"} 0`,
+		fmt.Sprintf(`stroppy_iteration_duration_bucket{le="10"} %d`, count),
+		fmt.Sprintf(`stroppy_iteration_duration_bucket{le="+Inf"} %d`, count),
 	}
 
 	res, err := http.Post(base+"/api/v1/import/prometheus", "text/plain", strings.NewReader(strings.Join(lines, "\n")+"\n"))
@@ -157,10 +106,9 @@ func querySeries(t *testing.T, base, expr string, want int) []struct {
 	return nil
 }
 
-// The latency source of std answers one series per transaction and rank
-// from a real Victoria, each labelled with its rank and carrying the
-// histogram's quantile: with every iteration in the bucket (1, 10], the
-// rank r is 1 + 9r.
+// The latency pick answers one line per rank from a real Victoria, each
+// labelled with its rank and carrying the histogram's quantile: with every
+// iteration in the bucket (1, 10], the rank r is 1 + 9r.
 func TestIntegrationLatencySeries(t *testing.T) {
 	ctx := context.Background()
 	// A test writes and asks at once: the instance shows samples from a
@@ -170,37 +118,32 @@ func TestIntegrationLatencySeries(t *testing.T) {
 
 	// A rank's rate needs two samples: the histogram at zero, then the same
 	// a few seconds on with the hundred iterations.
-	txs := []string{"new_order", "payment"}
-	pushHistogram(t, base, txs, 0)
+	pushHistogram(t, base, 0)
 
-	expr := stdLatency(t, ctx)
+	expr := latencyPick(t, ctx)
 	time.Sleep(4 * time.Second)
-	pushHistogram(t, base, txs, 100)
+	pushHistogram(t, base, 100)
 
-	series := querySeries(t, base, expr, len(txs)*4)
-	require.Len(t, series, len(txs)*4, "a series per transaction and rank")
+	ranks := map[string]float64{"0.5": 0.5, "0.95": 0.95, "0.99": 0.99}
+	series := querySeries(t, base, expr, len(ranks))
+	require.Len(t, series, len(ranks), "a line per rank")
 
-	ranks := map[string]float64{"0.5": 0.5, "0.9": 0.9, "0.95": 0.95, "0.99": 0.99}
 	seen := map[string]bool{}
 	for _, s := range series {
-		tx, labelled := s.Metric["tx"]
-		require.True(t, labelled, "a series keeps its transaction: %v", s.Metric)
-		require.Contains(t, txs, tx)
-
 		rank, labelled := s.Metric["quantile"]
-		require.True(t, labelled, "a series carries its rank: %v", s.Metric)
+		require.True(t, labelled, "a line carries its rank: %v", s.Metric)
 		require.Contains(t, ranks, rank)
 
 		text, ok := s.Value[1].(string)
 		require.True(t, ok, "the value is a string in Victoria's JSON")
 		value, err := strconv.ParseFloat(text, 64)
 		require.NoError(t, err)
-		require.InDelta(t, 1+9*ranks[rank], value, 0.05, "%s at rank %s", tx, rank)
+		require.InDelta(t, 1+9*ranks[rank], value, 0.05, "rank %s", rank)
 
-		seen[tx+"/"+rank] = true
+		seen[rank] = true
 	}
 
-	require.Len(t, seen, len(txs)*4, "every transaction carries every rank")
+	require.Len(t, seen, len(ranks), "every rank answers")
 }
 
 func TestIntegrationVictoriaFiltersBeforeAggregate(t *testing.T) {

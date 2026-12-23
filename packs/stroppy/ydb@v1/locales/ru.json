@@ -1,0 +1,6 @@
+{
+  "title": "YDB",
+  "about": "Узлы хранения и вычислений YDB.",
+  "inputs.version": "Версия",
+  "metrics.ydb_load": "Загрузка узла, %"
+}

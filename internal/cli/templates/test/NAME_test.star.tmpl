@@ -1,0 +1,10 @@
+load("@testing", "t")
+load("test.star", "{{.Ident}}")
+
+def test_the_report_becomes_the_score():
+    ctx = t.fake_ctx(files = {"/ws/out/report.txt": "Requests per second:    1234.50 [#/sec] (mean)\n"})
+    t.run({{.Ident}}, ctx)
+    t.eq(len(t.calls(ctx, "record")), 1)
+
+def test_the_stand_has_one_server():
+    t.eq(t.stand({{.Ident}}).web.count, 1)

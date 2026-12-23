@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	fixtureTest = "acme/check@v1/1.2.3/smoke"
+	fixtureTest = "acme/check@1.2.3"
 	fixturePin  = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 )
 
@@ -116,10 +116,10 @@ func fixture(tb testing.TB) (run.Run, packages.Release) {
 		{Key: "other", Widget: &abi.Widget{Kind: "stat", Sources: []*abi.Source{{Kind: abi.SrcCEL, Expr: "1 + 2 == 3"}}}},
 	}}
 
-	return r, packages.Release{ClosureSHA256: fixturePin, YankedAt: &end, Tests: []*abi.TestManifest{{
-		Key: "smoke", Module: "acme/check@v1", Pages: map[string]*abi.Widget{abi.SurfaceResults: widget},
+	return r, packages.Release{ClosureSHA256: fixturePin, YankedAt: &end, Test: &abi.TestManifest{
+		Pack: &abi.Manifest{Kind: abi.KindTest, Name: "acme/check", Version: "1.2.3"}, Pages: map[string]*abi.Widget{abi.SurfaceResults: widget},
 		Measures: []abi.MeasureM{{Key: "rate", Unit: "ops", Better: "higher"}, {Key: "latency", Unit: "ms", Better: "lower"}},
-	}}}
+	}}
 }
 
 func TestReadLiveStep(t *testing.T) {
@@ -215,7 +215,7 @@ func TestRenderSet(t *testing.T) {
 	second, stranger, legacy := r, r, run.Run{ID: uuid.New(), TenantID: r.TenantID}
 	second.ID = uuid.New()
 	stranger.ID, stranger.TenantID = uuid.New(), uuid.New()
-	release.Tests[0].Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+	release.Test.Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
 		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
 	}}
 
@@ -257,7 +257,7 @@ func TestRenderRows(t *testing.T) {
 	legacy := run.Run{ID: uuid.New(), TenantID: r.TenantID}
 	deleted := r
 	deleted.ID, deleted.DeletedAt = uuid.New(), &time.Time{}
-	release.Tests[0].Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+	release.Test.Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
 		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
 	}}
 	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
@@ -289,13 +289,13 @@ func TestPicksOfARun(t *testing.T) {
 	t.Parallel()
 
 	blobs := mapBlobs{}
-	words := `{"tests.smoke":"Smoke","metrics.tx":"Transactions per second","smoke/metrics.p95":"Latency p95"}`
+	words := `{"title":"Smoke","metrics.tx":"Transactions per second","metrics.p95":"Latency p95"}`
 	sum := sha256.Sum256([]byte(words))
 	r, release := fixture(t)
 	release.Manifest = &packages.Manifest{Locales: "."}
 	release.Files = map[string]packages.FileInfo{"en.json": {SHA256: hex.EncodeToString(sum[:]), Size: int64(len(words))}}
 	blobs[hex.EncodeToString(sum[:])] = []byte(words)
-	release.Tests[0].Metrics = []abi.PickM{
+	release.Test.Metrics = []abi.PickM{
 		{Key: "tx", Name: "stroppy_transactions_total", Fn: "rate", By: []string{"tx_name"}},
 		{Key: "p95", Expr: "histogram_quantile(0.95, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))"},
 	}
@@ -305,8 +305,8 @@ func TestPicksOfARun(t *testing.T) {
 	picks, err := s.Picks(t.Context(), auth.Actor{}, r.TenantID, r.ID, "en")
 	require.NoError(t, err)
 	require.Equal(t, []Pick{
-		{Key: "tx", Title: "Transactions per second", Source: release.Tests[0].Metrics[0]},
-		{Key: "p95", Title: "Latency p95", Source: release.Tests[0].Metrics[1]},
+		{Key: "tx", Title: "Transactions per second", Source: release.Test.Metrics[0]},
+		{Key: "p95", Title: "Latency p95", Source: release.Test.Metrics[1]},
 	}, picks)
 
 	// A run that is no package run pins no test: there is nothing to pick.
@@ -329,7 +329,7 @@ func TestRenderComparison(t *testing.T) {
 	r, release := fixture(t)
 	second := r
 	second.ID = uuid.New()
-	release.Tests[0].Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "compare_auto"}
+	release.Test.Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "compare_auto"}
 	s, err := New(mapRuns{r.ID: r, second.ID: second}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
@@ -347,7 +347,7 @@ func TestRenderComparison(t *testing.T) {
 	}
 
 	// A page the package declares is rendered as it is.
-	release.Tests[0].Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+	release.Test.Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
 		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
 	}}
 	set, err = s.RenderComparison(ctx, auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, RenderRequest{})
@@ -414,7 +414,7 @@ func TestRenderMeasureSeriesFromMetric(t *testing.T) {
 	t.Parallel()
 
 	r, release := fixture(t)
-	test := release.Tests[0]
+	test := release.Test
 	test.Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
 	test.Pages[abi.SurfaceRow] = &abi.Widget{Kind: "sparkline", Sources: []*abi.Source{
 		{Kind: abi.SrcMeasureSeries, Measure: "rate"},

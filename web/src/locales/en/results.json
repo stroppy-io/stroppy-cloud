@@ -1,23 +1,23 @@
 {
   "packRating": {
-    "title": "Package rankings",
+    "title": "Test rankings",
     "scope": "Scope",
-    "package": "Package",
     "origin": "Hardware source",
     "brought": "Brought hardware",
     "provisioned": "Provisioned hardware",
     "value": "Result",
-    "select": "Select a package",
-    "empty": "No results for this package and filters",
+    "select": "Select a test",
+    "empty": "No results for this test and filters",
     "more": "Load more",
     "aggregate": {
       "best": "Best",
       "median": "Median",
       "latest": "Latest"
     },
-    "guide": "Choose a package to compare runs of the same workload. Each group has its own ranking.",
-    "noPacks": "No packages available in this scope.",
-    "anyOrigin": "Any hardware"
+    "guide": "Choose a test to compare its runs. Each group has its own ranking.",
+    "anyOrigin": "Any hardware",
+    "test": "Test",
+    "noTests": "No tests available in this scope."
   },
   "rating": {
     "title": "Rating",

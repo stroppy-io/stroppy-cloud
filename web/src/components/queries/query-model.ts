@@ -7,7 +7,6 @@ import { z } from 'zod'
 // secrets (`input.<key>`).
 export const PLATFORM_DIMENSIONS = [
   'test',
-  'pack',
   'version',
   'class',
   'hardware',
@@ -210,6 +209,10 @@ function canonical(value: unknown): unknown {
   return out
 }
 
+// The release whose words name a measure: the one behind its latest row.
+export const releaseOf = (measure: Pick<PackQueryMeasure, 'test' | 'version'>) =>
+  `${measure.test}@${measure.version}`
+
 // The words of a release by its address (owner/name@version).
 export type ReleaseWords = ReadonlyMap<string, ReadonlyMap<string, string>>
 
@@ -218,7 +221,7 @@ export type ReleaseWords = ReadonlyMap<string, ReadonlyMap<string, string>>
 // release behind its latest row.
 export function measureOptions(measures: readonly PackQueryMeasure[], releases: ReleaseWords) {
   return measures.map((measure) => {
-    const dictionary = releases.get(measure.pack)
+    const dictionary = releases.get(releaseOf(measure))
     return {
       value: measureKey(measure),
       label: measureLabel(measure.measure, measure.test, dictionary),
@@ -238,7 +241,7 @@ export function measureWords(
 ) {
   return {
     measure: dictionary?.get(`measures.${measure}`) ?? measure,
-    test: dictionary?.get(`tests.${test}`) ?? test,
+    test: dictionary?.get('title') ?? test,
   }
 }
 

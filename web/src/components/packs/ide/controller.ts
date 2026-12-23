@@ -17,6 +17,7 @@ import { snapshotDrafts } from './drafts'
 import type { PackageMount, PackFileSystem } from './fs'
 import { LANGUAGE_ID, LOCKED_LINES, type LockedLine } from './lsp'
 import type { Translate } from './manifest'
+import { manifestFile } from './manifest-file'
 import { type ChangedPath, changedPaths, publishTexts } from './publish'
 import type { LinkState } from './reconnect'
 import { type FindOptions, replaceIn } from './search'
@@ -210,7 +211,7 @@ export class IdeController {
       recent: [],
     }
     if (this.state.groups[0]?.tabs.length === 0) {
-      const first = ['pack.star', ...Object.keys(texts).sort()].find((file) => file in texts)
+      const first = manifestFile(texts) ?? Object.keys(texts).sort()[0]
       if (first) this.state.groups[0] = { tabs: [this.full(first)], active: this.full(first) }
     }
 

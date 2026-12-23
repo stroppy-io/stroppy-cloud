@@ -1,5 +1,5 @@
-// Package resolve builds the pinned closure of a package: minimal version
-// selection over a source of versions, releases only unless a
+// Package resolve builds the pinned closure of a package or a test: minimal
+// version selection over a source of versions, releases only unless a
 // pre-release is named, every file by sha256. The registry (server) and
 // the working tree (CLI) are two sources behind one algorithm.
 package resolve
@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -33,17 +34,20 @@ type Source interface {
 var (
 	// ErrNotFound is a module or version the source does not have.
 	ErrNotFound    = errors.New("not found")
-	errPackNames   = errors.New("pack.star names")
-	errPackVersion = errors.New("pack.star version")
+	errPackNames   = errors.New("the manifest names")
+	errPackVersion = errors.New("the manifest's version")
+	errLoadsTest   = errors.New("is a test: a test is built of packages, not of other tests")
 )
 
-// Result is a resolved package: its closure and its manifest.
+// Result is a resolved module: its closure and its manifest.
 type Result struct {
 	Closure host.Closure
 	Pack    *abi.Manifest
 }
 
-// Resolve pins the package (its own files) and every dependency by MVS:
+// Resolve pins the module (its own files) and every dependency. A test names
+// lines alone and takes the newest release of each; a package names minimal
+// versions, and the closure is selected by MVS:
 // of all minimums asked for a module, the highest is selected, exactly;
 // a pre-release is a minimum only when it is the named one. Dependencies of dependencies are
 // read from their pack.star, so the closure is complete and fixed.
@@ -60,6 +64,12 @@ func Resolve(
 		return nil, err
 	}
 
+	if manifest.Kind == abi.KindTest {
+		if err := takeNewest(ctx, src, manifest.Deps); err != nil {
+			return nil, err
+		}
+	}
+
 	closure := host.Closure{}
 	closure.Put(pkg, ver, files)
 
@@ -74,7 +84,49 @@ func Resolve(
 		return nil, err
 	}
 
+	// A package may ask a higher version of another than the newest a test
+	// took: the manifest names what the closure pins.
+	if manifest.Kind == abi.KindTest {
+		for mod := range manifest.Deps {
+			manifest.Deps[mod] = closure[mod].Version.String()
+		}
+	}
+
 	return &Result{Closure: closure, Pack: manifest}, nil
+}
+
+// takeNewest gives every line of a test's packages its newest version: a
+// release when the line has one, else its newest pre-release.
+func takeNewest(ctx context.Context, src Source, deps map[string]string) error {
+	for _, name := range sortedKeys(deps) {
+		mod, err := version.ParseModule(name)
+		if err != nil {
+			return err
+		}
+
+		versions, err := src.Versions(ctx, mod)
+		if err != nil {
+			return fmt.Errorf("%s: %w", mod, err)
+		}
+
+		if len(versions) == 0 {
+			return fmt.Errorf("%s: %w", mod, ErrNotFound)
+		}
+
+		deps[name] = slices.MaxFunc(versions, func(one, other version.Version) int {
+			if one.IsRelease() != other.IsRelease() {
+				if one.IsRelease() {
+					return 1
+				}
+
+				return -1
+			}
+
+			return one.Compare(other)
+		}).String()
+	}
+
+	return nil
 }
 
 // checkManifest requires pack.star to name the package and its major
@@ -163,6 +215,10 @@ func pin(
 
 	if depManifest.Name != mod.Path() {
 		return fmt.Errorf("%s: %w %s", mod, errPackNames, depManifest.Name)
+	}
+
+	if depManifest.Kind == abi.KindTest {
+		return fmt.Errorf("%s %w", mod, errLoadsTest)
 	}
 
 	raise(minimums, depManifest.Deps)
@@ -319,4 +375,35 @@ func readDir(dir string, module bool) (map[string]host.File, error) {
 	}
 
 	return out, nil
+}
+
+// Dir resolves the package or the test of a directory over the packages of
+// source; the answer names its major line.
+func Dir(ctx context.Context, source Source, dir string) (version.Module, *Result, error) {
+	files, err := ReadDir(dir)
+	if err != nil {
+		return version.Module{}, nil, err
+	}
+
+	manifest, err := host.ReadManifest(ctx, files)
+	if err != nil {
+		return version.Module{}, nil, fmt.Errorf("%s: %w", dir, err)
+	}
+
+	ver, err := version.Parse(manifest.Version)
+	if err != nil {
+		return version.Module{}, nil, err
+	}
+
+	module, err := version.ParseModule(fmt.Sprintf("%s@v%d", manifest.Name, ver.Major))
+	if err != nil {
+		return version.Module{}, nil, err
+	}
+
+	result, err := Resolve(ctx, source, module, files, nil)
+	if err != nil {
+		return version.Module{}, nil, err
+	}
+
+	return module, result, nil
 }

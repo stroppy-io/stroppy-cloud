@@ -5,6 +5,7 @@ import { Icon, Text, Tooltip, useStyles2 } from '@grafana/ui'
 import { barPct, phasePct, stageText } from '@helpers/run-progress'
 import { PHASE_ORDER, phaseIcon } from '@helpers/run-status'
 import { useNow } from '@hooks/useNow'
+import { useStepWords } from '@hooks/useTestWords'
 import { useTranslation } from 'react-i18next'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -52,7 +53,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
 // Phase strip + progress bar shown in the run header: the bar follows the phase labels
 // (`barPct`), the percent is the current phase's (as the run list says it), cancelling has its
 // own label and colour, a workload past its plan says by how much.
-export function RunProgress({ run, compact }: { run: Run; compact?: boolean }) {
+export function RunProgress({ slug, run, compact }: { slug: string; run: Run; compact?: boolean }) {
+  const stepWord = useStepWords(slug, [run])
   const styles = useStyles2(getStyles)
   const { t } = useTranslation()
   const phases = PHASE_ORDER.filter((p) => p !== 'queued' && p !== 'done')
@@ -60,7 +62,7 @@ export function RunProgress({ run, compact }: { run: Run; compact?: boolean }) {
   const live = run.status === 'running' || run.status === 'cancelling'
   const now = useNow(1000, live && run.phase === 'workload')
   const pct = Math.round(barPct(run, phases))
-  const preparing = live ? stageText(run, t, now) : undefined
+  const preparing = live ? stageText(run, t, now, stepWord(run)) : undefined
   const fillClass =
     run.status === 'completed'
       ? styles.fillDone

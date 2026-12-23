@@ -276,7 +276,6 @@ CREATE INDEX tests_workload_idx ON tests (workload_id) WHERE deleted_at IS NULL;
 CREATE TABLE runs (
     id                  uuid        PRIMARY KEY,
     tenant_id           uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    name                text        NOT NULL,
     status              text        NOT NULL DEFAULT 'pending',
     phase               text        NOT NULL DEFAULT 'queued',
     status_reason       text        NOT NULL DEFAULT '',
@@ -286,6 +285,8 @@ CREATE TABLE runs (
     schedule_id         uuid,
     parent_run_id       uuid,
     test_id             uuid        REFERENCES tests (id),
+    -- test_name is the test the run ran (owner/name) without its version;
+    -- '' for a stand operation that runs none.
     test_name           text        NOT NULL DEFAULT '',
     author_id           uuid        REFERENCES profiles (id) ON DELETE SET NULL,
     snapshot            jsonb       NOT NULL,
@@ -326,6 +327,7 @@ CREATE TABLE runs (
     deleted_at          timestamptz
 );
 CREATE INDEX runs_tenant_idx ON runs (tenant_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX runs_test_name_idx ON runs (tenant_id, test_name, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX runs_test_idx ON runs (test_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX runs_live_idx ON runs (status) WHERE deleted_at IS NULL AND status IN ('pending', 'running', 'cancelling');
 CREATE INDEX runs_queue_idx ON runs (tenant_id, created_at) WHERE deleted_at IS NULL AND status = 'pending' AND admitted_at IS NULL;
@@ -506,14 +508,19 @@ CREATE TABLE pipeline_pushes (
 CREATE TABLE pack_packages (
     owner       text        NOT NULL,
     name        text        NOT NULL,
+    -- kind says what it is: a package is a part tests are assembled from, a
+    -- test is what a run runs. Both are published the same way and share one
+    -- space of names.
+    kind        text        NOT NULL DEFAULT 'package',
     tenant_id   uuid        REFERENCES tenants (id) ON DELETE CASCADE,
     created_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (owner, name)
 );
 CREATE INDEX pack_packages_tenant_idx ON pack_packages (tenant_id) WHERE tenant_id IS NOT NULL;
 
--- pack_releases: an immutable version: the manifest as declared, the
--- tests' manifests, the files by sha256 and size, the pinned closure of
+-- pack_releases: an immutable version: the manifest as declared, what the
+-- test declares (NULL for a package), its title and what it says about itself
+-- by language, the files by sha256 and size, the pinned closure of
 -- dependencies, and the yank (a yanked version is not resolved any more;
 -- pinned runs keep working).
 CREATE TABLE pack_releases (
@@ -524,7 +531,9 @@ CREATE TABLE pack_releases (
     prerelease  boolean     NOT NULL DEFAULT false,
     abi         int         NOT NULL,
     manifest    jsonb       NOT NULL,
-    tests       jsonb       NOT NULL DEFAULT '[]'::jsonb,
+    test        jsonb,
+    title       jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    about       jsonb       NOT NULL DEFAULT '{}'::jsonb,
     files       jsonb       NOT NULL,
     closure     jsonb       NOT NULL DEFAULT '{}'::jsonb,
     -- closure_sha256 is the digest of the release's closure document: what a
@@ -590,14 +599,15 @@ CREATE TABLE run_results (
     origin      text        NOT NULL DEFAULT '',
     provider    text        NOT NULL DEFAULT '',
     region      text        NOT NULL DEFAULT '',
-    pack        text        NOT NULL DEFAULT '',
+    -- test is the test the run ran (owner/name), version its release.
     test        text        NOT NULL DEFAULT '',
+    version     text        NOT NULL DEFAULT '',
     recorded_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (run_id, measure, labels)
 );
 CREATE INDEX run_results_measure_idx ON run_results (measure);
 CREATE INDEX run_results_labels_gin ON run_results USING gin (labels jsonb_path_ops);
-CREATE INDEX run_results_pack_idx ON run_results (pack, test, measure);
+CREATE INDEX run_results_test_idx ON run_results (test, measure);
 
 CREATE TABLE presets (
     id uuid PRIMARY KEY,

@@ -4,8 +4,8 @@ import { packWindowLabel } from '@helpers/step-window'
 
 type StepProgressRun = Pick<Run, 'status' | 'summary'>
 type TranslateStage = (
-  key: 'runs.stage.step' | 'runs.progress' | 'runs.pack.stepRemaining' | 'runs.list.overdue',
-  values?: { step?: string; pct?: number; time?: string }
+  key: 'runs.progress' | 'runs.pack.stepRemaining' | 'runs.list.overdue',
+  values?: { pct?: number; time?: string }
 ) => string
 
 function currentPackStep(run: StepProgressRun) {
@@ -37,17 +37,19 @@ export function barPct(run: Run, phases: RunPhase[]): number {
   return ((current + inPhase) / phases.length) * 100
 }
 
-// stageText says what a running package step does ("Step · 45% · 21m to go").
+// stageText says what a running package step does ("Load · 45% · 21m to go").
 // Undefined outside an active step of a live run.
 export function stageText(
   run: StepProgressRun,
   t: TranslateStage,
-  now: number
+  now: number,
+  // The test's name of the step.
+  word?: string
 ): string | undefined {
   if (run.status !== 'running' && run.status !== 'cancelling') return undefined
   const step = currentPackStep(run)
   if (!step) return undefined
-  const parts = [t('runs.stage.step', { step: packWindowLabel(step) })]
+  const parts = [packWindowLabel(step, word)]
   const pct = packStepPercent(run)
   if (pct !== undefined) parts.push(t('runs.progress', { pct: Math.round(pct) }))
   if (step.expected_ms) {

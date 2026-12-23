@@ -142,8 +142,8 @@ fuzz-lsp:
 test-db: tools ## Run integration tests under the race detector (testcontainers Postgres, RustFS, Victoria; fake Graphene; needs Docker)
 	TEMPORAL_DEBUG=1 go test -tags=integration -race ./cmd/... -count=1 -p 1 -timeout=40m
 
-test-stands: ## Bring the stands of std v1 up on real servers in the local Docker (four at a time)
-	go test -tags=stand ./packs/ -run StandsOfStdComeUp -count=1 -parallel=4 -timeout=15m
+test-stands: ## Bring the shipped stands up on real servers in the local Docker and run every load on them
+	go test -tags=stand ./packs/ -run 'StandsComeUp|LoadsRun' -count=1 -parallel=4 -timeout=15m
 
 test: ## Run unit tests (both modules: the server and the pipelines, the LSP conformance included)
 	go test ./... -count=1 -race

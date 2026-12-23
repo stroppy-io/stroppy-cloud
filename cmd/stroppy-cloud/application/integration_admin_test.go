@@ -20,10 +20,10 @@ func TestE2EAdmin(t *testing.T) {
 	root := e.person("root@example.com", "Root")
 	rootTenant := e.tenant(root, slug("ops"))
 	rtok := e.token(root, rootTenant)
-	publishSharedStd(t, e, rtok)
+	publishSharedPart(t, e, rtok)
 	publishFixturePack(t, e, tok, tn.Slug)
 	profileID := e.yandexProfile(tok, tn.Slug)
-	launch := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": profileID, "bind": fixtureBind()}
+	launch := map[string]any{"test": tn.Slug + "/x@0.1.0", "provider_profile_id": profileID, "bind": fixtureBind()}
 	boss := e.person(slug("boss")+"@example.com", "Boss")
 	bossTenant := e.tenant(boss, slug("boss"))
 	btok := e.token(boss, bossTenant)
@@ -187,7 +187,7 @@ func TestE2EAdmin(t *testing.T) {
 		if pub.TenantCreation != "admin_only" || pub.PublicRatingEnabled {
 			t.Fatalf("public config %+v", pub)
 		}
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rating?name=postgres-tpcc", nil, ""), http.StatusNotFound, "not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/rating?name=postgres-tpcc", nil, ""), http.StatusNotFound, "not_found")
 		nobody := e.person(slug("nobody")+"@example.com", "Nobody")
 		e.member(tn, nobody, tenant.RoleMember)
 		ntok := e.token(nobody, tn)

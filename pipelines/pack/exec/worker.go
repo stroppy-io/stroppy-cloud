@@ -164,7 +164,7 @@ func perform(ctx context.Context, req Request) Response {
 
 		// The package's own test run is where its writer learns that no run
 		// could receive it.
-		res.Diagnostics = append(res.Diagnostics, host.ClosureSize(req.Closure)...)
+		res.Diagnostics = append(res.Diagnostics, host.ClosureSize(req.Closure, req.Package)...)
 
 		return Response{OK: testsPassed(res), Test: res}
 	}
@@ -193,12 +193,11 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 		return Response{Refusal: refusalTestAddress, Error: "preview requires a run"}
 	}
 
-	address, err := req.Run.Address()
-	if err != nil {
+	if _, _, err := req.Run.Address(); err != nil {
 		return Response{Refusal: refusalTestAddress, Error: err.Error()}
 	}
 
-	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
+	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, req.Run.Inputs)
 	if err != nil {
 		return previewLoadFailure(err)
 	}
@@ -237,12 +236,11 @@ func roles(ctx context.Context, evaluator *host.Host, req Request) Response {
 		return Response{Refusal: refusalTestAddress, Error: "roles require a run"}
 	}
 
-	address, err := req.Run.Address()
-	if err != nil {
+	if _, _, err := req.Run.Address(); err != nil {
 		return Response{Refusal: refusalTestAddress, Error: err.Error()}
 	}
 
-	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
+	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, req.Run.Inputs)
 	if err != nil {
 		return previewLoadFailure(err)
 	}

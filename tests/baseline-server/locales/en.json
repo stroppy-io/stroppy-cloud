@@ -1,0 +1,17 @@
+{
+  "title": "Baseline on one server",
+  "about": "One short read and write transaction over one table: the simplest load there is.",
+  "inputs.database": "Database",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.pg-noop": "pg-noop",
+  "needs.tps": "the measurement has to finish",
+  "steps.work": "Load and measurement",
+  "ranks.best": "Best result"
+}

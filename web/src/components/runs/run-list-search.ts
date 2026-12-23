@@ -3,7 +3,6 @@ import type { RunListQuery } from '@api/queries/runs'
 import {
   authorParam,
   csvSchema,
-  joinSearch,
   orderSchema,
   refreshSchema,
   secondsToDuration,
@@ -18,7 +17,7 @@ export const RUN_SORT_KEYS = [
   'finished_at',
   'duration',
   'status',
-  'name',
+  'test',
   'provider',
   'trigger',
   'author',
@@ -44,7 +43,8 @@ const runSortSchema = z
 // Search params of /t/$slug/runs — the URL is the only source of truth for filters.
 export const runListSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
-  name: z.string().optional().catch(undefined),
+  // owner/name: every release of the test; owner/name@X.Y.Z: that one.
+  test: z.string().optional().catch(undefined),
   status: z
     .array(z.enum(['pending', 'running', 'cancelling', 'completed', 'failed', 'cancelled']))
     .optional()
@@ -79,7 +79,8 @@ export const RUN_LIST_DEFAULTS = {
 
 export function toRunListQuery(s: RunListSearch): RunListQuery {
   return {
-    search: joinSearch(s.q, s.name),
+    search: s.q?.trim() || undefined,
+    test: s.test,
     status: s.status,
     provider_profile: s.provider,
     trigger: s.trigger,

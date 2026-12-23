@@ -11,7 +11,7 @@ import (
 
 // packRatingQueryOf reads the rating filters; a page reads limit + 1 entries
 // so its meta knows of a next page.
-func packRatingQueryOf(owner, name string, test, rank oas.OptString, origin oas.OptResultOrigin,
+func packRatingQueryOf(owner, name string, rank oas.OptString, origin oas.OptResultOrigin,
 	period oas.OptRatingPeriod, cursor oas.OptString, limit oas.OptInt,
 ) (packrating.Query, int, error) {
 	offset, err := cursorOffset(cursor)
@@ -22,19 +22,19 @@ func packRatingQueryOf(owner, name string, test, rank oas.OptString, origin oas.
 	lim := paging.Of(limit.Or(packrating.DefaultLimit), packrating.DefaultLimit)
 
 	return packrating.Query{
-		Owner: owner, Name: name, Test: test.Or(""), Rank: rank.Or(""), Origin: string(origin.Or("")),
+		Owner: owner, Name: name, Rank: rank.Or(""), Origin: string(origin.Or("")),
 		Period: string(period.Or(oas.RatingPeriod30d)), Limit: lim + 1, Offset: offset,
 	}, lim, nil
 }
 
-// ListPackRating — the tenant's rating of one package line.
-func (h *Handler) ListPackRating(ctx context.Context, params oas.ListPackRatingParams) (*oas.PackRatingPage, error) {
+// ListTestRating — the tenant's rating of one test.
+func (h *Handler) ListTestRating(ctx context.Context, params oas.ListTestRatingParams) (*oas.PackRatingPage, error) {
 	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
 
-	query, limit, err := packRatingQueryOf(params.Owner, params.Name, params.Test, params.Rank, params.Origin,
+	query, limit, err := packRatingQueryOf(params.Owner, params.Name, params.Rank, params.Origin,
 		params.Period, params.Cursor, params.Limit)
 	if err != nil {
 		return nil, err
@@ -45,15 +45,15 @@ func (h *Handler) ListPackRating(ctx context.Context, params oas.ListPackRatingP
 	})
 }
 
-// ListPublicPackRating — the global rating of a system package line.
-func (h *Handler) ListPublicPackRating(ctx context.Context, params oas.ListPublicPackRatingParams) (*oas.PackRatingPage,
+// ListPublicTestRating — the global rating of a system test.
+func (h *Handler) ListPublicTestRating(ctx context.Context, params oas.ListPublicTestRatingParams) (*oas.PackRatingPage,
 	error,
 ) {
 	if !h.publicConfig(ctx).PublicRating {
 		return nil, errs.NotFound("public rating")
 	}
 
-	query, limit, err := packRatingQueryOf("", params.Name, params.Test, params.Rank, params.Origin,
+	query, limit, err := packRatingQueryOf("", params.Name, params.Rank, params.Origin,
 		params.Period, params.Cursor, params.Limit)
 	if err != nil {
 		return nil, err
@@ -64,9 +64,9 @@ func (h *Handler) ListPublicPackRating(ctx context.Context, params oas.ListPubli
 	})
 }
 
-// ListPublicRatedPacks — the system lines the public rating can show.
-func (h *Handler) ListPublicRatedPacks(ctx context.Context, params oas.ListPublicRatedPacksParams) (
-	*oas.ListPublicRatedPacksOK, error,
+// ListPublicRatedTests — the system tests the public rating can show.
+func (h *Handler) ListPublicRatedTests(ctx context.Context, params oas.ListPublicRatedTestsParams) (
+	*oas.ListPublicRatedTestsOK, error,
 ) {
 	if !h.publicConfig(ctx).PublicRating {
 		return nil, errs.NotFound("public rating")
@@ -76,22 +76,22 @@ func (h *Handler) ListPublicRatedPacks(ctx context.Context, params oas.ListPubli
 		return nil, errs.New(errs.CodeUnavailable, "the package registry is off")
 	}
 
-	lines, err := h.deps.PackRating.PublicLines(ctx, string(params.Period.Or(oas.RatingPeriod30d)))
+	tests, err := h.deps.PackRating.PublicTests(ctx, string(params.Period.Or(oas.RatingPeriod30d)))
 	if err != nil {
 		return nil, err
 	}
 
-	out := &oas.ListPublicRatedPacksOK{Data: make([]oas.PublicRatedPack, 0, len(lines))}
-	for _, line := range lines {
-		out.Data = append(out.Data, oas.PublicRatedPack{Name: line.Name, Runs: line.Runs})
+	out := &oas.ListPublicRatedTestsOK{Data: make([]oas.PublicRatedTest, 0, len(tests))}
+	for _, test := range tests {
+		out.Data = append(out.Data, oas.PublicRatedTest{Name: test.Name, Runs: test.Runs})
 	}
 
 	return out, nil
 }
 
-// GetPublicPackTexts — the words of a system release the public rating shows.
-func (h *Handler) GetPublicPackTexts(ctx context.Context, params oas.GetPublicPackTextsParams) (
-	*oas.GetPublicPackTextsOK, error,
+// GetPublicTestTexts — the words of a system release the public rating shows.
+func (h *Handler) GetPublicTestTexts(ctx context.Context, params oas.GetPublicTestTextsParams) (
+	*oas.GetPublicTestTextsOK, error,
 ) {
 	if !h.publicConfig(ctx).PublicRating {
 		return nil, errs.NotFound("public rating")
@@ -106,7 +106,7 @@ func (h *Handler) GetPublicPackTexts(ctx context.Context, params oas.GetPublicPa
 		return nil, err
 	}
 
-	out := &oas.GetPublicPackTextsOK{Texts: oas.GetPublicPackTextsOKTexts{}}
+	out := &oas.GetPublicTestTextsOK{Texts: oas.GetPublicTestTextsOKTexts{}}
 	for lang, words := range texts {
 		out.Texts[lang] = words
 	}
@@ -147,7 +147,7 @@ func (h *Handler) packRating(ctx context.Context, offset, limit int, public bool
 func packRatingEntryOf(entry *packrating.Entry, public bool) oas.PackRatingEntry {
 	out := oas.PackRatingEntry{
 		Rank: entry.Rank, TableID: entry.TableID, Partition: entry.Partition,
-		Pack: entry.Pack, Test: entry.Test, Key: entry.Key, Measure: entry.Measure,
+		Test: entry.Test, Key: entry.Key, Measure: entry.Measure,
 		Aggregate: oas.PackRatingEntryAggregate(entry.Aggregate), Unit: entry.Unit,
 		Better: oas.PackRatingEntryBetter(entry.Better),
 		Value:  entry.Value, Median: entry.Median, Runs: entry.Runs,

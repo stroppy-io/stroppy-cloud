@@ -1,0 +1,77 @@
+# Patroni: PostgreSQL on every machine of a role, one of them the primary.
+load("@stand", "link", "process", "service")
+load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "exporter_of", "hba_text", "known", "login", "pages_of", "replication", "settings_of",
+     "text_of", postgres_client = "client", postgres_fields = "fields", postgres_metrics = "metrics", postgres_url = "url")
+load("stroppy/std@v1", "product")
+
+VERSION = "4.1.5"
+_rest = 8008
+_patroni, _init = "/etc/stroppy/patroni.yml", "/etc/stroppy/init.sh"
+fields, client, url, metrics = postgres_fields, postgres_client, postgres_url, postgres_metrics
+
+# Our Patroni 4.1.5 images by PostgreSQL major (deployments/README.md).
+_patroni_images = {
+    "17": "sha256:38091476721967c498b6aed59e530a1ca0771f3206f909cb69ea87b76df6e9db",
+    "18": "sha256:8d0cb5df9499fd03035de30e60b41149e037c02fd3f4c8a6be9616089ef71fa2",
+}
+
+def _patroni_text(m, version, dcs, sync, members, settings):
+    out = [
+        "scope: stroppy", "name: " + m.name,
+        "restapi:", "  listen: 0.0.0.0:%d" % _rest, "  connect_address: %s:%d" % (m.ip, _rest),
+        "etcd3:", "  hosts: " + ",".join(["%s:%d" % (p.ip, dcs.port) for p in dcs.service.on(dcs.on).instances()]),
+    ]
+    if [m.name] == members[:1]:
+        # One node starts the cluster; the others find it and join.
+        out += [
+            "bootstrap:", "  post_init: sh " + _init, "  initdb:", "  - data-checksums", "  - locale: C.UTF-8", "  - encoding: UTF8",
+            "  dcs:", "    ttl: 30", "    loop_wait: 10", "    retry_timeout: 10", "    maximum_lag_on_failover: 1048576",
+            "    synchronous_mode: %s" % ("on" if sync else "off"), "    synchronous_node_count: %d" % (sync or 1),
+            "    postgresql:", "      use_pg_rewind: true", "      use_slots: true", "      parameters:",
+        ]
+        # What every member must hold alike comes from the cluster.
+        for name in ["max_connections", "max_worker_processes"]:
+            out.append('        %s: "%s"' % (name, settings[name]))
+        out += ['        max_wal_senders: "10"', '        max_replication_slots: "10"', '        max_locks_per_transaction: "64"', '        wal_keep_size: "2048MB"']
+    out += [
+        "postgresql:", "  listen: 0.0.0.0:%d" % PORT, "  connect_address: %s:%d" % (m.ip, PORT), "  data_dir: %s/pgdata" % DATA,
+        "  bin_dir: /usr/lib/postgresql/%s/bin" % version, "  custom_conf: " + CONF, "  parameters:", "    hba_file: " + HBA,
+        "  authentication:",
+        "    superuser:", "      username: " + login.user, '      password: "%s"' % login.password,
+        "    replication:", "      username: " + replication.user, '      password: "%s"' % replication.password,
+        "    rewind:", "      username: " + login.user, '      password: "%s"' % login.password, "",
+    ]
+    return "\n".join(out)
+
+def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, sync = 0):
+    """PostgreSQL on every machine of the role `on`; Patroni elects the
+    primary among them through `etcd`. sync: standbys a commit waits for."""
+    known(version, settings)
+    if sync >= on.count:
+        fail("a commit cannot wait for %d standbys of %d machines" % (sync, on.count))
+
+    def files(m):
+        own = settings_of(m, version, clients, data, settings)
+        members = [p.machine.name for p in server.on(on).instances()]
+        return {CONF: text_of(own), HBA: hba_text, _patroni: _patroni_text(m, version, etcd, sync, members, own),
+                _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'\n"}
+
+    server = service(
+        key, on = on, image = "registry.stroppy.io/stroppy-io/patroni:pg%s-%s@%s" % (version, VERSION, _patroni_images[version]),
+        ports = [PORT, _rest], scrape = ":%d/metrics" % _rest, restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
+        env = {"PGDATA": DATA + "/pgdata"}, mounts = {DATA: data + "/" + key} if data else {}, files = files, cmd = [_patroni],
+        after = [etcd.service],
+        ready = ["CMD-SHELL", "curl -fs http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -c 'SELECT 1'" % (_rest, login.user)],
+    )
+    # Two programs in one container: Patroni starts the server beside it, asks
+    # etcd who leads, and answers a proxy that asks the same.
+    manager = process("patroni", server, _rest)
+    return product(
+        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1")) + [
+            link(manager, server, protocol = "postgres", port = PORT, label = "starts and watches", local = True),
+            link(manager, etcd.service, protocol = etcd.protocol, port = etcd.port, label = "who is the primary"),
+        ], cluster = struct(port = PORT, label = "replication"),
+        # Who is the primary changes: a proxy asks each node over HTTP.
+        primary = struct(path = "/primary", port = _rest, by = manager), replica = struct(path = "/replica", port = _rest, by = manager),
+        huge_pages = pages_of(version, clients, data, settings),
+    )

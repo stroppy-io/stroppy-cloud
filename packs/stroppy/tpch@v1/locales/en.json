@@ -1,0 +1,19 @@
+{
+  "title": "TPC-H load",
+  "about": "The 22 analytic queries of TPC-H.",
+  "inputs.scale_factor": "Scale factor",
+  "hints.scale_factor": "About 1 GB of data per unit.",
+  "measures.power_seconds": "Power phase",
+  "measures.throughput_seconds": "Throughput phases",
+  "inputs.mode": "Mode",
+  "hints.mode": "Only the full run yields QphH.",
+  "inputs.mode.full": "Full",
+  "inputs.mode.power": "One stream",
+  "inputs.mode.throughput": "Several streams",
+  "inputs.mode.power-query-only": "One stream, queries only",
+  "inputs.mode.throughput-query-only": "Several streams, queries only",
+  "measures.qphh": "TPC-H queries per hour",
+  "inputs.mode.pass": "Every query once",
+  "rules.tpch_full_scale": "The full mode takes a standard scale factor: 1, 10, 30, 100, 300, 1000, 3000 or 10000.",
+  "measures.pass_seconds": "One pass of the queries"
+}

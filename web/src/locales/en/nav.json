@@ -25,7 +25,7 @@
   "signOut": "Sign out",
   "switchTenant": "Switch tenant",
   "createTenant": "Create tenant",
-  "search": "Search runs, presets, matrices, packages…",
+  "search": "Search runs, tests, presets, packages…",
   "searchHint": "Press / to search",
   "shortcuts": "Keyboard shortcuts",
   "theme": "Theme",
@@ -52,7 +52,8 @@
     "runs": "Runs",
     "presets": "Presets",
     "matrices": "Matrices",
-    "packs": "Packages"
+    "packs": "Packages",
+    "tests": "Tests"
   },
   "searchEmpty": "Nothing found",
   "searchHintEnter": "Enter — open, ↑↓ — choose, Esc — close",
@@ -68,7 +69,7 @@
   "launch": "Run a test",
   "active": "Active",
   "providers": "Providers",
-  "launchSource": "Choose a preset, an example or a package. You can review the settings before starting.",
+  "launchSource": "Choose a preset, an example or a test. You can review the settings before starting.",
   "findSource": "Search by name or test",
   "configure": "Configure",
   "launchProfile": "Runs on {{name}}",

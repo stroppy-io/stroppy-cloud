@@ -97,14 +97,15 @@ func (r *ProviderRepo) Ready(ctx context.Context) ([]provider.Profile, error) {
 }
 
 func (r *ProviderRepo) Update(ctx context.Context, id uuid.UUID, name *string, settings json.RawMessage) error {
-	n, err := r.q.UpdateProviderProfile(ctx, db.UpdateProviderProfileParams{ID: id, Name: name, Settings: settings})
+	row, err := r.q.UpdateProviderProfile(ctx, db.UpdateProviderProfileParams{ID: id, Name: name, Settings: settings})
 	if err != nil {
 		if isUnique(err) {
 			return errs.Conflict("a profile with this name exists").Because("a_profile_with_this_name_exists")
 		}
 		return infraf("provider: update: %v", err)
 	}
-	if n == 0 {
+
+	if row.Updated == 0 {
 		return errs.NotFound("provider profile")
 	}
 	return nil

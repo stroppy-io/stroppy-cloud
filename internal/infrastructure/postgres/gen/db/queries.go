@@ -756,13 +756,15 @@ const listPackPresetsSQL = `SELECT p.* FROM presets p
 WHERE p.tenant_id = $1
   AND (strpos(lower(p.name), lower($2::text)) > 0
       OR strpos(lower(p.description), lower($2::text)) > 0)
-  AND (p.created_at, p.id) < ($3::timestamptz, $4::uuid)
+  AND ($3::text = '' OR split_part(p.definition->>'test', '@', 1) = $3::text)
+  AND (p.created_at, p.id) < ($4::timestamptz, $5::uuid)
 ORDER BY p.created_at DESC, p.id DESC
-LIMIT $5;`
+LIMIT $6;`
 
 type ListPackPresetsParams struct {
 	TenantID   uuid.UUID
 	Search     string
+	Test       string
 	BeforeTime time.Time
 	BeforeID   uuid.UUID
 	PageSize   int64
@@ -779,7 +781,7 @@ type ListPackPresetsRow struct {
 }
 
 func (q *Queries) ListPackPresets(ctx context.Context, arg ListPackPresetsParams) ([]ListPackPresetsRow, error) {
-	rows, err := q.db.Query(ctx, listPackPresetsSQL, arg.TenantID, arg.Search, arg.BeforeTime, arg.BeforeID, arg.PageSize)
+	rows, err := q.db.Query(ctx, listPackPresetsSQL, arg.TenantID, arg.Search, arg.Test, arg.BeforeTime, arg.BeforeID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -1195,22 +1197,23 @@ func (q *Queries) PackMatrixRunCells(ctx context.Context, arg PackMatrixRunCells
 	return items, nil
 }
 
-const putPackPackageSQL = `INSERT INTO pack_packages (owner, name, tenant_id)
-VALUES ($1, $2, $3)
+const putPackPackageSQL = `INSERT INTO pack_packages (owner, name, kind, tenant_id)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (owner, name) DO NOTHING;`
 
 type PutPackPackageParams struct {
 	Owner    string
 	Name     string
+	Kind     string
 	TenantID *uuid.UUID
 }
 
 func (q *Queries) PutPackPackage(ctx context.Context, arg PutPackPackageParams) error {
-	_, err := q.db.Exec(ctx, putPackPackageSQL, arg.Owner, arg.Name, arg.TenantID)
+	_, err := q.db.Exec(ctx, putPackPackageSQL, arg.Owner, arg.Name, arg.Kind, arg.TenantID)
 	return err
 }
 
-const packPackageSQL = `SELECT owner, name, tenant_id, created_at FROM pack_packages WHERE owner = $1 AND name = $2;`
+const packPackageSQL = `SELECT owner, name, kind, tenant_id, created_at FROM pack_packages WHERE owner = $1 AND name = $2;`
 
 type PackPackageParams struct {
 	Owner string
@@ -1220,6 +1223,7 @@ type PackPackageParams struct {
 type PackPackageRow struct {
 	Owner     string
 	Name      string
+	Kind      string
 	TenantID  *uuid.UUID
 	CreatedAt time.Time
 }
@@ -1227,18 +1231,19 @@ type PackPackageRow struct {
 func (q *Queries) PackPackage(ctx context.Context, arg PackPackageParams) (PackPackageRow, error) {
 	row := q.db.QueryRow(ctx, packPackageSQL, arg.Owner, arg.Name)
 	var i PackPackageRow
-	err := row.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt)
+	err := row.Scan(&i.Owner, &i.Name, &i.Kind, &i.TenantID, &i.CreatedAt)
 	return i, err
 }
 
 const packPackagesOfTenantSQL = `-- The shared area and the tenant's own; nothing of other tenants.
-SELECT owner, name, tenant_id, created_at FROM pack_packages
+SELECT owner, name, kind, tenant_id, created_at FROM pack_packages
 WHERE tenant_id IS NULL OR tenant_id = $1::uuid
 ORDER BY owner, name;`
 
 type PackPackagesOfTenantRow struct {
 	Owner     string
 	Name      string
+	Kind      string
 	TenantID  *uuid.UUID
 	CreatedAt time.Time
 }
@@ -1252,7 +1257,7 @@ func (q *Queries) PackPackagesOfTenant(ctx context.Context, tenantID *uuid.UUID)
 	var items []PackPackagesOfTenantRow
 	for rows.Next() {
 		var i PackPackagesOfTenantRow
-		if err := rows.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.Owner, &i.Name, &i.Kind, &i.TenantID, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1263,11 +1268,12 @@ func (q *Queries) PackPackagesOfTenant(ctx context.Context, tenantID *uuid.UUID)
 	return items, nil
 }
 
-const allPackPackagesSQL = `SELECT owner, name, tenant_id, created_at FROM pack_packages ORDER BY owner, name;`
+const allPackPackagesSQL = `SELECT owner, name, kind, tenant_id, created_at FROM pack_packages ORDER BY owner, name;`
 
 type AllPackPackagesRow struct {
 	Owner     string
 	Name      string
+	Kind      string
 	TenantID  *uuid.UUID
 	CreatedAt time.Time
 }
@@ -1281,7 +1287,7 @@ func (q *Queries) AllPackPackages(ctx context.Context) ([]AllPackPackagesRow, er
 	var items []AllPackPackagesRow
 	for rows.Next() {
 		var i AllPackPackagesRow
-		if err := rows.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.Owner, &i.Name, &i.Kind, &i.TenantID, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1292,8 +1298,8 @@ func (q *Queries) AllPackPackages(ctx context.Context) ([]AllPackPackagesRow, er
 	return items, nil
 }
 
-const putPackReleaseSQL = `INSERT INTO pack_releases (id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);`
+const putPackReleaseSQL = `INSERT INTO pack_releases (id, owner, name, version, prerelease, abi, manifest, test, title, about, files, closure, closure_sha256, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);`
 
 type PutPackReleaseParams struct {
 	ID            uuid.UUID
@@ -1303,7 +1309,9 @@ type PutPackReleaseParams struct {
 	Prerelease    bool
 	Abi           int32
 	Manifest      json.RawMessage
-	Tests         json.RawMessage
+	Test          json.RawMessage
+	Title         json.RawMessage
+	About         json.RawMessage
 	Files         json.RawMessage
 	Closure       json.RawMessage
 	ClosureSha256 string
@@ -1311,11 +1319,11 @@ type PutPackReleaseParams struct {
 }
 
 func (q *Queries) PutPackRelease(ctx context.Context, arg PutPackReleaseParams) error {
-	_, err := q.db.Exec(ctx, putPackReleaseSQL, arg.ID, arg.Owner, arg.Name, arg.Version, arg.Prerelease, arg.Abi, arg.Manifest, arg.Tests, arg.Files, arg.Closure, arg.ClosureSha256, arg.CreatedBy)
+	_, err := q.db.Exec(ctx, putPackReleaseSQL, arg.ID, arg.Owner, arg.Name, arg.Version, arg.Prerelease, arg.Abi, arg.Manifest, arg.Test, arg.Title, arg.About, arg.Files, arg.Closure, arg.ClosureSha256, arg.CreatedBy)
 	return err
 }
 
-const packReleaseSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
+const packReleaseSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, test, title, about, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE owner = $1 AND name = $2 AND version = $3;`
 
 type PackReleaseParams struct {
@@ -1332,7 +1340,9 @@ type PackReleaseRow struct {
 	Prerelease    bool
 	Abi           int32
 	Manifest      json.RawMessage
-	Tests         json.RawMessage
+	Test          json.RawMessage
+	Title         json.RawMessage
+	About         json.RawMessage
 	Files         json.RawMessage
 	Closure       json.RawMessage
 	ClosureSha256 string
@@ -1345,13 +1355,13 @@ type PackReleaseRow struct {
 func (q *Queries) PackRelease(ctx context.Context, arg PackReleaseParams) (PackReleaseRow, error) {
 	row := q.db.QueryRow(ctx, packReleaseSQL, arg.Owner, arg.Name, arg.Version)
 	var i PackReleaseRow
-	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
+	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Test, &i.Title, &i.About, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
 	return i, err
 }
 
 const packReleaseByClosureSQL = `-- The release whose closure document has this digest. The package's area is
 -- read beside it and the viewer's rule applied in Go.
-SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
+SELECT id, owner, name, version, prerelease, abi, manifest, test, title, about, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE closure_sha256 = $1;`
 
 type PackReleaseByClosureRow struct {
@@ -1362,7 +1372,9 @@ type PackReleaseByClosureRow struct {
 	Prerelease    bool
 	Abi           int32
 	Manifest      json.RawMessage
-	Tests         json.RawMessage
+	Test          json.RawMessage
+	Title         json.RawMessage
+	About         json.RawMessage
 	Files         json.RawMessage
 	Closure       json.RawMessage
 	ClosureSha256 string
@@ -1375,11 +1387,11 @@ type PackReleaseByClosureRow struct {
 func (q *Queries) PackReleaseByClosure(ctx context.Context, closureSha256 string) (PackReleaseByClosureRow, error) {
 	row := q.db.QueryRow(ctx, packReleaseByClosureSQL, closureSha256)
 	var i PackReleaseByClosureRow
-	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
+	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Test, &i.Title, &i.About, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
 	return i, err
 }
 
-const packReleasesSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
+const packReleasesSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, test, title, about, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE owner = $1 AND name = $2 ORDER BY created_at DESC;`
 
 type PackReleasesParams struct {
@@ -1395,7 +1407,9 @@ type PackReleasesRow struct {
 	Prerelease    bool
 	Abi           int32
 	Manifest      json.RawMessage
-	Tests         json.RawMessage
+	Test          json.RawMessage
+	Title         json.RawMessage
+	About         json.RawMessage
 	Files         json.RawMessage
 	Closure       json.RawMessage
 	ClosureSha256 string
@@ -1414,7 +1428,7 @@ func (q *Queries) PackReleases(ctx context.Context, arg PackReleasesParams) ([]P
 	var items []PackReleasesRow
 	for rows.Next() {
 		var i PackReleasesRow
-		if err := rows.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
+		if err := rows.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Test, &i.Title, &i.About, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1473,9 +1487,9 @@ func (q *Queries) YankPackRelease(ctx context.Context, arg YankPackReleaseParams
 	return tag.RowsAffected(), err
 }
 
-const packReleaseSummariesSQL = `-- Every release of every package, newest first: one query for the listings. The
--- manifest comes along for the package's description (its latest release's).
-SELECT owner, name, version, prerelease, created_at, yanked_at, yank_reason, manifest
+const packReleaseSummariesSQL = `-- Every release of every package, newest first: one query for the listings, with
+-- what each release is called and says about itself.
+SELECT owner, name, version, prerelease, created_at, yanked_at, yank_reason, title, about
 FROM pack_releases ORDER BY owner, name, created_at DESC;`
 
 type PackReleaseSummariesRow struct {
@@ -1486,7 +1500,8 @@ type PackReleaseSummariesRow struct {
 	CreatedAt  time.Time
 	YankedAt   *time.Time
 	YankReason string
-	Manifest   json.RawMessage
+	Title      json.RawMessage
+	About      json.RawMessage
 }
 
 func (q *Queries) PackReleaseSummaries(ctx context.Context) ([]PackReleaseSummariesRow, error) {
@@ -1498,7 +1513,7 @@ func (q *Queries) PackReleaseSummaries(ctx context.Context) ([]PackReleaseSummar
 	var items []PackReleaseSummariesRow
 	for rows.Next() {
 		var i PackReleaseSummariesRow
-		if err := rows.Scan(&i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.CreatedAt, &i.YankedAt, &i.YankReason, &i.Manifest); err != nil {
+		if err := rows.Scan(&i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.CreatedAt, &i.YankedAt, &i.YankReason, &i.Title, &i.About); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1845,11 +1860,23 @@ func (q *Queries) ReadyProviderProfiles(ctx context.Context) ([]ReadyProviderPro
 	return items, nil
 }
 
-const updateProviderProfileSQL = `UPDATE provider_profiles
-SET name       = COALESCE($1::text, name),
-    settings   = COALESCE($2::jsonb, settings),
-    updated_at = now()
-WHERE id = $3 AND deleted_at IS NULL;`
+const updateProviderProfileSQL = `-- The profile's runs show its name: they take the new one with it.
+WITH updated AS (
+    UPDATE provider_profiles
+    SET name       = COALESCE($1::text, name),
+        settings   = COALESCE($2::jsonb, settings),
+        updated_at = now()
+    WHERE id = $3 AND deleted_at IS NULL
+    RETURNING id, tenant_id, name
+), renamed AS (
+    UPDATE runs r
+    SET summary = jsonb_set(r.summary, '{provider_profile,name}', to_jsonb(u.name))
+    FROM updated u
+    WHERE r.tenant_id = u.tenant_id AND r.summary->'provider_profile'->>'id' = u.id::text
+      AND r.summary->'provider_profile'->>'name' IS DISTINCT FROM u.name
+    RETURNING r.id
+)
+SELECT count(*)::int AS updated FROM updated;`
 
 type UpdateProviderProfileParams struct {
 	Name     *string
@@ -1857,9 +1884,15 @@ type UpdateProviderProfileParams struct {
 	ID       uuid.UUID
 }
 
-func (q *Queries) UpdateProviderProfile(ctx context.Context, arg UpdateProviderProfileParams) (int64, error) {
-	tag, err := q.db.Exec(ctx, updateProviderProfileSQL, arg.Name, arg.Settings, arg.ID)
-	return tag.RowsAffected(), err
+type UpdateProviderProfileRow struct {
+	Updated int32
+}
+
+func (q *Queries) UpdateProviderProfile(ctx context.Context, arg UpdateProviderProfileParams) (UpdateProviderProfileRow, error) {
+	row := q.db.QueryRow(ctx, updateProviderProfileSQL, arg.Name, arg.Settings, arg.ID)
+	var i UpdateProviderProfileRow
+	err := row.Scan(&i.Updated)
+	return i, err
 }
 
 const setProviderStatusSQL = `UPDATE provider_profiles
@@ -2270,7 +2303,7 @@ func (q *Queries) DeleteTenantQuery(ctx context.Context, arg DeleteTenantQueryPa
 }
 
 const putRunResultSQL = `-- Idempotent on (run, measure, labels): a replayed record overwrites.
-INSERT INTO run_results (run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at)
+INSERT INTO run_results (run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, test, version, recorded_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (run_id, measure, labels) DO UPDATE SET
     value = EXCLUDED.value, unit = EXCLUDED.unit, better = EXCLUDED.better, recorded_at = EXCLUDED.recorded_at
@@ -2289,17 +2322,17 @@ type PutRunResultParams struct {
 	Origin     string
 	Provider   string
 	Region     string
-	Pack       string
 	Test       string
+	Version    string
 	RecordedAt time.Time
 }
 
 func (q *Queries) PutRunResult(ctx context.Context, arg PutRunResultParams) error {
-	_, err := q.db.Exec(ctx, putRunResultSQL, arg.RunID, arg.Measure, arg.Value, arg.Unit, arg.Better, arg.Labels, arg.Class, arg.Hardware, arg.Calib, arg.Origin, arg.Provider, arg.Region, arg.Pack, arg.Test, arg.RecordedAt)
+	_, err := q.db.Exec(ctx, putRunResultSQL, arg.RunID, arg.Measure, arg.Value, arg.Unit, arg.Better, arg.Labels, arg.Class, arg.Hardware, arg.Calib, arg.Origin, arg.Provider, arg.Region, arg.Test, arg.Version, arg.RecordedAt)
 	return err
 }
 
-const runResultsOfRunSQL = `SELECT run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at
+const runResultsOfRunSQL = `SELECT run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, test, version, recorded_at
 FROM run_results WHERE run_id = $1 ORDER BY measure, labels;`
 
 type RunResultsOfRunRow struct {
@@ -2315,8 +2348,8 @@ type RunResultsOfRunRow struct {
 	Origin     string
 	Provider   string
 	Region     string
-	Pack       string
 	Test       string
+	Version    string
 	RecordedAt time.Time
 }
 
@@ -2329,7 +2362,7 @@ func (q *Queries) RunResultsOfRun(ctx context.Context, runID uuid.UUID) ([]RunRe
 	var items []RunResultsOfRunRow
 	for rows.Next() {
 		var i RunResultsOfRunRow
-		if err := rows.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Pack, &i.Test, &i.RecordedAt); err != nil {
+		if err := rows.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Test, &i.Version, &i.RecordedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2340,149 +2373,36 @@ func (q *Queries) RunResultsOfRun(ctx context.Context, runID uuid.UUID) ([]RunRe
 	return items, nil
 }
 
-const runResultMedianSQL = `-- The median of a measure over comparable runs: same pack line and test,
--- labels containing the given ones.
-SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS median
-FROM run_results
-WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb AND origin <> 'brought';`
-
-type RunResultMedianParams struct {
-	Measure string
-	Test    string
-	Pack    string
-	Labels  json.RawMessage
-}
-
-type RunResultMedianRow struct {
-	Median any
-}
-
-func (q *Queries) RunResultMedian(ctx context.Context, arg RunResultMedianParams) (RunResultMedianRow, error) {
-	row := q.db.QueryRow(ctx, runResultMedianSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels)
-	var i RunResultMedianRow
-	err := row.Scan(&i.Median)
-	return i, err
-}
-
-const runResultBestSQL = `-- The best value (by the measure's better direction) over comparable runs.
-SELECT DISTINCT ON (pack) value, pack, recorded_at FROM run_results
-WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb AND origin <> 'brought'
-ORDER BY pack, CASE WHEN $5::text = 'higher' THEN -value ELSE value END, recorded_at DESC
-LIMIT 1;`
-
-type RunResultBestParams struct {
-	Measure string
-	Test    string
-	Pack    string
-	Labels  json.RawMessage
-	Better  string
-}
-
-type RunResultBestRow struct {
-	Value      float64
-	Pack       string
-	RecordedAt time.Time
-}
-
-func (q *Queries) RunResultBest(ctx context.Context, arg RunResultBestParams) (RunResultBestRow, error) {
-	row := q.db.QueryRow(ctx, runResultBestSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels, arg.Better)
-	var i RunResultBestRow
-	err := row.Scan(&i.Value, &i.Pack, &i.RecordedAt)
-	return i, err
-}
-
-const runResultLatestSQL = `SELECT value, pack, recorded_at FROM run_results
-WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb
-ORDER BY recorded_at DESC LIMIT 1;`
-
-type RunResultLatestParams struct {
-	Measure string
-	Test    string
-	Pack    string
-	Labels  json.RawMessage
-}
-
-type RunResultLatestRow struct {
-	Value      float64
-	Pack       string
-	RecordedAt time.Time
-}
-
-func (q *Queries) RunResultLatest(ctx context.Context, arg RunResultLatestParams) (RunResultLatestRow, error) {
-	row := q.db.QueryRow(ctx, runResultLatestSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels)
-	var i RunResultLatestRow
-	err := row.Scan(&i.Value, &i.Pack, &i.RecordedAt)
-	return i, err
-}
-
-const runResultSQL = `SELECT run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at
-FROM run_results WHERE run_id = $1 AND measure = $2 AND labels = $3::jsonb;`
-
-type RunResultParams struct {
-	RunID   uuid.UUID
-	Measure string
-	Labels  json.RawMessage
-}
-
-type RunResultRow struct {
-	RunID      uuid.UUID
-	Measure    string
-	Value      float64
-	Unit       string
-	Better     string
-	Labels     json.RawMessage
-	Class      string
-	Hardware   string
-	Calib      json.RawMessage
-	Origin     string
-	Provider   string
-	Region     string
-	Pack       string
-	Test       string
-	RecordedAt time.Time
-}
-
-func (q *Queries) RunResult(ctx context.Context, arg RunResultParams) (RunResultRow, error) {
-	row := q.db.QueryRow(ctx, runResultSQL, arg.RunID, arg.Measure, arg.Labels)
-	var i RunResultRow
-	err := row.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Pack, &i.Test, &i.RecordedAt)
-	return i, err
-}
-
-const packRatingPacksSQL = `-- The versions of one package line (owner/name) with their tests that
--- recorded rows of completed, not deleted runs inside the scope: one tenant's
+const testRatingVersionsSQL = `-- The versions of one test that recorded rows of completed, not deleted runs inside the scope: one tenant's
 -- runs opted into the tenant rating, or the runs published to the global one.
-SELECT DISTINCT rr.pack, rr.test FROM run_results rr
+SELECT DISTINCT rr.version FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
-WHERE starts_with(rr.pack, $1::text || '@')
+WHERE rr.test = $1
   AND r.deleted_at IS NULL AND r.status = 'completed'
   AND (($2::text <> '' AND r.tenant_id::text = $2::text AND r.rating_tenant) OR ($2::text = '' AND r.rating_global))
   AND rr.recorded_at >= $3::timestamptz
-  AND ($4::text = '' OR rr.test = $4)
-ORDER BY rr.pack, rr.test;`
+ORDER BY rr.version;`
 
-type PackRatingPacksParams struct {
-	Line     string
+type TestRatingVersionsParams struct {
+	Test     string
 	TenantID string
 	Since    time.Time
-	Test     string
 }
 
-type PackRatingPacksRow struct {
-	Pack string
-	Test string
+type TestRatingVersionsRow struct {
+	Version string
 }
 
-func (q *Queries) PackRatingPacks(ctx context.Context, arg PackRatingPacksParams) ([]PackRatingPacksRow, error) {
-	rows, err := q.db.Query(ctx, packRatingPacksSQL, arg.Line, arg.TenantID, arg.Since, arg.Test)
+func (q *Queries) TestRatingVersions(ctx context.Context, arg TestRatingVersionsParams) ([]TestRatingVersionsRow, error) {
+	rows, err := q.db.Query(ctx, testRatingVersionsSQL, arg.Test, arg.TenantID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PackRatingPacksRow
+	var items []TestRatingVersionsRow
 	for rows.Next() {
-		var i PackRatingPacksRow
-		if err := rows.Scan(&i.Pack, &i.Test); err != nil {
+		var i TestRatingVersionsRow
+		if err := rows.Scan(&i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2493,37 +2413,37 @@ func (q *Queries) PackRatingPacks(ctx context.Context, arg PackRatingPacksParams
 	return items, nil
 }
 
-const packRatingLinesSQL = `-- The owner's package lines with results of completed, not deleted runs
+const ratedTestsSQL = `-- The owner's tests with results of completed, not deleted runs
 -- published to the global rating since the time, with how many runs.
-SELECT split_part(rr.pack, '@', 1)::text AS line, count(DISTINCT rr.run_id)::bigint AS runs
+SELECT rr.test, count(DISTINCT rr.run_id)::bigint AS runs
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
-WHERE starts_with(rr.pack, $1::text || '/')
+WHERE starts_with(rr.test, $1::text || '/')
   AND r.deleted_at IS NULL AND r.status = 'completed' AND r.rating_global
   AND rr.recorded_at >= $2::timestamptz
-GROUP BY line
-ORDER BY line;`
+GROUP BY rr.test
+ORDER BY rr.test;`
 
-type PackRatingLinesParams struct {
+type RatedTestsParams struct {
 	Owner string
 	Since time.Time
 }
 
-type PackRatingLinesRow struct {
-	Line *string
+type RatedTestsRow struct {
+	Test string
 	Runs int64
 }
 
-func (q *Queries) PackRatingLines(ctx context.Context, arg PackRatingLinesParams) ([]PackRatingLinesRow, error) {
-	rows, err := q.db.Query(ctx, packRatingLinesSQL, arg.Owner, arg.Since)
+func (q *Queries) RatedTests(ctx context.Context, arg RatedTestsParams) ([]RatedTestsRow, error) {
+	rows, err := q.db.Query(ctx, ratedTestsSQL, arg.Owner, arg.Since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PackRatingLinesRow
+	var items []RatedTestsRow
 	for rows.Next() {
-		var i PackRatingLinesRow
-		if err := rows.Scan(&i.Line, &i.Runs); err != nil {
+		var i RatedTestsRow
+		if err := rows.Scan(&i.Test, &i.Runs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2538,7 +2458,7 @@ const tenantQueryRowsSQL = `-- The recorded rows of one measure over a tenant's 
 -- runs inside a window, with what each run was: its labels, the platform's
 -- facts about it and the launch inputs that are no secrets. Bounded: a query
 -- over more rows is refused, not read in parts.
-SELECT rr.pack, rr.test, rr.value, rr.unit, rr.better, rr.labels, rr.class, rr.hardware, rr.origin,
+SELECT rr.test, rr.version, rr.value, rr.unit, rr.better, rr.labels, rr.class, rr.hardware, rr.origin,
        rr.provider, rr.region, rr.run_id, rr.recorded_at, r.snapshot->'pack'->'visible_inputs' AS inputs
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
@@ -2557,8 +2477,8 @@ type TenantQueryRowsParams struct {
 }
 
 type TenantQueryRowsRow struct {
-	Pack       string
 	Test       string
+	Version    string
 	Value      float64
 	Unit       string
 	Better     string
@@ -2582,7 +2502,7 @@ func (q *Queries) TenantQueryRows(ctx context.Context, arg TenantQueryRowsParams
 	var items []TenantQueryRowsRow
 	for rows.Next() {
 		var i TenantQueryRowsRow
-		if err := rows.Scan(&i.Pack, &i.Test, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.Inputs); err != nil {
+		if err := rows.Scan(&i.Test, &i.Version, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.Inputs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2598,7 +2518,7 @@ const tenantQueryMeasuresSQL = `-- The measures the tenant's completed runs reco
 -- many rows stand behind them and the release of the latest row (its words
 -- name the measure and the test).
 SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs,
-       (array_agg(rr.pack ORDER BY rr.recorded_at DESC, rr.run_id DESC))[1]::text AS pack
+       (array_agg(rr.version ORDER BY rr.recorded_at DESC, rr.run_id DESC))[1]::text AS version
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
 WHERE r.tenant_id = $1 AND r.deleted_at IS NULL AND r.status = 'completed'
@@ -2617,7 +2537,7 @@ type TenantQueryMeasuresRow struct {
 	Unit    *string
 	Better  *string
 	Runs    int64
-	Pack    *string
+	Version *string
 }
 
 func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasuresParams) ([]TenantQueryMeasuresRow, error) {
@@ -2629,7 +2549,7 @@ func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasur
 	var items []TenantQueryMeasuresRow
 	for rows.Next() {
 		var i TenantQueryMeasuresRow
-		if err := rows.Scan(&i.Measure, &i.Test, &i.Unit, &i.Better, &i.Runs, &i.Pack); err != nil {
+		if err := rows.Scan(&i.Measure, &i.Test, &i.Unit, &i.Better, &i.Runs, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2642,15 +2562,14 @@ func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasur
 
 const insertRunSQL = `-- created_at comes from the caller: the queue orders by it, and the cells of
 -- one suite are stored in one transaction (one now()).
-INSERT INTO runs (id, tenant_id, name, status, phase, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+INSERT INTO runs (id, tenant_id, status, phase, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
                   snapshot, run_spec, summary, rating_tenant, rating_global, keep, notes, labels, graphene_namespace, graphene_run_id, pipeline_revision, idempotency_key, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-        $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26);`
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25);`
 
 type InsertRunParams struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	Trigger           string
@@ -2677,11 +2596,11 @@ type InsertRunParams struct {
 }
 
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
-	_, err := q.db.Exec(ctx, insertRunSQL, arg.ID, arg.TenantID, arg.Name, arg.Status, arg.Phase, arg.Trigger, arg.SuiteRunID, arg.CellID, arg.ScheduleID, arg.ParentRunID, arg.TestID, arg.TestName, arg.AuthorID, arg.Snapshot, arg.RunSpec, arg.Summary, arg.RatingTenant, arg.RatingGlobal, arg.Keep, arg.Notes, arg.Labels, arg.GrapheneNamespace, arg.GrapheneRunID, arg.PipelineRevision, arg.IdempotencyKey, arg.CreatedAt)
+	_, err := q.db.Exec(ctx, insertRunSQL, arg.ID, arg.TenantID, arg.Status, arg.Phase, arg.Trigger, arg.SuiteRunID, arg.CellID, arg.ScheduleID, arg.ParentRunID, arg.TestID, arg.TestName, arg.AuthorID, arg.Snapshot, arg.RunSpec, arg.Summary, arg.RatingTenant, arg.RatingGlobal, arg.Keep, arg.Notes, arg.Labels, arg.GrapheneNamespace, arg.GrapheneRunID, arg.PipelineRevision, arg.IdempotencyKey, arg.CreatedAt)
 	return err
 }
 
-const runByIDSQL = `SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+const runByIDSQL = `SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE id = $1;`
@@ -2689,7 +2608,6 @@ FROM runs WHERE id = $1;`
 type RunByIDRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -2732,7 +2650,7 @@ type RunByIDRow struct {
 func (q *Queries) RunByID(ctx context.Context, id uuid.UUID) (RunByIDRow, error) {
 	row := q.db.QueryRow(ctx, runByIDSQL, id)
 	var i RunByIDRow
-	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals)
+	err := row.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals)
 	return i, err
 }
 
@@ -2754,10 +2672,11 @@ func (q *Queries) RunByIdempotencyKey(ctx context.Context, arg RunByIdempotencyK
 	return i, err
 }
 
-const runFacetValuesSQL = `-- One row per (field, value): status, db_kind, trigger, provider profile, author.
+const runFacetValuesSQL = `-- One row per (field, value): status, db_kind, test, trigger, provider profile, author.
 SELECT field, value, count(*)::int AS count FROM (
   SELECT 'status' AS field, status AS value FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL
   UNION ALL SELECT 'kind', summary->>'db_kind' FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND summary ? 'db_kind'
+  UNION ALL SELECT 'test', test_name FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND test_name <> ''
   UNION ALL SELECT 'trigger', trigger FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL
   UNION ALL SELECT 'provider_profile', summary->'provider_profile'->>'id' FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND summary ? 'provider_profile'
   UNION ALL SELECT 'author', author_id::text FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND author_id IS NOT NULL
@@ -2822,7 +2741,7 @@ func (q *Queries) LiveRuns(ctx context.Context) ([]LiveRunsRow, error) {
 	return items, nil
 }
 
-const runsOfSuiteRunSQL = `SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+const runsOfSuiteRunSQL = `SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE suite_run_id = $1 AND deleted_at IS NULL ORDER BY cell_id;`
@@ -2830,7 +2749,6 @@ FROM runs WHERE suite_run_id = $1 AND deleted_at IS NULL ORDER BY cell_id;`
 type RunsOfSuiteRunRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -2879,7 +2797,7 @@ func (q *Queries) RunsOfSuiteRun(ctx context.Context, suiteRunID *uuid.UUID) ([]
 	var items []RunsOfSuiteRunRow
 	for rows.Next() {
 		var i RunsOfSuiteRunRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2890,7 +2808,7 @@ func (q *Queries) RunsOfSuiteRun(ctx context.Context, suiteRunID *uuid.UUID) ([]
 	return items, nil
 }
 
-const runsOfScheduleSQL = `SELECT id, name, status, created_at FROM runs WHERE schedule_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2;`
+const runsOfScheduleSQL = `SELECT id, test_name, status, created_at FROM runs WHERE schedule_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2;`
 
 type RunsOfScheduleParams struct {
 	ScheduleID *uuid.UUID
@@ -2899,7 +2817,7 @@ type RunsOfScheduleParams struct {
 
 type RunsOfScheduleRow struct {
 	ID        uuid.UUID
-	Name      string
+	TestName  string
 	Status    string
 	CreatedAt time.Time
 }
@@ -2913,7 +2831,7 @@ func (q *Queries) RunsOfSchedule(ctx context.Context, arg RunsOfScheduleParams) 
 	var items []RunsOfScheduleRow
 	for rows.Next() {
 		var i RunsOfScheduleRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Status, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.ID, &i.TestName, &i.Status, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2938,16 +2856,14 @@ func (q *Queries) TenantHasLiveRuns(ctx context.Context, tenantID uuid.UUID) (Te
 }
 
 const updateRunMetaSQL = `UPDATE runs
-SET name          = COALESCE($1::text, name),
-    notes         = COALESCE($2::text, notes),
-    labels        = COALESCE($3::jsonb, labels),
-    rating_tenant = COALESCE($4::boolean, rating_tenant),
-    rating_global = COALESCE($5::boolean, rating_global),
+SET notes         = COALESCE($1::text, notes),
+    labels        = COALESCE($2::jsonb, labels),
+    rating_tenant = COALESCE($3::boolean, rating_tenant),
+    rating_global = COALESCE($4::boolean, rating_global),
     updated_at    = now()
-WHERE id = $6 AND deleted_at IS NULL;`
+WHERE id = $5 AND deleted_at IS NULL;`
 
 type UpdateRunMetaParams struct {
-	Name         *string
 	Notes        *string
 	Labels       json.RawMessage
 	RatingTenant *bool
@@ -2956,7 +2872,7 @@ type UpdateRunMetaParams struct {
 }
 
 func (q *Queries) UpdateRunMeta(ctx context.Context, arg UpdateRunMetaParams) (int64, error) {
-	tag, err := q.db.Exec(ctx, updateRunMetaSQL, arg.Name, arg.Notes, arg.Labels, arg.RatingTenant, arg.RatingGlobal, arg.ID)
+	tag, err := q.db.Exec(ctx, updateRunMetaSQL, arg.Notes, arg.Labels, arg.RatingTenant, arg.RatingGlobal, arg.ID)
 	return tag.RowsAffected(), err
 }
 
@@ -3223,6 +3139,41 @@ func (q *Queries) RunCountsOfTenant(ctx context.Context, tenantID uuid.UUID) (Ru
 	return i, err
 }
 
+const testUsageSQL = `-- How the tenant used each test it ran: how many runs it has and the newest
+-- one.
+SELECT DISTINCT ON (test_name) test_name, id, status, created_at,
+       count(*) OVER (PARTITION BY test_name)::int AS runs
+FROM runs WHERE tenant_id = $1 AND test_name <> '' AND deleted_at IS NULL
+ORDER BY test_name, created_at DESC;`
+
+type TestUsageRow struct {
+	TestName  string
+	ID        uuid.UUID
+	Status    string
+	CreatedAt time.Time
+	Runs      int32
+}
+
+func (q *Queries) TestUsage(ctx context.Context, tenantID uuid.UUID) ([]TestUsageRow, error) {
+	rows, err := q.db.Query(ctx, testUsageSQL, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TestUsageRow
+	for rows.Next() {
+		var i TestUsageRow
+		if err := rows.Scan(&i.TestName, &i.ID, &i.Status, &i.CreatedAt, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteRunsOfTenantSQL = `-- A deleted tenant takes its runs with it: they leave the rating and every
 -- list with the tenant.
 UPDATE runs SET deleted_at = now(), updated_at = now() WHERE tenant_id = $1 AND deleted_at IS NULL;`
@@ -3233,7 +3184,7 @@ func (q *Queries) SoftDeleteRunsOfTenant(ctx context.Context, tenantID uuid.UUID
 }
 
 const queuedRunsSQL = `-- Every package run waiting for the queue, oldest first per tenant.
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;`
@@ -3241,7 +3192,6 @@ FROM runs WHERE deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack
 type QueuedRunsRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -3290,7 +3240,7 @@ func (q *Queries) QueuedRuns(ctx context.Context) ([]QueuedRunsRow, error) {
 	var items []QueuedRunsRow
 	for rows.Next() {
 		var i QueuedRunsRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3301,7 +3251,7 @@ func (q *Queries) QueuedRuns(ctx context.Context) ([]QueuedRunsRow, error) {
 	return items, nil
 }
 
-const queuedRunsOfTenantSQL = `SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+const queuedRunsOfTenantSQL = `SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;`
@@ -3309,7 +3259,6 @@ FROM runs WHERE tenant_id = $1 AND deleted_at IS NULL AND suite_run_id IS NULL A
 type QueuedRunsOfTenantRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -3358,7 +3307,7 @@ func (q *Queries) QueuedRunsOfTenant(ctx context.Context, tenantID uuid.UUID) ([
 	var items []QueuedRunsOfTenantRow
 	for rows.Next() {
 		var i QueuedRunsOfTenantRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4741,7 +4690,6 @@ type AdminRunsParams struct {
 type AdminRunsRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -4810,7 +4758,7 @@ func (q *Queries) AdminRuns(ctx context.Context, arg AdminRunsParams) ([]AdminRu
 		args = append(args, arg.Off)
 		positions[6] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("SELECT r.id, r.tenant_id, r.name, r.status, r.phase, r.status_reason, r.trigger, r.suite_run_id, r.cell_id, r.schedule_id, r.parent_run_id, r.test_id, r.test_name, r.author_id,\n       r.snapshot, r.run_spec, r.summary, r.result, r.runtime_state, r.last_event_id, r.rating_tenant, r.rating_global, r.keep, r.keep_until, r.stand_kept, r.notes, r.labels,\n       r.graphene_namespace, r.graphene_run_id, r.pipeline_revision, r.tps, r.duration_seconds, r.created_at, r.started_at, r.finished_at, r.updated_at, r.deleted_at, r.admitted_at, r.queue,\n       t.slug AS tenant_slug, t.name AS tenant_name\nFROM runs r JOIN tenants t ON t.id = r.tenant_id\nWHERE r.deleted_at IS NULL\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.status = ANY($%d::text[]))\n  AND ($%d::text = '' OR t.slug = $%d::text)\nORDER BY\n  -- default: live runs (pending, running, cancelling), then the newest.\n  CASE WHEN $%d::text = 'default' THEN r.status IN ('pending', 'running', 'cancelling') END DESC,\n  CASE WHEN $%d::text = 'tenant' AND NOT $%d::boolean THEN t.slug END ASC,\n  CASE WHEN $%d::text = 'tenant' AND $%d::boolean THEN t.slug END DESC,\n  CASE WHEN $%d::text = 'name' AND NOT $%d::boolean THEN r.name END ASC,\n  CASE WHEN $%d::text = 'name' AND $%d::boolean THEN r.name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN r.status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN r.status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN r.trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN r.trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN r.summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN r.summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN r.summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN r.summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN r.summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN r.summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN r.summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN r.summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN r.author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN r.author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN r.tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN r.tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (r.summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (r.summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (r.summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (r.summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (r.summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (r.summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((r.summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((r.summary->'headline'->>'errors')::float8, 0) END DESC,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN r.duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN r.duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN r.started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN r.started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN r.finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN r.finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN r.updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN r.updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN r.created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN r.created_at END DESC,\n  r.created_at DESC, r.id\nLIMIT $%d OFFSET $%d;", positions[1], positions[1], positions[2], positions[2], positions[3], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[5], positions[6]))
+	b.WriteString(fmt.Sprintf("SELECT r.id, r.tenant_id, r.status, r.phase, r.status_reason, r.trigger, r.suite_run_id, r.cell_id, r.schedule_id, r.parent_run_id, r.test_id, r.test_name, r.author_id,\n       r.snapshot, r.run_spec, r.summary, r.result, r.runtime_state, r.last_event_id, r.rating_tenant, r.rating_global, r.keep, r.keep_until, r.stand_kept, r.notes, r.labels,\n       r.graphene_namespace, r.graphene_run_id, r.pipeline_revision, r.tps, r.duration_seconds, r.created_at, r.started_at, r.finished_at, r.updated_at, r.deleted_at, r.admitted_at, r.queue,\n       t.slug AS tenant_slug, t.name AS tenant_name\nFROM runs r JOIN tenants t ON t.id = r.tenant_id\nWHERE r.deleted_at IS NULL\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.status = ANY($%d::text[]))\n  AND ($%d::text = '' OR t.slug = $%d::text)\nORDER BY\n  -- default: live runs (pending, running, cancelling), then the newest.\n  CASE WHEN $%d::text = 'default' THEN r.status IN ('pending', 'running', 'cancelling') END DESC,\n  CASE WHEN $%d::text = 'tenant' AND NOT $%d::boolean THEN t.slug END ASC,\n  CASE WHEN $%d::text = 'tenant' AND $%d::boolean THEN t.slug END DESC,\n  CASE WHEN $%d::text = 'test' AND NOT $%d::boolean THEN r.test_name END ASC,\n  CASE WHEN $%d::text = 'test' AND $%d::boolean THEN r.test_name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN r.status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN r.status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN r.trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN r.trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN r.summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN r.summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN r.summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN r.summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN r.summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN r.summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN r.summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN r.summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN r.author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN r.author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN r.tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN r.tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (r.summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (r.summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (r.summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (r.summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (r.summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (r.summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((r.summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((r.summary->'headline'->>'errors')::float8, 0) END DESC,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN r.duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN r.duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN r.started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN r.started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN r.finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN r.finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN r.updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN r.updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN r.created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN r.created_at END DESC,\n  r.created_at DESC, r.id\nLIMIT $%d OFFSET $%d;", positions[1], positions[1], positions[2], positions[2], positions[3], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[3], positions[4], positions[5], positions[6]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -4819,7 +4767,7 @@ func (q *Queries) AdminRuns(ctx context.Context, arg AdminRunsParams) ([]AdminRu
 	var items []AdminRunsRow
 	for rows.Next() {
 		var i AdminRunsRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.TenantSlug, &i.TenantName); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.TenantSlug, &i.TenantName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4878,18 +4826,17 @@ func (q *Queries) ProfileRefs(ctx context.Context, arg ProfileRefsParams) ([]Pro
 	return items, rows.Err()
 }
 
-type PackRatingRowsParams struct {
-	Packs    []string
+type TestRatingRowsParams struct {
 	Test     string
+	Versions []string
 	Measure  string
 	TenantID string
 	Since    time.Time
 	Origin   string
 }
 
-type PackRatingRowsRow struct {
-	Pack       string
-	Test       string
+type TestRatingRowsRow struct {
+	Version    string
 	Measure    string
 	Unit       string
 	Better     string
@@ -4908,16 +4855,16 @@ type PackRatingRowsRow struct {
 	Machines   json.RawMessage
 }
 
-func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) ([]PackRatingRowsRow, error) {
+func (q *Queries) TestRatingRows(ctx context.Context, arg TestRatingRowsParams) ([]TestRatingRowsRow, error) {
 	var b strings.Builder
 	var args []any
 	positions := make(map[uint32]int)
 	if positions[1] == 0 {
-		args = append(args, arg.Packs)
+		args = append(args, arg.Test)
 		positions[1] = len(args)
 	}
 	if positions[2] == 0 {
-		args = append(args, arg.Test)
+		args = append(args, arg.Versions)
 		positions[2] = len(args)
 	}
 	if positions[3] == 0 {
@@ -4936,16 +4883,16 @@ func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) 
 		args = append(args, arg.Origin)
 		positions[6] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("-- The recorded rows of one rank declaration over the same scope, with the\n-- launch inputs (compare_by) and the tenant of each run.\nSELECT rr.pack, rr.test, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,\n       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name,\n       r.result->'hardware_groups' AS machines\nFROM run_results rr\nJOIN runs r ON r.id = rr.run_id\nJOIN tenants t ON t.id = r.tenant_id\nWHERE rr.pack = ANY($%d::text[]) AND rr.test = $%d AND rr.measure = $%d\n  AND r.deleted_at IS NULL AND r.status = 'completed'\n  AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n  AND rr.recorded_at >= $%d::timestamptz\n  AND ($%d::text = '' OR rr.origin = $%d)\nORDER BY rr.pack, rr.recorded_at, rr.run_id;", positions[1], positions[2], positions[3], positions[4], positions[4], positions[4], positions[5], positions[6], positions[6]))
+	b.WriteString(fmt.Sprintf("-- The recorded rows of one rank declaration over the same scope, with the\n-- launch inputs (compare_by) and the tenant of each run.\nSELECT rr.version, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,\n       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name,\n       r.result->'hardware_groups' AS machines\nFROM run_results rr\nJOIN runs r ON r.id = rr.run_id\nJOIN tenants t ON t.id = r.tenant_id\nWHERE rr.test = $%d AND rr.version = ANY($%d::text[]) AND rr.measure = $%d\n  AND r.deleted_at IS NULL AND r.status = 'completed'\n  AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n  AND rr.recorded_at >= $%d::timestamptz\n  AND ($%d::text = '' OR rr.origin = $%d)\nORDER BY rr.version, rr.recorded_at, rr.run_id;", positions[1], positions[2], positions[3], positions[4], positions[4], positions[4], positions[5], positions[6], positions[6]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PackRatingRowsRow
+	var items []TestRatingRowsRow
 	for rows.Next() {
-		var i PackRatingRowsRow
-		if err := rows.Scan(&i.Pack, &i.Test, &i.Measure, &i.Unit, &i.Better, &i.Value, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.FinishedAt, &i.Inputs, &i.TenantName, &i.Machines); err != nil {
+		var i TestRatingRowsRow
+		if err := rows.Scan(&i.Version, &i.Measure, &i.Unit, &i.Better, &i.Value, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.FinishedAt, &i.Inputs, &i.TenantName, &i.Machines); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4962,7 +4909,7 @@ type RunsOfTenantParams struct {
 	Profiles       []string
 	Triggers       []string
 	TestID         string
-	PackTest       string
+	Test           string
 	CreatedBefore  time.Time
 	SuiteRunID     string
 	PresetID       string
@@ -4988,7 +4935,6 @@ type RunsOfTenantParams struct {
 type RunsOfTenantRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -5065,7 +5011,7 @@ func (q *Queries) RunsOfTenant(ctx context.Context, arg RunsOfTenantParams) ([]R
 		positions[8] = len(args)
 	}
 	if positions[9] == 0 {
-		args = append(args, arg.PackTest)
+		args = append(args, arg.Test)
 		positions[9] = len(args)
 	}
 	if positions[10] == 0 {
@@ -5148,7 +5094,7 @@ func (q *Queries) RunsOfTenant(ctx context.Context, arg RunsOfTenantParams) ([]R
 		args = append(args, arg.Off)
 		positions[29] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL\n  AND ($%d::text = '' OR name ILIKE '%%' || $%d::text || '%%' OR test_name ILIKE '%%' || $%d::text || '%%')\n  AND ($%d::text = '' OR author_id::text = $%d::text)\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR status = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->>'db_kind' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR trigger = ANY($%d::text[]))\n  AND ($%d::text = '' OR test_id::text = $%d::text)\n  AND ($%d::text = '' OR snapshot->'pack'->>'test' = $%d::text)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR created_at < $%d::timestamptz)\n  AND ($%d::text = '' OR suite_run_id::text = $%d::text)\n  AND ($%d::text = '' OR snapshot->'pack'->>'preset_id' = $%d::text)\n  AND ($%d::text = '' OR EXISTS (\n      SELECT 1 FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id\n      WHERE m.tenant_id = runs.tenant_id AND c.matrix_run_id = NULLIF($%d::text, '')::uuid AND c.run_id = runs.id\n  ))\n  AND (NOT $%d::boolean OR suite_run_id IS NULL)\n  AND ($%d::jsonb IS NULL OR labels @> $%d::jsonb)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at <= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at <= $%d::timestamptz)\n  AND ($%d::double precision = 0 OR duration_seconds >= $%d::double precision)\n  AND ($%d::double precision = 0 OR duration_seconds <= $%d::double precision)\n  AND ($%d::boolean = false OR stand_kept)\n  AND ($%d::text = '' OR EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text))\nORDER BY\n  -- default: the viewer's favorites, then the queue (next to start first),\n  -- then running runs, then the most recently finished.\n  CASE WHEN $%d::text = 'default' THEN EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text) END DESC,\n  CASE WHEN $%d::text = 'default' THEN\n    CASE WHEN status = 'pending' AND admitted_at IS NULL THEN 2\n         WHEN status IN ('pending', 'running', 'cancelling') THEN 1\n         ELSE 0 END\n  END DESC,\n  CASE WHEN $%d::text = 'default' AND status = 'pending' AND admitted_at IS NULL THEN created_at END ASC,\n  CASE WHEN $%d::text = 'default' THEN finished_at END DESC NULLS FIRST,\n  CASE WHEN $%d::text = 'name' AND NOT $%d::boolean THEN name END ASC,\n  CASE WHEN $%d::text = 'name' AND $%d::boolean THEN name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END DESC,\n  -- A package run's recorded value of a measure; a run without it sorts last.\n  CASE WHEN $%d::text = 'measure' AND NOT $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'measure' AND $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN created_at END DESC,\n  created_at DESC, id\nLIMIT $%d OFFSET $%d;", positions[1], positions[2], positions[2], positions[2], positions[3], positions[3], positions[4], positions[4], positions[5], positions[5], positions[6], positions[6], positions[7], positions[7], positions[8], positions[8], positions[9], positions[9], positions[10], positions[10], positions[11], positions[11], positions[12], positions[12], positions[13], positions[13], positions[14], positions[15], positions[15], positions[16], positions[16], positions[17], positions[17], positions[18], positions[18], positions[19], positions[19], positions[20], positions[20], positions[21], positions[21], positions[22], positions[23], positions[23], positions[24], positions[25], positions[24], positions[24], positions[24], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[27], positions[24], positions[26], positions[27], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[28], positions[29]))
+	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL\n  AND ($%d::text = '' OR test_name ILIKE '%%' || $%d::text || '%%' OR snapshot->'pack'->>'title' ILIKE '%%' || $%d::text || '%%'\n       OR notes ILIKE '%%' || $%d::text || '%%')\n  AND ($%d::text = '' OR author_id::text = $%d::text)\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR status = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->>'db_kind' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR trigger = ANY($%d::text[]))\n  AND ($%d::text = '' OR test_id::text = $%d::text)\n  AND ($%d::text = '' OR test_name = split_part($%d::text, '@', 1))\n  AND (strpos($%d::text, '@') = 0 OR snapshot->'pack'->>'test' = $%d::text)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR created_at < $%d::timestamptz)\n  AND ($%d::text = '' OR suite_run_id::text = $%d::text)\n  AND ($%d::text = '' OR snapshot->'pack'->>'preset_id' = $%d::text)\n  AND ($%d::text = '' OR EXISTS (\n      SELECT 1 FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id\n      WHERE m.tenant_id = runs.tenant_id AND c.matrix_run_id = NULLIF($%d::text, '')::uuid AND c.run_id = runs.id\n  ))\n  AND (NOT $%d::boolean OR suite_run_id IS NULL)\n  AND ($%d::jsonb IS NULL OR labels @> $%d::jsonb)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at <= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at <= $%d::timestamptz)\n  AND ($%d::double precision = 0 OR duration_seconds >= $%d::double precision)\n  AND ($%d::double precision = 0 OR duration_seconds <= $%d::double precision)\n  AND ($%d::boolean = false OR stand_kept)\n  AND ($%d::text = '' OR EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text))\nORDER BY\n  -- default: the viewer's favorites, then the queue (next to start first),\n  -- then running runs, then the most recently finished.\n  CASE WHEN $%d::text = 'default' THEN EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text) END DESC,\n  CASE WHEN $%d::text = 'default' THEN\n    CASE WHEN status = 'pending' AND admitted_at IS NULL THEN 2\n         WHEN status IN ('pending', 'running', 'cancelling') THEN 1\n         ELSE 0 END\n  END DESC,\n  CASE WHEN $%d::text = 'default' AND status = 'pending' AND admitted_at IS NULL THEN created_at END ASC,\n  CASE WHEN $%d::text = 'default' THEN finished_at END DESC NULLS FIRST,\n  CASE WHEN $%d::text = 'test' AND NOT $%d::boolean THEN test_name END ASC,\n  CASE WHEN $%d::text = 'test' AND $%d::boolean THEN test_name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END DESC,\n  -- A package run's recorded value of a measure; a run without it sorts last.\n  CASE WHEN $%d::text = 'measure' AND NOT $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'measure' AND $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN created_at END DESC,\n  created_at DESC, id\nLIMIT $%d OFFSET $%d;", positions[1], positions[2], positions[2], positions[2], positions[2], positions[3], positions[3], positions[4], positions[4], positions[5], positions[5], positions[6], positions[6], positions[7], positions[7], positions[8], positions[8], positions[9], positions[9], positions[9], positions[9], positions[10], positions[10], positions[11], positions[11], positions[12], positions[12], positions[13], positions[13], positions[14], positions[15], positions[15], positions[16], positions[16], positions[17], positions[17], positions[18], positions[18], positions[19], positions[19], positions[20], positions[20], positions[21], positions[21], positions[22], positions[23], positions[23], positions[24], positions[25], positions[24], positions[24], positions[24], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[27], positions[24], positions[26], positions[27], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[24], positions[26], positions[28], positions[29]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -5157,7 +5103,7 @@ func (q *Queries) RunsOfTenant(ctx context.Context, arg RunsOfTenantParams) ([]R
 	var items []RunsOfTenantRow
 	for rows.Next() {
 		var i RunsOfTenantRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5172,7 +5118,6 @@ type RunsByIdsParams struct {
 type RunsByIdsRow struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -5220,7 +5165,7 @@ func (q *Queries) RunsByIds(ctx context.Context, arg RunsByIdsParams) ([]RunsByI
 		args = append(args, arg.Ids)
 		positions[1] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals\nFROM runs WHERE id = ANY($%d::uuid[]) AND deleted_at IS NULL;", positions[1]))
+	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals\nFROM runs WHERE id = ANY($%d::uuid[]) AND deleted_at IS NULL;", positions[1]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -5229,45 +5174,7 @@ func (q *Queries) RunsByIds(ctx context.Context, arg RunsByIdsParams) ([]RunsByI
 	var items []RunsByIdsRow
 	for rows.Next() {
 		var i RunsByIdsRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	return items, rows.Err()
-}
-
-type TestRunStatsParams struct {
-	TestIds []uuid.UUID
-}
-
-type TestRunStatsRow struct {
-	TestID    *uuid.UUID
-	ID        uuid.UUID
-	Name      string
-	Status    string
-	StartedAt *time.Time
-	RunCount  int64
-}
-
-func (q *Queries) TestRunStats(ctx context.Context, arg TestRunStatsParams) ([]TestRunStatsRow, error) {
-	var b strings.Builder
-	var args []any
-	positions := make(map[uint32]int)
-	if positions[1] == 0 {
-		args = append(args, arg.TestIds)
-		positions[1] = len(args)
-	}
-	b.WriteString(fmt.Sprintf("SELECT DISTINCT ON (test_id) test_id, id, name, status, started_at, count(*) OVER (PARTITION BY test_id) AS run_count\nFROM runs WHERE test_id = ANY($%d::uuid[]) AND deleted_at IS NULL\nORDER BY test_id, created_at DESC;", positions[1]))
-	rows, err := q.db.Query(ctx, b.String(), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TestRunStatsRow
-	for rows.Next() {
-		var i TestRunStatsRow
-		if err := rows.Scan(&i.TestID, &i.ID, &i.Name, &i.Status, &i.StartedAt, &i.RunCount); err != nil {
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5317,23 +5224,23 @@ func (q *Queries) RunsByShortIds(ctx context.Context, arg RunsByShortIdsParams) 
 	return items, rows.Err()
 }
 
-type ScoredRunsOfTestLinesParams struct {
+type ScoredRunsOfTestsParams struct {
 	TenantID      uuid.UUID
-	Lines         []string
+	Tests         []string
 	CreatedBefore time.Time
 	Lim           int64
 }
 
-type ScoredRunsOfTestLinesRow struct {
+type ScoredRunsOfTestsRow struct {
 	ID        uuid.UUID
 	CreatedAt time.Time
-	Line      *string
+	TestName  string
 	Inputs    json.RawMessage
 	System    json.RawMessage
 	Measures  json.RawMessage
 }
 
-func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTestLinesParams) ([]ScoredRunsOfTestLinesRow, error) {
+func (q *Queries) ScoredRunsOfTests(ctx context.Context, arg ScoredRunsOfTestsParams) ([]ScoredRunsOfTestsRow, error) {
 	var b strings.Builder
 	var args []any
 	positions := make(map[uint32]int)
@@ -5342,7 +5249,7 @@ func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTes
 		positions[1] = len(args)
 	}
 	if positions[2] == 0 {
-		args = append(args, arg.Lines)
+		args = append(args, arg.Tests)
 		positions[2] = len(args)
 	}
 	if positions[3] == 0 {
@@ -5353,16 +5260,16 @@ func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTes
 		args = append(args, arg.Lim)
 		positions[4] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("-- The tenant's completed runs of test lines (owner/name@vN/key: the\n-- snapshot's address owner/name@X.Y.Z/key with its version cut to the major\n-- line, as packpages writes it), created before a moment, newest first: the\n-- runs the scores of a page of the run list are compared with. Only what the\n-- comparison reads: the launch's inputs, what it had under test and the\n-- recorded measures.\nSELECT id, created_at,\n       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/')::text AS line,\n       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,\n       coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system,\n       (summary->'package_measures')::jsonb AS measures\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL AND status = 'completed'\n  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/') = ANY($%d::text[])\n  AND summary ? 'package_measures'\n  AND created_at < $%d\nORDER BY created_at DESC\nLIMIT $%d;", positions[1], positions[2], positions[3], positions[4]))
+	b.WriteString(fmt.Sprintf("-- The tenant's completed runs of tests (owner/name), created before a moment,\n-- newest first: the runs the scores of a page of the run list are compared\n-- with. Only what the comparison reads: the launch's inputs, what it had\n-- under test and the recorded measures.\nSELECT id, created_at, test_name,\n       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,\n       coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system,\n       (summary->'package_measures')::jsonb AS measures\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL AND status = 'completed'\n  AND test_name = ANY($%d::text[])\n  AND summary ? 'package_measures'\n  AND created_at < $%d\nORDER BY created_at DESC\nLIMIT $%d;", positions[1], positions[2], positions[3], positions[4]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ScoredRunsOfTestLinesRow
+	var items []ScoredRunsOfTestsRow
 	for rows.Next() {
-		var i ScoredRunsOfTestLinesRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Line, &i.Inputs, &i.System, &i.Measures); err != nil {
+		var i ScoredRunsOfTestsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.TestName, &i.Inputs, &i.System, &i.Measures); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -9,12 +9,13 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 )
 
 // Languages are the languages a release carries its words in, as the
 // contract's render locale lists them.
 func Languages() []string {
-	return []string{"en", "ru"}
+	return check.Languages()
 }
 
 // Report is what a publication shows of a package run: the test it pinned
@@ -98,7 +99,7 @@ func (s *Service) Report(ctx context.Context, actor auth.Actor, tenantID, runID 
 			return Report{}, err
 		}
 
-		out.Texts[lang] = wordsOf(texts, snap.test.Key)
+		out.Texts[lang] = texts
 	}
 
 	if !withData {
@@ -123,8 +124,7 @@ func (s *Service) Report(ctx context.Context, actor auth.Actor, tenantID, runID 
 }
 
 // SystemTexts are the words of a release of the shared area in every
-// language, read without a tenant: the public rating shows them. They are
-// the words every test shares: a test's own inputs are named per run.
+// language, read without a tenant: the public rating shows them.
 func (s *Service) SystemTexts(ctx context.Context, name, version string) (map[string]map[string]string, error) {
 	release, err := s.registry.ReleaseOf(ctx, nil, packages.SharedOwner, name, version)
 	if err != nil {
@@ -138,7 +138,7 @@ func (s *Service) SystemTexts(ctx context.Context, name, version string) (map[st
 			return nil, err
 		}
 
-		out[lang] = sharedWords(texts)
+		out[lang] = texts
 	}
 
 	return out, nil

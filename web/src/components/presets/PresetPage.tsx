@@ -75,10 +75,13 @@ export function PresetPage({
   slug,
   id,
   example,
+  test,
 }: {
   slug: string
   id: string
   example?: Example['id']
+  // The address of the test a new preset starts from.
+  test?: string
 }) {
   const { t } = useTranslation()
   const isNew = id === 'new'
@@ -108,14 +111,16 @@ export function PresetPage({
   // The form is made once the stored preset is read: its values are the form's.
   return (
     <PresetEditor
-      key={stored.data?.id ?? seed?.id ?? 'new'}
+      key={stored.data?.id ?? seed?.id ?? test ?? 'new'}
       slug={slug}
       id={id}
       preset={stored.data}
       initial={
         seed
           ? { name: t(`examples.items.${seed.id}.title`), test: seed.test, inputs: seed.inputs }
-          : undefined
+          : isNew && test
+            ? { name: '', test, inputs: {} }
+            : undefined
       }
     />
   )
@@ -213,7 +218,7 @@ function PresetEditor({
   })
 
   const address = parseTestAddress(draft?.test ?? '')
-  const title = preset?.name ?? initial?.name ?? t('presets.new')
+  const title = preset?.name ?? (initial?.name || t('presets.new'))
   const busy = save.isPending || launch.isPending || once.isPending
 
   return (
@@ -225,13 +230,9 @@ function PresetEditor({
           address &&
           source.release && (
             <AppLink
-              to="/t/$slug/packs/$owner/$name/$version"
-              params={{
-                slug,
-                owner: address.owner,
-                name: address.name,
-                version: source.release.version,
-              }}
+              to="/t/$slug/tests/$owner/$name"
+              params={{ slug, owner: address.owner, name: address.name }}
+              search={{ version: source.release.version }}
             >
               {draft?.test}
             </AppLink>

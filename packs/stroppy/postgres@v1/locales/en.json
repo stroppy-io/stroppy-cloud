@@ -1,0 +1,9 @@
+{
+  "title": "PostgreSQL",
+  "about": "One PostgreSQL server tuned to its machine, with its exporter.",
+  "inputs.version": "Version",
+  "metrics.pg_cache": "Cache hit ratio, %",
+  "metrics.pg_lag": "Replication lag, seconds",
+  "metrics.pg_rows": "Rows per second",
+  "metrics.pg_sessions": "Sessions by state"
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
 // standOf evaluates the test's stand on the run thread.
@@ -42,12 +43,12 @@ func TestLoad(t *testing.T) {
 	ctx := context.Background()
 	h := New(nil, DefaultLimits(), nil)
 
-	loaded, err := h.Load(ctx, closure(t), pkg(), "x", map[string]any{"warehouses": 10})
+	loaded, err := h.Load(ctx, closure(t), pkg(), map[string]any{"warehouses": 10})
 	require.NoError(t, err)
 	defer loaded.Stop()
 
-	require.Equal(t, "x", loaded.Test.Key)
-	require.Equal(t, "stroppy/x@0.1.0/x.star", loaded.Test.Module)
+	require.Equal(t, "stroppy/x@0.1.0", loaded.Test.Address())
+	require.Equal(t, map[string]string{"stroppy/std@v0": "0.12.0"}, loaded.Manifest.Deps)
 	require.Equal(t, "0.1.0", loaded.Manifest.Version)
 	require.NotNil(t, loaded.Inputs)
 	require.NotNil(t, loaded.Test.Run)
@@ -64,20 +65,23 @@ func TestLoadErrors(t *testing.T) {
 	ctx := context.Background()
 	h := New(nil, DefaultLimits(), nil)
 
-	_, err := h.Load(ctx, closure(t), pkg(), "nope", nil)
-	require.ErrorIs(t, err, ErrNoSuchTest)
+	std, err := version.ParseModule("stroppy/std@v0")
+	require.NoError(t, err)
+
+	_, err = h.Load(ctx, closure(t), std, nil)
+	require.ErrorIs(t, err, ErrNotTest)
 
 	// warehouses has min = 1.
-	_, err = h.Load(ctx, closure(t), pkg(), "x", map[string]any{"warehouses": 0})
+	_, err = h.Load(ctx, closure(t), pkg(), map[string]any{"warehouses": 0})
 	require.ErrorIs(t, err, ErrLoadFailed)
 
 	broken := closure(t)
 	mod := broken[pkg().String()]
-	file, err := NewFile("pack.star", []byte("pack(name = "))
+	file, err := NewFile("test.star", []byte("test("))
 	require.NoError(t, err)
-	mod.Files["pack.star"] = file
+	mod.Files["test.star"] = file
 
-	_, err = h.Load(ctx, broken, pkg(), "x", nil)
+	_, err = h.Load(ctx, broken, pkg(), nil)
 	require.ErrorIs(t, err, ErrLoadFailed)
 
 	var loadErr *LoadError
@@ -85,28 +89,25 @@ func TestLoadErrors(t *testing.T) {
 	require.NotEmpty(t, loadErr.Diagnostics)
 }
 
-// An exported file that does not evaluate leaves no test to find: a launch
-// is told why the file failed, not that its test is missing. The second
-// answer sent a reader looking for a lost test where a package did not load.
-func TestLoadTellsWhyAnExportDidNotEvaluate(t *testing.T) {
+// A test that does not evaluate tells the launch where and why.
+func TestLoadTellsWhyTheTestDidNotEvaluate(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	h := New(nil, DefaultLimits(), nil)
 
 	broken := closure(t)
-	file, err := NewFile("x.star", []byte("nope()\n"))
+	file, err := NewFile("test.star", []byte("nope()\n"+xSrc))
 	require.NoError(t, err)
-	broken[pkg().String()].Files["x.star"] = file
+	broken[pkg().String()].Files["test.star"] = file
 
-	_, err = h.Load(ctx, broken, pkg(), "x", nil)
+	_, err = h.Load(ctx, broken, pkg(), nil)
 
 	require.ErrorIs(t, err, ErrLoadFailed)
-	require.NotErrorIs(t, err, ErrNoSuchTest)
 
 	var failed *LoadError
 	require.ErrorAs(t, err, &failed)
-	require.Contains(t, failed.Summary(), "x.star:")
+	require.Contains(t, failed.Summary(), "test.star:")
 	require.Contains(t, failed.Summary(), "nope")
 }
 
@@ -130,18 +131,18 @@ def stand(i, env):
         return buggy(i)
 `, 1)
 	require.NotEqual(t, xSrc, source)
-	file, err := NewFile("x.star", []byte(source))
+	file, err := NewFile("test.star", []byte(source))
 	require.NoError(t, err)
-	refusing[pkg().String()].Files["x.star"] = file
+	refusing[pkg().String()].Files["test.star"] = file
 
-	_, err = h.Load(ctx, refusing, pkg(), "x", map[string]any{"warehouses": 5})
+	_, err = h.Load(ctx, refusing, pkg(), map[string]any{"warehouses": 5})
 
 	var refused *StandRefusalError
 	require.ErrorAs(t, err, &refused)
 	require.Equal(t, "five warehouses build no stand", refused.Cause)
 	require.NotErrorIs(t, err, ErrLoadFailed)
 
-	_, err = h.Load(ctx, refusing, pkg(), "x", map[string]any{"warehouses": 6})
+	_, err = h.Load(ctx, refusing, pkg(), map[string]any{"warehouses": 6})
 	require.ErrorIs(t, err, ErrLoadFailed)
 	require.NotErrorAs(t, err, &refused)
 
@@ -150,7 +151,7 @@ def stand(i, env):
 	var failed *LoadError
 	require.ErrorAs(t, err, &failed)
 	require.Contains(t, err.Error(), "Traceback")
-	require.Contains(t, failed.Summary(), "x.star:")
+	require.Contains(t, failed.Summary(), "test.star:")
 	require.Contains(t, failed.Summary(), "evaluation_failed")
 	require.Contains(t, failed.Summary(), "nope")
 	require.NotContains(t, failed.Summary(), "Traceback")
@@ -177,7 +178,7 @@ func TestLoadBindsCtx(t *testing.T) {
 		},
 	}
 
-	loaded, err := h.Load(ctx, closure(t), pkg(), "x", nil)
+	loaded, err := h.Load(ctx, closure(t), pkg(), nil)
 	require.NoError(t, err)
 	defer loaded.Stop()
 
@@ -193,7 +194,7 @@ func TestLoadBindsCtx(t *testing.T) {
 	plain := New(nil, DefaultLimits(), nil)
 	plain.Ctx = nil
 
-	unbound, err := plain.Load(ctx, closure(t), pkg(), "x", nil)
+	unbound, err := plain.Load(ctx, closure(t), pkg(), nil)
 	require.NoError(t, err)
 	defer unbound.Stop()
 

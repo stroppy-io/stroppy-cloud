@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/go-faster/jx"
 	"github.com/google/uuid"
@@ -33,6 +34,10 @@ func (h *Handler) ListPacks(ctx context.Context, params oas.ListPacksParams) (*o
 	list, err := h.deps.Packages.List(ctx, &tenant.ID)
 	if err != nil {
 		return nil, err
+	}
+
+	if kind, ok := params.Kind.Get(); ok {
+		list = slices.DeleteFunc(list, func(p packages.Package) bool { return string(p.Kind) != string(kind) })
 	}
 
 	return &oas.ListPacksOK{Data: packPackagesOf(list)}, nil
@@ -353,22 +358,22 @@ func packPackageOf(pkg packages.Package) oas.PackPackage {
 		})
 	}
 
-	out := oas.PackPackage{
-		Owner: pkg.Owner, Name: pkg.Name, Scope: scope, Latest: pkg.Latest, Versions: versions,
+	return oas.PackPackage{
+		Owner: pkg.Owner, Name: pkg.Name, Kind: oas.PackKind(pkg.Kind), Scope: scope, Latest: pkg.Latest,
+		Title: wordsOf(pkg.Title), About: wordsOf(pkg.About), Versions: versions,
 	}
-	if pkg.Description != "" {
-		out.Description = oas.NewOptString(pkg.Description)
+}
+
+// wordsOf is a text by language on the wire: an object even when empty.
+func wordsOf(words map[string]string) oas.PackWords {
+	if words == nil {
+		return oas.PackWords{}
 	}
 
-	return out
+	return words
 }
 
 func packReleaseOf(release packages.Release) oas.PackRelease {
-	tests := make([]oas.PackTestManifest, 0, len(release.Tests))
-	for i := range release.Tests {
-		tests = append(tests, packTestManifestOf(release.Tests[i]))
-	}
-
 	files := oas.PackReleaseFiles{}
 	for name, info := range release.Files {
 		files[name] = oas.PackFile{SHA256: info.SHA256, Size: info.Size}
@@ -376,11 +381,16 @@ func packReleaseOf(release packages.Release) oas.PackRelease {
 
 	out := oas.PackRelease{
 		Owner: release.Owner, Name: release.Name, Version: release.Version, Prerelease: release.Prerelease,
-		Abi: release.ABI, Manifest: packManifestOf(release.Manifest), Tests: tests, Files: files,
+		Abi: release.ABI, Manifest: packManifestOf(release.Manifest), Files: files,
+		Title: wordsOf(release.Title), About: wordsOf(release.About),
 		CreatedAt: release.CreatedAt, Yanked: release.Yanked(),
 		Closure:       oas.PackReleaseClosure(packClosureOf(release.Closure)),
 		ClosureSHA256: release.ClosureSHA256,
 	}
+	if release.Test != nil {
+		out.Test = oas.NewOptPackTestManifest(packTestManifestOf(release.Test))
+	}
+
 	if release.CreatedBy != nil {
 		out.CreatedBy = oas.NewOptUUID(*release.CreatedBy)
 	}
@@ -418,19 +428,11 @@ func packManifestOf(manifest *abi.Manifest) oas.PackManifest {
 	}
 
 	out := oas.PackManifest{
-		Name: manifest.Name, Version: manifest.Version, Abi: manifest.ABI,
-		Exports: manifest.Exports, Deps: oas.PackManifestDeps(manifest.Deps),
+		Kind: oas.PackKind(manifest.Kind), Name: manifest.Name, Version: manifest.Version, Abi: manifest.ABI,
+		Deps: oas.PackManifestDeps(manifest.Deps),
 	}
 	if manifest.Locales != "" {
 		out.Locales = oas.NewOptString(manifest.Locales)
-	}
-
-	if manifest.Description != "" {
-		out.Description = oas.NewOptString(manifest.Description)
-	}
-
-	if manifest.Description != "" {
-		out.Description = oas.NewOptString(manifest.Description)
 	}
 
 	return out
@@ -443,7 +445,7 @@ func packTestManifestOf(manifest *abi.TestManifest) oas.PackTestManifest {
 	}
 
 	out := oas.PackTestManifest{
-		Key: manifest.Key, Module: manifest.Module, Pack: packManifestOf(manifest.Pack),
+		Pack:   packManifestOf(manifest.Pack),
 		Inputs: packInputsOf(manifest.Inputs), Steps: packStepsOf(manifest.Steps),
 		Measures: packMeasuresOf(manifest.Measures), Alerts: packAlertsOf(manifest.Alerts),
 		Files: packFileDeclsOf(manifest.Files), Failures: packKeyedOf(manifest.Failures),

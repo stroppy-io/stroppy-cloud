@@ -1,243 +1,104 @@
 import { packQueries } from '@api/queries/packs'
-import type { Schemas } from '@api/types'
-import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { KeyValueList } from '@components/KeyValueList'
-import { cardInputs, requiresRun } from '@components/pack-pages/card'
-import type { PageTabs } from '@components/pack-pages/layout'
-import { PackDataWidget } from '@components/pack-pages/PackDataWidget'
-import { PackPageLayout } from '@components/pack-pages/PackPageLayout'
-import type { PageFrames } from '@components/pack-pages/widget-frames'
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Combobox,
-  EmptyState,
-  Input,
-  LoadingPlaceholder,
-  Stack,
-  Text,
-} from '@grafana/ui'
-import { packRowCells } from '@helpers/pack-rows'
-import { testTexts } from '@helpers/pack-texts'
-import { useTenant } from '@hooks/useTenant'
+import { css } from '@emotion/css'
+import type { GrafanaTheme2 } from '@grafana/data'
+import { Badge, Button, Combobox, LoadingPlaceholder, useStyles2 } from '@grafana/ui'
+import { wordIn } from '@helpers/pack-texts'
+import { formatDateTime } from '@helpers/time'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { type ComponentProps, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PackLaunchDrawer } from './PackLaunchDrawer'
+import { PartsList } from './PartsList'
 
-const noRun: PageFrames = new Map()
-const noTexts: ReadonlyMap<string, string> = new Map()
+const getStyles = (theme: GrafanaTheme2) => ({
+  body: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(3), maxWidth: '75ch' }),
+  about: css({ margin: 0 }),
+})
 
-type Address = { slug: string; owner: string; name: string; version: string }
+// One release of a package: what the part does, the packages it uses and
+// its files. A package is not run: tests are.
 export function PackReleasePage({
-  address,
-  selection,
-  onSelect,
+  slug,
+  owner,
+  name,
+  version,
 }: {
-  address: Address
-  selection: PageTabs
-  onSelect: (next: PageTabs) => void
+  slug: string
+  owner: string
+  name: string
+  version: string
 }) {
-  const { slug, owner, name, version } = address
   const { t, i18n } = useTranslation()
+  const styles = useStyles2(getStyles)
   const navigate = useNavigate()
-  const { can } = useTenant()
-  const [query, setQuery] = useState('')
-  const [launch, setLaunch] = useState<Schemas['PackTestManifest']>()
   const versions = useQuery(packQueries.detail(slug, owner, name)).data?.versions
   const release = useQuery(packQueries.release(slug, owner, name, version))
   const pkg = release.data
-  const dictionary = useQuery({
-    ...packQueries.texts(slug, owner, name, version, i18n.language),
-    enabled: !!pkg?.manifest.locales && !!pkg?.tests.length,
-  })
   if (release.isError)
     return (
       <Page width="wide">
         <ErrorState error={release.error} onRetry={() => void release.refetch()} />
       </Page>
     )
-  const tests = (texts: ReadonlyMap<string, string>) => {
-    if (!pkg) return null
-    const needle = query.trim().toLowerCase()
-    const visible = pkg.tests
-      .map((test) => ({ test, words: testTexts(texts, test.key) }))
-      .filter(({ test, words }) =>
-        `${test.key} ${words.get(`tests.${test.key}`) ?? ''}`.toLowerCase().includes(needle)
-      )
+  if (!pkg)
     return (
-      <Stack direction="column" gap={1}>
-        {pkg && pkg.tests.length > 1 && (
-          <Input
-            aria-label={t('packs.release.search')}
-            placeholder={t('packs.release.search')}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-          />
-        )}
-        {!visible.length && <Text color="secondary">{t('packs.release.notFound')}</Text>}
-        {visible.map(({ test, words }) => (
-          <TestCard
-            key={test.key}
-            test={test}
-            texts={words}
-            selection={selection}
-            onSelect={onSelect}
-            onLaunch={can('run') && !pkg.yanked ? () => setLaunch(test) : undefined}
-          />
-        ))}
-      </Stack>
+      <Page width="wide">
+        <LoadingPlaceholder text={t('common.misc.loading')} />
+      </Page>
     )
-  }
+  const about = wordIn(pkg.about, i18n.language)
   return (
     <Page width="wide" fill>
       <PageHeader
-        title={`${owner}/${name} · ${version}`}
-        subtitle={t('packs.release.title')}
-        badge={pkg?.yanked && <Badge color="orange" text={t('packs.release.yanked')} />}
+        icon="layers-alt"
+        title={wordIn(pkg.title, i18n.language) || name}
+        subtitle={`${owner}/${name}`}
+        badge={pkg.yanked && <Badge color="orange" text={t('packs.release.yanked')} />}
         actions={
-          <Stack alignItems="center" gap={2} wrap="wrap">
-            {versions && versions.length > 1 && (
-              <Combobox
-                aria-label={t('packs.list.columns.versions')}
-                value={version}
-                options={versions.map((v) => ({ value: v.version, label: v.version }))}
-                onChange={(v) =>
-                  void navigate({
-                    to: '/t/$slug/packs/$owner/$name/$version',
-                    params: { ...address, version: v.value },
-                    search: {},
-                  })
-                }
-              />
-            )}
-            <AppLink to="/t/$slug/packs/edit" params={{ slug }} search={{ owner, name, version }}>
+          <>
+            <Combobox
+              aria-label={t('packs.list.columns.versions')}
+              width={16}
+              value={version}
+              options={(versions ?? [pkg]).map((v) => ({ value: v.version, label: v.version }))}
+              onChange={(v) =>
+                void navigate({
+                  to: '/t/$slug/packs/$owner/$name/$version',
+                  params: { slug, owner, name, version: v.value },
+                })
+              }
+            />
+            <Button
+              variant="secondary"
+              icon="brackets-curly"
+              onClick={() =>
+                void navigate({
+                  to: '/t/$slug/packs/edit',
+                  params: { slug },
+                  search: { owner, name, version },
+                })
+              }
+            >
               {t('packs.list.edit')}
-            </AppLink>
-          </Stack>
+            </Button>
+          </>
         }
       />
       <PageFill scroll>
-        {!pkg ? (
-          <LoadingPlaceholder text={t('common.misc.loading')} />
-        ) : !pkg.tests.length ? (
-          <EmptyState variant="completed" message={t('packs.release.noTests')} />
-        ) : !pkg.manifest.locales ? (
-          tests(noTexts)
-        ) : dictionary.isError ? (
-          <ErrorState error={dictionary.error} onRetry={() => void dictionary.refetch()} />
-        ) : dictionary.isPending ? (
-          <LoadingPlaceholder text={t('common.misc.loading')} />
-        ) : !dictionary.data ? (
-          <Alert severity="error" title={t('packs.release.badLocale')} />
-        ) : (
-          tests(dictionary.data)
-        )}
+        <div className={styles.body}>
+          {about && <p className={styles.about}>{about}</p>}
+          <PartsList slug={slug} release={pkg} title={t('packs.release.parts')} />
+          <KeyValueList
+            items={[
+              { label: t('packs.release.published'), value: formatDateTime(pkg.created_at) },
+              { label: t('packs.release.files'), value: Object.keys(pkg.files).sort().join(', ') },
+            ]}
+          />
+        </div>
       </PageFill>
-      {launch && (
-        <PackLaunchDrawer
-          address={address}
-          test={launch}
-          texts={dictionary.data ?? noTexts}
-          onClose={() => setLaunch(undefined)}
-        />
-      )}
     </Page>
-  )
-}
-
-function TestCard({
-  test,
-  texts,
-  selection,
-  onSelect,
-  onLaunch,
-}: {
-  test: Schemas['PackTestManifest']
-  texts: ReadonlyMap<string, string>
-  selection: PageTabs
-  onSelect: (next: PageTabs) => void
-  onLaunch?: () => void
-}) {
-  const { t } = useTranslation()
-  const inputs = useMemo(() => cardInputs(test.inputs, test.schema), [test])
-  const card = test.pages.card
-  const row = useMemo(() => packRowCells(test.pages.row), [test])
-  const [preview, setPreview] = useState(false)
-  const layout: Pick<
-    ComponentProps<typeof PackPageLayout>,
-    'leaf' | 'title' | 'selection' | 'onSelect'
-  > = {
-    selection,
-    onSelect,
-    title: (kind, key) => texts.get(`${kind === 'section' ? 'sections' : 'tabs'}.${key}`) ?? key,
-    leaf: (widget) => (
-      <PackDataWidget
-        widget={widget}
-        texts={texts}
-        locals={{ input: inputs }}
-        description={test.pack.description}
-        batch={noRun}
-        height={200}
-      />
-    ),
-  }
-
-  return (
-    <Card>
-      <Card.Heading>{texts.get(`tests.${test.key}`) ?? test.key}</Card.Heading>
-      <Card.Meta>{`${test.pack.name}@${test.pack.version}/${test.key}`}</Card.Meta>
-      {onLaunch && (
-        <Card.Actions>
-          <Button variant="secondary" icon="play" onClick={onLaunch}>
-            {t('packs.launch.action')}
-          </Button>
-        </Card.Actions>
-      )}
-      <Card.Description>
-        <details
-          open={
-            Object.keys(selection ?? {}).some((path) => path.startsWith(`${test.key}/`)) ||
-            undefined
-          }
-        >
-          <summary>
-            <Text color="link">{t('packs.release.details')}</Text>
-          </summary>
-          {card ? (
-            <PackPageLayout {...layout} widget={card} path={`${test.key}/card`} />
-          ) : (
-            <Alert severity="error" title={t('packs.release.noCard')} />
-          )}
-          {row.size > 0 && (
-            <details onToggle={(event) => setPreview(event.currentTarget.open)}>
-              <summary>{t('packs.release.preview')}</summary>
-              {preview && (
-                <KeyValueList
-                  items={Array.from(row, ([column, widget]) => ({
-                    label: texts.get(`columns.${column}`) ?? column,
-                    value: requiresRun(widget) ? (
-                      t('packs.pages.runData')
-                    ) : (
-                      <PackPageLayout
-                        {...layout}
-                        path={`${test.key}/row/${column}`}
-                        widget={widget}
-                      />
-                    ),
-                  }))}
-                />
-              )}
-            </details>
-          )}
-        </details>
-      </Card.Description>
-    </Card>
   )
 }

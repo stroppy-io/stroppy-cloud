@@ -115,7 +115,7 @@ func (s *lspSession) initialize(t *testing.T, ctx context.Context) {
 func TestIntegrationLSPDoor(t *testing.T) {
 	e := e2eServer(t)
 
-	// Two tenants with a package each; the shared std for everyone.
+	// Two tenants with a package each; the shared one for everyone.
 	ownerA := e.person("lsp-a@example.com", "A")
 	tenA := e.tenant(ownerA, "Alpha")
 	e.member(tenA, ownerA, "admin")
@@ -132,13 +132,13 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	e.member(tenC, stranger, "admin")
 	strangerTok := e.token(stranger, tenC)
 
-	// std goes to the shared area through the admin door with a CI token
+	// The shared one goes to the shared area through the admin door with a CI token
 	// (the platform admin mints it); each tenant's package through its door.
 	root := e.person("root@example.com", "Root")
-	ci, err := e.app.services.Tokens.CreateCI(auth.WithActor(context.Background(), root), root, "lsp-std", nil)
+	ci, err := e.app.services.Tokens.CreateCI(auth.WithActor(context.Background(), root), root, "lsp-shared", nil)
 	require.NoError(t, err)
 
-	publishSharedStd(t, e, ci.Secret)
+	publishSharedPart(t, e, ci.Secret)
 	e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", alphaFiles(t)), tokA), 200, new(packRelease))
 	e.want(e.req("POST", "/api/v1/t/"+tenB.Slug+"/packs:publish", publishBody(t, "beta/y", betaFiles(t)), tokB), 200, new(packRelease))
 
@@ -164,9 +164,8 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, http.StatusForbidden, status)
 
-	// A member's session works: a definition into a dependency (std's
-	// release) lands in std's file of the closure; std is shared and
-	// read-only.
+	// A member's session works: a definition into a dependency (a
+	// shared package) lands in its file of the closure, read-only.
 	ctx, cancel := context.WithTimeout(e.ctx, time.Minute)
 	t.Cleanup(cancel)
 
@@ -176,23 +175,23 @@ func TestIntegrationLSPDoor(t *testing.T) {
 
 	require.NoError(t, session.client.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 		TextDocument: protocol.TextDocumentItem{
-			URI: "file:///packs/alpha/x@v0/0.1.0/x.star", LanguageID: "starlark", Version: 1, Text: string(alphaFiles(t)["x.star"]),
+			URI: "file:///packs/alpha/x@v0/0.1.0/test.star", LanguageID: "starlark", Version: 1, Text: string(alphaFiles(t)["test.star"]),
 		},
 	}))
 
-	// `stroppy` on line 3 of x.star (loaded from std): its definition is in
-	// std's file of the closure; std is shared and read-only. The wire
+	// `progress_of` of the step on line 4 of test.star: its definition is in the shared
+	// package's file of the closure, read-only. The wire
 	// answer is read raw: an empty result has no concrete type for the Go
 	// client's type set.
-	defs, err := session.definition(ctx, "file:///packs/alpha/x@v0/0.1.0/x.star", 2, 10)
+	defs, err := session.definition(ctx, "file:///packs/alpha/x@v0/0.1.0/test.star", 3, 32)
 	require.NoError(t, err)
 	unescaped, err := url.PathUnescape(defs)
 	require.NoError(t, err)
-	require.Regexp(t, `file:///packs/stroppy/std@v0/[0-9.]+/stroppy\.star`, unescaped)
+	require.Regexp(t, `file:///packs/stroppy/stroppy@v1/[0-9.]+/stroppy\.star`, unescaped)
 
 	// A foreign tenant's file is not in the closure: a path of Beta's
 	// package is simply not a document of this session (no jump).
-	defs, err = session.definition(ctx, "file:///packs/beta/y@v0/0.1.0/y.star", 0, 0)
+	defs, err = session.definition(ctx, "file:///packs/beta/y@v0/0.1.0/test.star", 0, 0)
 	require.NoError(t, err)
 	require.JSONEq(t, "[]", defs, "nothing outside the closure")
 
@@ -201,24 +200,24 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	t.Run("withdrawn major-one release", func(t *testing.T) {
 		const ver = "1.0.0-rc.1"
 		files := alphaFiles(t)
-		files["pack.star"] = []byte(strings.Replace(string(files["pack.star"]), `version = "0.1.0"`, `version = "`+ver+`"`, 1))
+		files["test.star"] = []byte(strings.Replace(string(files["test.star"]), `"0.1.0"`, `"`+ver+`"`, 1))
 		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", files), tokA), 200, new(packRelease))
 		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs/alpha/x/"+ver+":yank", map[string]string{"reason": "fixture"}, tokA), 200, new(packRelease))
 		history, _, openErr := dialLSP(t, e, tokA, lspURL(e, tenA.Slug, "alpha", "x", ver))
 		require.NoError(t, openErr)
 		history.initialize(t, ctx)
-		const document = "file:///packs/alpha/x@v1/" + ver + "/x.star"
+		const document = "file:///packs/alpha/x@v1/" + ver + "/test.star"
 		// The use in ctx.sleep(seconds(0), step = s_run) jumps to the definition in this version.
-		location, jumpErr := history.definition(ctx, document, 9, 35)
+		location, jumpErr := history.definition(ctx, document, 8, 35)
 		require.NoError(t, jumpErr)
 		text, decodeErr := url.PathUnescape(location)
 		require.NoError(t, decodeErr)
 		require.Contains(t, text, document)
-		location, jumpErr = history.definition(ctx, document, 2, 10)
+		location, jumpErr = history.definition(ctx, document, 3, 32)
 		require.NoError(t, jumpErr)
 		text, decodeErr = url.PathUnescape(location)
 		require.NoError(t, decodeErr)
-		require.Contains(t, text, "/packs/stroppy/std@v0/"+stdVersion(t)+"/stroppy.star")
+		require.Contains(t, text, "/packs/stroppy/stroppy@v1/"+partVersion(t)+"/stroppy.star")
 	})
 
 	// Revoked mid-session: the next request fails and the session ends.
@@ -230,7 +229,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 
 	_, err = session.client.Hover(ctx, &protocol.HoverParams{
 		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
-			TextDocument: protocol.TextDocumentIdentifier{URI: "file:///packs/alpha/x@v0/0.1.0/x.star"},
+			TextDocument: protocol.TextDocumentIdentifier{URI: "file:///packs/alpha/x@v0/0.1.0/test.star"},
 			Position:     protocol.Position{Line: 1, Character: 4},
 		},
 	})
@@ -246,10 +245,7 @@ func betaFiles(t *testing.T) map[string][]byte { t.Helper(); return ownedFiles(t
 func ownedFiles(t *testing.T, pkg string) map[string][]byte {
 	t.Helper()
 
-	files := xFiles(t)
-	files["pack.star"] = []byte(strings.ReplaceAll(xPack(t), "acropack/x", pkg))
-
-	return files
+	return xAs(t, pkg, "0.1.0")
 }
 
 // sessionTokens lists the owner's live personal tokens.

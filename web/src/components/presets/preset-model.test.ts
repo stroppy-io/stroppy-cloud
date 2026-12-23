@@ -73,7 +73,7 @@ describe('a binding', () => {
 
 it('checks launch fields, never the saved name or description', () => {
   const input = {
-    test: 'a/b@v0/t',
+    test: 'a/b@v1',
     inputs: { size: 1 },
     provider_profile_id: 'p',
     bind: {},
@@ -89,7 +89,7 @@ kind: Preset
 metadata:
   name: nightly tpc-c
 spec:
-  test: stroppy/postgres-tpcc@v0/tpcc
+  test: stroppy/tpcc-server@v1
   inputs: { warehouses: 100 }
   provider_profile: yc`
 
@@ -98,7 +98,7 @@ spec:
     expect(read.ok && read.document.metadata?.name).toBe('nightly tpc-c')
     expect(read.ok && read.document.spec.inputs).toEqual({ warehouses: 100 })
     expect(
-      readPresetDocument(JSON.stringify({ kind: 'Preset', spec: { test: 'a/b@v0/c' } })).ok
+      readPresetDocument(JSON.stringify({ kind: 'Preset', spec: { test: 'a/b@v1' } })).ok
     ).toBe(true)
   })
 

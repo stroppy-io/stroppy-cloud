@@ -121,7 +121,8 @@ func (r *AdminRepo) Runs(ctx context.Context, q admin.RunQuery) ([]admin.RunView
 	out := make([]admin.RunView, 0, len(rows))
 	for _, row := range rows {
 		base := db.RunByIDRow{
-			ID: row.ID, TenantID: row.TenantID, Name: row.Name, Status: row.Status, Phase: row.Phase, StatusReason: row.StatusReason, Trigger: row.Trigger,
+			ID: row.ID, TenantID: row.TenantID, Status: row.Status, Phase: row.Phase, StatusReason: row.StatusReason,
+			Trigger:    row.Trigger,
 			SuiteRunID: row.SuiteRunID, CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID, TestID: row.TestID, TestName: row.TestName, AuthorID: row.AuthorID,
 			Snapshot: row.Snapshot, RunSpec: row.RunSpec, Summary: row.Summary, Result: row.Result, RuntimeState: row.RuntimeState, LastEventID: row.LastEventID,
 			RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, Keep: row.Keep, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes, Labels: row.Labels,

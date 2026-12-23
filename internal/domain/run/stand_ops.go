@@ -87,7 +87,7 @@ func (s *Service) LaunchStandEnroll(
 	}
 
 	row, err := packRow(actor, tenantID, &packrun.Input{ID: runID, Namespace: namespace, Run: input},
-		PackValidation{}, PackLaunchOptions{Name: stand, Stand: operation}, hash)
+		PackValidation{}, PackLaunchOptions{Stand: operation}, hash)
 	if err != nil {
 		return Run{}, err
 	}
@@ -103,7 +103,7 @@ func (s *Service) LaunchStandDeploy(
 ) (Run, error) {
 	op := &spec.StandOp{ID: stand, Deploy: true}
 
-	return s.LaunchPackWith(ctx, actor, tenantID, req, PackLaunchOptions{Name: stand, Stand: op}, key)
+	return s.LaunchPackWith(ctx, actor, tenantID, req, PackLaunchOptions{Stand: op}, key)
 }
 
 // standLeaseNames are the stands a run holds while it runs: those its roles

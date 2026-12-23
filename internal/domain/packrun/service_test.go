@@ -117,7 +117,7 @@ func newFixture(t *testing.T) bundle {
 	}
 	release := packages.Release{
 		Owner: "acme", Name: "x", Version: "0.1.0", ClosureSHA256: digest,
-		Tests: []*abi.TestManifest{{Key: "x"}, {Key: "y"}},
+		Test: &abi.TestManifest{},
 	}
 	secrets := &fakeSecrets{values: map[string]string{}}
 	tokens := &fakeTokens{minted: token.Created{Token: token.Token{ID: uuid.New(), Role: "viewer"}, Secret: "stc_secret"}}
@@ -135,7 +135,7 @@ func newFixture(t *testing.T) bundle {
 	}
 	svc := NewService(&cfg, &fakeRegistry{release: release}, &fakeProfiles{listed: []provider.Profile{profile}}, secrets, tokens, scopeCtx)
 	scope := Scope{ID: uuid.New(), Slug: "acme", Namespace: "ns-acme"}
-	req := Request{Test: "acme/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10}, Keep: 30 * time.Minute}
+	req := Request{Test: "acme/x@0.1.0", Inputs: map[string]any{"warehouses": 10}, Keep: 30 * time.Minute}
 
 	return bundle{svc: svc, secrets: secrets, tokens: tokens, scope: scope, req: req}
 }
@@ -201,8 +201,8 @@ func TestPrepareRefuses(t *testing.T) {
 		code   errs.Code
 		reason string
 	}{
-		"address without a key": {
-			func(_ *fakeRegistry, _ *fakeProfiles, req *Request, _ Scope) { req.Test = "acme/x@v0/0.1.0" },
+		"address with a key": {
+			func(_ *fakeRegistry, _ *fakeProfiles, req *Request, _ Scope) { req.Test = "acme/x@0.1.0/x" },
 			errs.CodeInvalid, "test_address",
 		},
 		"address of another shape": {
@@ -222,8 +222,8 @@ func TestPrepareRefuses(t *testing.T) {
 			},
 			errs.CodeConflict, "release_yanked",
 		},
-		"unknown test key": {
-			func(_ *fakeRegistry, _ *fakeProfiles, req *Request, _ Scope) { req.Test = "acme/x@v0/0.1.0/nope" },
+		"a package": {
+			func(reg *fakeRegistry, _ *fakeProfiles, _ *Request, _ Scope) { reg.release.Test = nil },
 			errs.CodeNotFound, "test_not_found",
 		},
 		"release without a digest": {

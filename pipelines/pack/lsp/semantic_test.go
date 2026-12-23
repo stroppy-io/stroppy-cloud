@@ -35,8 +35,8 @@ func TestTokensEndInsideTheirLines(t *testing.T) {
 	}, "\n")
 	lines := strings.Split(text, "\n")
 
-	ws := Open(NewABI(), mod, host.Closure{}, map[string]string{"tpcc.star": text})
-	tokens := ws.Tokens("tpcc.star")
+	ws := Open(NewABI(), mod, host.Closure{}, map[string]string{"test.star": text})
+	tokens := ws.Tokens("test.star")
 	require.NotEmpty(t, tokens)
 
 	for _, token := range tokens {

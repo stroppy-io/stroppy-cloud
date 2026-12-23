@@ -7,10 +7,10 @@ export type ShareSnapshot = Schemas['ShareSnapshot']
 export type GrafanaSession = Schemas['GrafanaSession']
 export type ExportFormat = 'md' | 'json' | 'csv' | 'pdf'
 
-export type TenantPackRatingQuery =
-  Paths['/api/v1/t/{slug}/packs/rating']['get']['parameters']['query']
-export type PublicPackRatingQuery =
-  Paths['/api/v1/public/packs/rating']['get']['parameters']['query']
+export type TenantTestRatingQuery =
+  Paths['/api/v1/t/{slug}/tests/rating']['get']['parameters']['query']
+export type PublicTestRatingQuery =
+  Paths['/api/v1/public/tests/rating']['get']['parameters']['query']
 export type ShareListQuery = NonNullable<
   Paths['/api/v1/t/{slug}/shares']['get']['parameters']['query']
 >
@@ -35,30 +35,30 @@ export const dashboardQueries = {
 
 // ---------------------------------------------------------------------------------------------
 
-export function readTenantPackRating(
+export function readTenantTestRating(
   slug: string,
-  query: TenantPackRatingQuery,
+  query: TenantTestRatingQuery,
   signal: AbortSignal
 ) {
   return unwrap(
-    api.GET('/api/v1/t/{slug}/packs/rating', { params: { path: { slug }, query }, signal })
+    api.GET('/api/v1/t/{slug}/tests/rating', { params: { path: { slug }, query }, signal })
   )
 }
 
 export const ratingQueries = {
-  packagePreview: (slug: string, query: Omit<TenantPackRatingQuery, 'limit' | 'cursor'>) =>
+  testPreview: (slug: string, query: Omit<TenantTestRatingQuery, 'limit' | 'cursor'>) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'packs', 'rating', 'preview', query],
-      queryFn: ({ signal }) => readTenantPackRating(slug, { ...query, limit: 20 }, signal),
+      queryKey: [...keys.t(slug), 'tests', 'rating', 'preview', query],
+      queryFn: ({ signal }) => readTenantTestRating(slug, { ...query, limit: 20 }, signal),
     }),
-  // A system package line ranked over the runs every tenant published to the
+  // A system test ranked over the runs every tenant published to the
   // global rating. 404 public_rating_not_found while the rating is switched off.
-  public: (q: PublicPackRatingQuery) =>
+  public: (q: PublicTestRatingQuery) =>
     infiniteQueryOptions({
-      queryKey: [...keys.public(), 'packs', 'rating', q],
+      queryKey: [...keys.public(), 'tests', 'rating', q],
       queryFn: ({ pageParam, signal }) =>
         unwrap(
-          api.GET('/api/v1/public/packs/rating', {
+          api.GET('/api/v1/public/tests/rating', {
             params: { query: { ...q, cursor: pageParam ?? undefined }, signal },
           })
         ),
@@ -66,14 +66,14 @@ export const ratingQueries = {
       getNextPageParam: (last) => last.meta.next_cursor ?? undefined,
       retry: false,
     }),
-  // The system lines that have published runs in the period — what the
+  // The system tests that have published runs in the period — what the
   // public rating can show.
   publicRated: (period?: '7d' | '30d' | '90d' | '1y' | 'all') =>
     queryOptions({
-      queryKey: [...keys.public(), 'packs', 'rated', period],
+      queryKey: [...keys.public(), 'tests', 'rated', period],
       queryFn: ({ signal }) =>
         unwrap(
-          api.GET('/api/v1/public/packs/rated', {
+          api.GET('/api/v1/public/tests/rated', {
             params: { query: period ? { period } : {} },
             signal,
           })
@@ -83,10 +83,10 @@ export const ratingQueries = {
   // The words of one system release (`stroppy/<name>@<version>`), by language.
   publicTexts: (name: string, version: string) =>
     queryOptions({
-      queryKey: [...keys.public(), 'packs', 'texts', name, version],
+      queryKey: [...keys.public(), 'tests', 'texts', name, version],
       queryFn: ({ signal }) =>
         unwrap(
-          api.GET('/api/v1/public/packs/texts', {
+          api.GET('/api/v1/public/tests/texts', {
             params: { query: { name, version } },
             signal,
           })
@@ -215,7 +215,7 @@ export const publicMutations = {
 // ---------------------------------------------------------------------------------------------
 
 export const exampleQueries = {
-  list: (q: { pack?: string } = {}) =>
+  list: (q: { test?: string } = {}) =>
     queryOptions({
       queryKey: [...keys.catalog(), 'examples', q],
       queryFn: () => unwrap(api.GET('/api/v1/catalog/examples', { params: { query: q } })),
@@ -223,7 +223,7 @@ export const exampleQueries = {
     }),
 }
 
-// An example of the gallery is a test of a shipped package: saved as a
+// An example of the gallery is a shipped test: saved as a
 // preset of the tenant or launched as it is.
 export const exampleMutations = {
   clone: (slug: string, exampleId: Example['id'], name: string) =>

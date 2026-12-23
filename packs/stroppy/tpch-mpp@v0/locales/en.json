@@ -1,9 +1,0 @@
-{
-  "tests.tpch_mpp": "TPC-H on the Greenplum family",
-  "inputs.hosts": "Segment hosts",
-  "hints.hosts": "One segment per two vCPU of a host.",
-  "steps.bench": "Benchmark",
-  "files.report": "stroppy report",
-  "sections.results": "Results",
-  "needs.qphh": "the full mode at a standard scale factor"
-}

@@ -70,12 +70,12 @@ func TestE2EDashboardAndShares(t *testing.T) {
 	repo := repositories.NewRunRepo(infra.TxDB, infra.Tx)
 	profile := mustUUID(t, e.yandexProfile(tok, tn.Slug))
 	started := time.Now().Add(-time.Minute)
-	store := func(name string) uuid.UUID {
+	store := func() uuid.UUID {
 		t.Helper()
 
 		entry := run.Run{
 			ID: uuid.New(), TenantID: tn.ID, GrapheneNamespace: tn.GrapheneNamespace,
-			Name: name, Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.TriggerAPI,
+			Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.TriggerAPI,
 			CreatedAt: started,
 			Snapshot:  run.Snapshot{ProviderProfile: run.Ref{ID: profile}},
 			Summary:   run.Summary{ProviderKind: "yandex"},
@@ -87,9 +87,9 @@ func TestE2EDashboardAndShares(t *testing.T) {
 
 		return entry.ID
 	}
-	a := store("base").String()
-	store("candidate")
-	store("rerun")
+	a := store().String()
+	store()
+	store()
 
 	t.Run("dashboard aggregates the tenant", func(t *testing.T) {
 		var d struct {

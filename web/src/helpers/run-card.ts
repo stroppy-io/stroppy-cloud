@@ -3,6 +3,7 @@
 // stand. Pure: the cells render it.
 import type { Run, RunPhase } from '@api/types'
 import { phasePct } from '@helpers/run-progress'
+import { packWindowLabel } from '@helpers/step-window'
 
 // Within this share two scores are the same: a smaller difference is noise.
 export const SAME_SCORE_PCT = 1
@@ -47,8 +48,10 @@ export function runStages(
   const labels = [...BEFORE.map(phaseWord), ...middle, ...AFTER.map(phaseWord)]
   let current: number
   if (run.phase === 'workload') {
-    const step = run.summary?.pack_step?.key
-    current = BEFORE.length + Math.max(0, step === undefined ? 0 : steps.indexOf(step))
+    const step = run.summary?.pack_step
+    current = BEFORE.length + Math.max(0, step === undefined ? 0 : steps.indexOf(step.key))
+    // The running step is named with the part of it a run is at.
+    if (step) labels[current] = packWindowLabel(step, labels[current])
   } else if (BEFORE.includes(run.phase)) {
     current = BEFORE.indexOf(run.phase)
   } else if (AFTER.includes(run.phase)) {

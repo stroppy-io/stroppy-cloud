@@ -1,0 +1,20 @@
+{
+  "title": "TPC-C on MariaDB",
+  "about": "One server, replicas or Galera: what do copies of the data and a proxy cost?",
+  "inputs.copies": "Copies of the data",
+  "hints.copies": "Any copies take three machines.",
+  "inputs.copies.none": "None, one server",
+  "inputs.copies.async": "Replicas, the commit does not wait",
+  "inputs.copies.semi_sync": "Replicas, the commit waits for one",
+  "inputs.copies.galera": "Galera",
+  "inputs.proxy": "Proxy in front",
+  "inputs.proxy.none": "None",
+  "inputs.proxy.proxysql": "ProxySQL",
+  "inputs.proxy.maxscale": "MaxScale",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

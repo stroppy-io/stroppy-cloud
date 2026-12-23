@@ -12,39 +12,29 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
-// packageSrc is a package of two tests whose bodies read their own stand
-// and refuse or fail with what they declared themselves.
-const packageSrc = `pack(name = "acme/y", version = "0.1.0", abi = 1, exports = ["y.star"], locales = "locales")`
-
-const twoTestsSrc = `load("@test", "test", "input", "step", "failure", "refusal", "refuse")
+// ownBodySrc is a test whose body reads its own stand and refuses or fails
+// with what it declared itself.
+const ownBodySrc = `load("@test", "test", "input", "step", "failure", "refusal", "refuse")
 load("@stand", "role", "service")
 n = input.int("n", default = 1)
 s_run = step("run")
 too_small = refusal("too_small", field = n, params = ["need"])
 no_cache = failure("no_cache", params = ["key"])
-def stand_a(i, env):
+def stand(i, env):
     db = role("db", count = i.n)
     primary = service("primary", on = db.first(), image = "x:1")
     stand = [db, primary]
     return stand
-def run_a(ctx, i, st):
+def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
     ctx.log.info(st.primary.first().ip)
-def can_a(i, st):
+def can_start(i, st):
     refuse(too_small, need = 1)
-a = test("a", inputs = [n], stand = stand_a, can_start = can_a, steps = [s_run], refusals = [too_small], run = run_a)
-def stand_b(i, env):
-    db = role("db", count = i.n)
-    cache = service("cache", on = db.first(), image = "x:1")
-    stand = [db, cache]
-    return stand
-def run_b(ctx, i, st):
-    ctx.sleep(seconds(0), step = s_run)
-    ctx.log.info(st.cache.first().ip)
-b = test("b", inputs = [n], stand = stand_b, steps = [s_run], failures = [no_cache], run = run_b)
+y = test("acme/y", "0.1.0", inputs = [n], stand = stand, can_start = can_start, steps = [s_run],
+         refusals = [too_small], failures = [no_cache], run = run)
 `
 
-func evaluatePackage(tb testing.TB, src string) *host.EvalResult {
+func evaluateTest(tb testing.TB, src string) *host.EvalResult {
 	tb.Helper()
 
 	mod, err := version.ParseModule("acme/y@v0")
@@ -53,10 +43,9 @@ func evaluatePackage(tb testing.TB, src string) *host.EvalResult {
 	require.NoError(tb, err)
 
 	files := map[string]string{
-		"pack.star":       packageSrc,
-		"y.star":          src,
-		"locales/en.json": `{"tests.a": "A", "tests.b": "B", "inputs.n": "Nodes", "steps.run": "Run", "refusals.too_small": "Need {need}", "failures.no_cache": "No {key}"}`,
-		"locales/ru.json": `{"tests.a": "A", "tests.b": "B", "inputs.n": "Узлы", "steps.run": "Замер", "refusals.too_small": "Нужно {need}", "failures.no_cache": "Нет {key}"}`,
+		"test.star":       src,
+		"locales/en.json": `{"title": "A", "inputs.n": "Nodes", "steps.run": "Run", "refusals.too_small": "Need {need}", "failures.no_cache": "No {key}"}`,
+		"locales/ru.json": `{"title": "A", "inputs.n": "Узлы", "steps.run": "Замер", "refusals.too_small": "Нужно {need}", "failures.no_cache": "Нет {key}"}`,
 	}
 	c := host.Closure{}
 	decoded := map[string]host.File{}
@@ -84,31 +73,23 @@ func errorsOf(res *host.EvalResult) []check.Diagnostic {
 	return out
 }
 
-// The sources carry the bodies of every test of the package: a test is
-// checked against its own stand and its own refusals and failures, not
-// against its neighbours'.
-func TestEachTestIsCheckedAgainstItsOwnDeclarations(t *testing.T) {
+// What a test gets wrong in its body is found, and once.
+func TestAWrongBodyIsFoundOnce(t *testing.T) {
 	t.Parallel()
 
-	res := evaluatePackage(t, twoTestsSrc)
-	require.Len(t, res.Tests, 2)
-	require.Empty(t, errorsOf(res), "%+v", res.Diagnostics)
-}
-
-// What a test gets wrong in its own body is still found, and once: the
-// package-wide check reads the same body for each test of the package.
-func TestAWrongBodyOfOneTestIsFoundOnce(t *testing.T) {
-	t.Parallel()
+	right := evaluateTest(t, ownBodySrc)
+	require.NotNil(t, right.Test)
+	require.Empty(t, errorsOf(right), "%+v", right.Diagnostics)
 
 	for name, change := range map[string][2]string{
 		"a parameter of its own refusal": {"refuse(too_small, need = 1)", "refuse(too_small, want = 1)"},
-		"a field no stand declares":      {"ctx.log.info(st.cache.first().ip)", "ctx.log.info(st.nope.first().ip)"},
-		"a failure no test declares":     {"failures = [no_cache]", "failures = []"},
+		"a field its stand lacks":        {"ctx.log.info(st.primary.first().ip)", "ctx.log.info(st.nope.first().ip)"},
+		"a failure it does not declare":  {"failures = [no_cache]", "failures = []"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			res := evaluatePackage(t, strings.Replace(twoTestsSrc, change[0], change[1], 1))
+			res := evaluateTest(t, strings.Replace(ownBodySrc, change[0], change[1], 1))
 			found := errorsOf(res)
 			require.NotEmpty(t, found, "%+v", res.Diagnostics)
 			require.Len(t, found, 1, "%+v", res.Diagnostics)

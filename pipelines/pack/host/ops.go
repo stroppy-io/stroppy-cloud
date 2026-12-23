@@ -24,12 +24,9 @@ import (
 )
 
 // Operations the executor runs. Evaluate is the publish-time and
-// launch-time pass: the manifest, every test's manifest and form, the
-// stand on reference inputs, and the publication checks. TestPackage runs
-// the *_test.star files with @testing.
-
-// PackFile is the manifest's file name.
-const PackFile = "pack.star"
+// launch-time pass: the manifest, a test's form, its stand on reference
+// inputs, and the publication checks. TestPackage runs the *_test.star files
+// with @testing.
 
 // The reference launch profile the stand is evaluated on.
 const (
@@ -38,12 +35,13 @@ const (
 	referenceRegion   = "ru-central1"
 )
 
-// EvalResult is what Evaluate found.
+// EvalResult is what Evaluate found: of a package its manifest, of a test
+// also the test and its stand on the reference inputs.
 type EvalResult struct {
-	Pack        *abi.Manifest             `json:"pack,omitempty"`
-	Tests       []*abi.TestManifest       `json:"tests,omitempty"`
-	Stands      map[string]map[string]any `json:"stands,omitempty"`
-	Diagnostics []check.Diagnostic        `json:"diagnostics,omitempty"`
+	Pack        *abi.Manifest      `json:"pack,omitempty"`
+	Test        *abi.TestManifest  `json:"test,omitempty"`
+	Stand       map[string]any     `json:"stand,omitempty"`
+	Diagnostics []check.Diagnostic `json:"diagnostics,omitempty"`
 	// refused is the stand function's `fail` in its own words, the package
 	// refusing the launch; a run's load answers it alone.
 	refused string
@@ -54,7 +52,8 @@ func (res *EvalResult) fail(err error) {
 	res.Diagnostics = append(res.Diagnostics, errorDiagnostic(err))
 }
 
-// Evaluate runs the package of the closure from pack.star.
+// Evaluate runs a module of the closure: a package from pack.star, every
+// file of it; a test from test.star, with the publication checks.
 func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module) (*EvalResult, error) {
 	h.reset()
 
@@ -62,98 +61,103 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 		return nil, err
 	}
 
-	res := &EvalResult{Stands: map[string]map[string]any{}, Diagnostics: ClosureSize(closure)}
+	res := &EvalResult{Diagnostics: ClosureSize(closure, pkg)}
 
-	manifest, ok := h.evalPack(ctx, closure, pkg, res)
+	manifest, ok := h.open(ctx, closure, pkg, res)
 	if !ok {
 		return res, nil
+	}
+
+	locales, diags := readLocales(manifest, closure[pkg.String()].Files)
+	res.Diagnostics = append(res.Diagnostics, diags...)
+
+	if manifest.Kind == abi.KindPackage {
+		return res, h.evalFiles(ctx, closure, pkg, res)
+	}
+
+	test, thread, err := h.evalTest(ctx, closure, pkg, manifest, res)
+	if err != nil || test == nil {
+		return res, err
+	}
+
+	res.Diagnostics = append(res.Diagnostics, check.Run(ctx, check.Input{
+		Test: test, Sources: starlarkSources(closure[pkg.String()].Files),
+		Locales: h.closureTexts(ctx, closure, pkg, locales),
+		Stand:   h.prepareTest(thread, test, res), PreRelease: manifest.PreRelease(), LogsQL: h.LogsQL,
+		OwnerWords: h.places(ctx, closure, pkg, manifest),
+	})...)
+	res.Diagnostics = check.Sort(res.Diagnostics)
+
+	return res, nil
+}
+
+// rootFile is the manifest file of the module under evaluation.
+func rootFile(closure Closure, pkg version.Module) string {
+	if mod, found := closure.Get(pkg.String()); found {
+		return ManifestFile(mod.Files)
+	}
+
+	return PackFile
+}
+
+// open reads the module's manifest; ok is false when the diagnostics
+// already say why it cannot be evaluated.
+func (h *Host) open(ctx context.Context, closure Closure, pkg version.Module, res *EvalResult) (*abi.Manifest, bool) {
+	manifest, ok := h.manifestOf(ctx, closure, pkg, res)
+	if !ok {
+		return nil, false
 	}
 
 	res.Pack = manifest
 
 	mod := closure[pkg.String()]
-	if mod == nil || mod.Version.String() != manifest.Version {
+	if mod.Version.String() != manifest.Version {
 		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
-			Message: "the manifest's version differs from the closure's",
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: ManifestFile(mod.Files),
+			Line: manifest.Pos.Line, Col: manifest.Pos.Col, Message: "the manifest's version differs from the closure's",
 		})
 
-		return res, nil
+		return nil, false
 	}
 
-	locales, diags := readLocales(manifest, mod.Files)
-	res.Diagnostics = append(res.Diagnostics, diags...)
-	locales = h.closureTexts(ctx, closure, pkg, locales)
-	h.manifest = manifest
-
-	sources := starlarkSources(mod.Files)
-
-	tests, thread, err := h.evalExports(ctx, closure, pkg, manifest, res)
-	if err != nil {
-		return nil, err
-	}
-
-	// The stands of every test come first: the checks of one test read the
-	// declarations of its package's others, which share the sources.
-	type prepared struct {
-		test  *abi.Test
-		stand *abi.Stand
-	}
-
-	words := h.places(ctx, closure, pkg, manifest)
-
-	all := make([]prepared, 0, len(tests))
-	for _, test := range tests {
-		thread.SetLocal(currentModuleKey, pkg.String())
-		thread.SetLocal(currentFileKey, filepath.Base(test.Module))
-		all = append(all, prepared{test, h.prepareTest(thread, test, res)})
-	}
-
-	for i, own := range all {
-		thread.SetLocal(currentModuleKey, pkg.String())
-		thread.SetLocal(currentFileKey, filepath.Base(own.test.Module))
-
-		others := make([]*abi.Stand, 0, len(all))
-		for j, other := range all {
-			if j != i && other.stand != nil {
-				others = append(others, other.stand)
-			}
-		}
-
-		res.Diagnostics = append(res.Diagnostics, check.Run(ctx, check.Input{
-			Test: own.test, PackageTests: tests, PackageStands: others, Sources: sources, Locales: locales,
-			Stand: own.stand, PreRelease: own.test.Pack.PreRelease(), LogsQL: h.LogsQL, OwnerWords: words,
-		})...)
-	}
-
-	res.Diagnostics = dedupe(check.Sort(res.Diagnostics))
-
-	return res, nil
+	return manifest, true
 }
 
-// dedupe drops a diagnostic another test of the package already reported:
-// the package-wide checks read the same sources for each of them.
-func dedupe(diags []check.Diagnostic) []check.Diagnostic {
-	type place struct {
-		code, file, message string
-		line, col           int
+// manifestOf is the manifest of a module of the closure: a test's packages
+// at the versions the closure pins.
+func (h *Host) manifestOf(
+	ctx context.Context, closure Closure, pkg version.Module, res *EvalResult,
+) (*abi.Manifest, bool) {
+	mod, found := closure.Get(pkg.String())
+	if !found {
+		res.fail(fmt.Errorf("module %s: %w", pkg, errModuleNotInClosure))
+
+		return nil, false
 	}
 
-	seen := make(map[place]struct{}, len(diags))
-	kept := diags[:0]
+	if ManifestFile(mod.Files) == PackFile {
+		return h.evalPack(ctx, closure, pkg, res)
+	}
 
-	for _, diag := range diags {
-		at := place{diag.Code, diag.File, diag.Message, diag.Line, diag.Col}
-		if _, dup := seen[at]; dup {
-			continue
+	manifest, err := ReadManifest(ctx, mod.Files)
+	if err != nil {
+		diag := errorDiagnostic(err)
+		if diag.File == "" {
+			diag.File = TestFile
 		}
 
-		seen[at] = struct{}{}
+		res.Diagnostics = append(res.Diagnostics, diag)
 
-		kept = append(kept, diag)
+		return nil, false
 	}
 
-	return kept
+	for dep := range manifest.Deps {
+		if pinned, isPinned := closure.Get(dep); isPinned {
+			manifest.Deps[dep] = pinned.Version.String()
+		}
+	}
+
+	return manifest, checkManifest(manifest, pkg, res)
 }
 
 // evalPack runs pack.star and checks the manifest against the package;
@@ -197,8 +201,6 @@ func (h *Host) evalPack(
 		return nil, false
 	}
 
-	h.manifest = manifest
-
 	return manifest, true
 }
 
@@ -226,7 +228,7 @@ func (h *Host) places(
 				continue
 			}
 
-			if theirs, ok := h.evalPack(ctx, closure, dep, &EvalResult{}); ok {
+			if theirs, ok := h.manifestOf(ctx, closure, dep, &EvalResult{}); ok {
 				cache[asked], _ = readLocales(theirs, closure[addr].Files)
 			}
 
@@ -254,7 +256,7 @@ func (h *Host) closureTexts(
 			continue
 		}
 
-		manifest, ok := h.evalPack(ctx, closure, dep, &EvalResult{})
+		manifest, ok := h.manifestOf(ctx, closure, dep, &EvalResult{})
 		if !ok {
 			continue
 		}
@@ -278,9 +280,14 @@ func (h *Host) closureTexts(
 
 // checkManifest requires the manifest to be valid and to name the package.
 func checkManifest(manifest *abi.Manifest, pkg version.Module, res *EvalResult) bool {
+	file := PackFile
+	if manifest.Kind == abi.KindTest {
+		file = TestFile
+	}
+
 	if err := manifest.Check(); err != nil {
 		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: file, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
 			Message: err.Error(),
 		})
 
@@ -289,8 +296,8 @@ func checkManifest(manifest *abi.Manifest, pkg version.Module, res *EvalResult) 
 
 	if manifest.Name != pkg.Path() {
 		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
-			Message: fmt.Sprintf("pack name %q is not the package %s", manifest.Name, pkg.Path()),
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: file, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
+			Message: fmt.Sprintf("the name %q is not %s", manifest.Name, pkg.Path()),
 		})
 
 		return false
@@ -299,52 +306,70 @@ func checkManifest(manifest *abi.Manifest, pkg version.Module, res *EvalResult) 
 	return true
 }
 
-// evalExports runs every exported file and collects the tests they export;
-// the thread is the last file's, for evaluating the tests.
-func (h *Host) evalExports(
-	ctx context.Context, closure Closure, pkg version.Module, manifest *abi.Manifest, res *EvalResult,
-) ([]*abi.Test, *starlark.Thread, error) {
-	var (
-		tests  []*abi.Test
-		thread *starlark.Thread
-	)
+// evalFiles runs every file of a package but its tests: a name that does not
+// evaluate is told at publish, not by the test that loads it.
+func (h *Host) evalFiles(ctx context.Context, closure Closure, pkg version.Module, res *EvalResult) error {
+	files := closure[pkg.String()].Files
 
-	for _, name := range manifest.Exports {
-		if _, err := path.ParsePath(name); err != nil {
-			res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
-				Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Message: fmt.Sprintf("exports: %v", err),
-			})
+	if _, found := files[pkg.Face()]; !found {
+		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile,
+			Message: fmt.Sprintf("no %s: a load of %s opens the file named after the package", pkg.Face(), pkg),
+		})
+	}
 
+	for _, name := range sortedPaths(files) {
+		if name == PackFile || !strings.HasSuffix(name, starSuffix) || strings.HasSuffix(name, testSuffix) {
 			continue
 		}
 
-		fileThread, stop, err := h.thread(ctx, name, closure, nil)
+		thread, stop, err := h.thread(ctx, name, closure, nil)
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
 
-		globals, err := h.execFile(fileThread, closure, pkg, name, nil)
+		if _, err := h.loadFile(thread, closure, pkg.String()+"/"+name); err != nil {
+			res.fail(err)
+		}
 
 		stop()
+	}
 
-		if err != nil {
-			res.fail(err)
+	return nil
+}
 
-			continue
-		}
+// evalTest runs test.star; the test is nil when the diagnostics say why it
+// did not evaluate.
+func (h *Host) evalTest(
+	ctx context.Context, closure Closure, pkg version.Module, manifest *abi.Manifest, res *EvalResult,
+) (*abi.Test, *starlark.Thread, error) {
+	thread, stop, err := h.thread(ctx, TestFile, closure, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer stop()
 
-		thread = fileThread
+	globals, err := h.execFile(thread, closure, pkg, TestFile, nil)
+	if err != nil {
+		res.fail(err)
 
-		for _, global := range sortedKeys(globals) {
-			if test, isTest := decl.TestOf(globals[global]); isTest {
-				test.Pack = manifest
-				test.Module = pkg.Path() + "@" + manifest.Version + "/" + name
-				tests = append(tests, test)
-			}
+		return nil, nil, nil
+	}
+
+	for _, name := range sortedKeys(globals) {
+		if test, isTest := decl.TestOf(globals[name]); isTest {
+			test.Pack = manifest
+
+			return test, thread, nil
 		}
 	}
 
-	return tests, thread, nil
+	res.Diagnostics = append(res.Diagnostics, check.Diagnostic{
+		Severity: check.SevError, Code: check.CodeEvalFailed, File: TestFile, Line: manifest.Pos.Line, Col: manifest.Pos.Col,
+		Message: "bind the test to a name: its *_test.star load it by that name",
+	})
+
+	return nil, nil, nil
 }
 
 // prepareTest readies one test for the checks: its form, its stand on the
@@ -374,8 +399,7 @@ func (h *Host) prepareTest(thread *starlark.Thread, test *abi.Test, res *EvalRes
 	return stand
 }
 
-// declare completes every test a file exports: its pack (from the
-// manifest), its address and its form.
+// declare projects the test to its plain manifest.
 func (h *Host) declare(test *abi.Test, res *EvalResult) {
 	manifest, err := decl.ManifestOf(test)
 	if err != nil {
@@ -384,7 +408,7 @@ func (h *Host) declare(test *abi.Test, res *EvalResult) {
 		return
 	}
 
-	res.Tests = append(res.Tests, manifest)
+	res.Test = manifest
 }
 
 // formOf builds the test's form and validates its defaults; the result is
@@ -392,12 +416,6 @@ func (h *Host) declare(test *abi.Test, res *EvalResult) {
 // validate (the diagnostic says why).
 func (h *Host) formOf(test *abi.Test, res *EvalResult) (starlark.Value, bool) {
 	if decl.HasRequired(test) {
-		return nil, false
-	}
-
-	if err := decl.BuildSchema(test); err != nil {
-		res.fail(err)
-
 		return nil, false
 	}
 
@@ -465,7 +483,7 @@ func (h *Host) standOf(thread *starlark.Thread, test *abi.Test, inputs starlark.
 		return nil
 	}
 
-	res.Stands[test.Key] = decl.StandPlain(stand, nil)
+	res.Stand = decl.StandPlain(stand, nil)
 
 	return stand
 }
@@ -532,7 +550,7 @@ func starlarkSources(files map[string]File) map[string]string {
 	out := map[string]string{}
 
 	for name, file := range files {
-		if strings.HasSuffix(name, ".star") {
+		if strings.HasSuffix(name, starSuffix) {
 			out[name] = string(file.Content)
 		}
 	}
@@ -569,7 +587,7 @@ func readLocales(mod *abi.Manifest, files map[string]File) (map[string]map[strin
 		out[lang] = texts
 	}
 
-	for _, lang := range []string{"en", "ru"} {
+	for _, lang := range check.Languages() {
 		if out[lang] == nil {
 			diags = append(diags, check.Diagnostic{
 				Severity: check.SevError, Code: check.CodeLocaleInvalid,
@@ -657,8 +675,7 @@ func (h *Host) TestPackage(
 	}
 
 	res := &TestResult{}
-	// The manifest first: the tests the test files load take their pack
-	// from it.
+	// A module that does not open has no cases to run.
 	eval, err := h.Evaluate(ctx, closure, pkg)
 	if err != nil {
 		return nil, err
@@ -670,7 +687,6 @@ func (h *Host) TestPackage(
 		return res, nil
 	}
 
-	h.manifest = eval.Pack
 	h.cache = map[string]starlark.StringDict{}
 
 	if root == "" {
@@ -736,7 +752,7 @@ func (h *Host) runTestFiles(
 	}
 
 	for _, file := range sortedPaths(mod.Files) {
-		if !strings.HasSuffix(file, "_test.star") || !selection.file(file) {
+		if !strings.HasSuffix(file, testSuffix) || !selection.file(file) {
 			continue
 		}
 

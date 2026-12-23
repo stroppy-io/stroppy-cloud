@@ -1,0 +1,4 @@
+{
+  "title": "Patroni",
+  "about": "A PostgreSQL cluster: Patroni elects the primary through etcd."
+}

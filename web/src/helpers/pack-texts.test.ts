@@ -1,13 +1,6 @@
 import { i18n } from '@lib/i18n'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  fillText,
-  inputWord,
-  packFailureText,
-  refusalWord,
-  refusalWords,
-  testTexts,
-} from './pack-texts'
+import { fillText, packFailureText, refusalWord, refusalWords, wordIn } from './pack-texts'
 
 describe('a package text with placeholders', () => {
   it('fills each placeholder with its parameter', () => {
@@ -145,29 +138,12 @@ describe('the words of declared refusals', () => {
   })
 })
 
-it("names a test's inputs by the package that declared them", () => {
-  const texts = new Map([
-    ['inputs.version', 'PostgreSQL version'],
-    ['tests.tpcc_mysql', 'TPC-C on MySQL'],
-    ['tpcc_mysql/inputs.version', 'Server version'],
-    ['tpcc_mysql/hints.version', '8.0 to 8.4'],
-    ['tpcc/inputs.version', 'PostgreSQL version'],
-  ])
-  expect(testTexts(texts, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
-  // Whichever order the words arrive in, the test's own win.
-  const reversed = new Map([...texts].reverse())
-  expect(testTexts(reversed, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
-  expect(testTexts(reversed, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
-  expect(testTexts(texts, 'tpcc_mysql').get('hints.version')).toBe('8.0 to 8.4')
-  expect(testTexts(texts, 'tpcc_mysql').get('tests.tpcc_mysql')).toBe('TPC-C on MySQL')
-  expect(testTexts(texts, 'tpcc_mysql').has('tpcc/inputs.version')).toBe(false)
-  expect(testTexts(texts, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
-})
-
-it.each([
-  ['the test own word', new Map([['tpcc/inputs.warehouses', 'Warehouses']]), 'Warehouses'],
-  ['the package word', new Map([['inputs.warehouses', 'Склады']]), 'Склады'],
-  ['the key without words', undefined, 'warehouses'],
-])('names an input by %s', (_, texts, word) => {
-  expect(inputWord(texts, 'tpcc', 'warehouses')).toBe(word)
+describe('a text in several languages', () => {
+  it.each([
+    ['the language asked for', 'ru-RU', { en: 'Orders', ru: 'Заказы' }, 'Заказы'],
+    ['English without it', 'ru', { en: 'Orders' }, 'Orders'],
+    ['nothing without either', 'ru', {}, ''],
+  ])('reads %s', (_, language, words, want) => {
+    expect(wordIn(words, language)).toBe(want)
+  })
 })

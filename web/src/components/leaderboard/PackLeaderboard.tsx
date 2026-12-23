@@ -24,14 +24,11 @@ import { boardState } from './board-state'
 
 export const RATING_PERIODS = ['7d', '30d', '90d', '1y', 'all'] as const
 
-// Search params of the public leaderboard: the package line, its window and
-// the hardware origin. The line is `stroppy/<name>`; unset = the first one
-// rated in the period.
+// Search params of the public leaderboard: the system test by its name, the
+// period and the hardware origin; no test = the first one rated in the period.
 export const packRatingSearchSchema = z.object({
-  pack: z.string().optional().catch(undefined),
   period: z.enum(RATING_PERIODS).default('30d').catch('30d'),
   origin: z.enum(['brought', 'provisioned']).optional().catch(undefined),
-  /** Only this test's ranks, as the address names it. */
   test: z.string().optional().catch(undefined),
   /** Only this rank key. */
   rank: z.string().optional().catch(undefined),
@@ -51,8 +48,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
 })
 
 /**
- * The public rating: the rated system package lines, one comparison table per
- * declared rank. Data is public (`/api/v1/public/packs/*`); a 404 means the
+ * The public rating: the rated system tests, one comparison table per
+ * declared rank. Data is public (`/api/v1/public/tests/*`); a 404 means the
  * installation keeps its rating switched off.
  */
 export function PackLeaderboard({
@@ -72,31 +69,30 @@ export function PackLeaderboard({
   const styles = useStyles2(getStyles)
   const rated = useQuery(ratingQueries.publicRated(search.period))
   const off = rated.isError && isApiError(rated.error) && rated.error.status === 404
-  const lines = rated.data?.data ?? []
-  const options = lines.map((line) => ({
-    label: `stroppy/${line.name}`,
-    value: line.name,
-    description: t('landing.rating.ratedRuns', { count: line.runs }),
+  const tests = rated.data?.data ?? []
+  const options = tests.map((test) => ({
+    label: test.name,
+    value: test.name,
+    description: t('landing.rating.ratedRuns', { count: test.runs }),
   }))
-  const name = search.pack ?? options[0]?.value
+  const name = search.test ?? options[0]?.value
   const entries = useInfiniteQuery({
     ...ratingQueries.public({
       name: name ?? '',
       period: search.period,
       origin: search.origin,
-      test: search.test,
       rank: search.rank,
     }),
     enabled: !off && !!name,
   })
   const rows = entries.data?.pages.flatMap((page) => page.data) ?? []
   const tables = useMemo(() => packRatingTables(rows), [rows])
-  const texts = usePublicPackTexts(rows.map((row) => row.pack))
+  const texts = usePublicPackTexts(rows.map((row) => row.test))
   const settled = boardState(rated.status, Boolean(name), entries.status) !== 'loading'
   useEffect(() => {
     if (settled) onReady?.()
   }, [settled, onReady])
-  const narrowed = search.pack !== undefined || search.origin !== undefined
+  const narrowed = search.test !== undefined || search.origin !== undefined
 
   if (off) return <EmptyState variant="not-found" message={t('landing.rating.off')} />
 
@@ -105,8 +101,8 @@ export function PackLeaderboard({
   if (rated.isPending || (entries.isPending && !!name))
     return <LoadingPlaceholder text={t('common.misc.loading')} />
 
-  if (lines.length === 0)
-    return <EmptyState variant="not-found" message={t('landing.rating.noPackages')} />
+  if (tests.length === 0)
+    return <EmptyState variant="not-found" message={t('landing.rating.noTests')} />
 
   if (entries.isError)
     return <ErrorState error={entries.error} onRetry={() => void entries.refetch()} />
@@ -114,11 +110,11 @@ export function PackLeaderboard({
   return (
     <Stack direction="column" gap={3}>
       <div className={styles.filters}>
-        <Field label={t('landing.rating.package')}>
+        <Field label={t('landing.rating.test')}>
           <Combobox
             options={options}
             value={name ?? null}
-            onChange={(option) => onSearchChange({ pack: option?.value })}
+            onChange={(option) => onSearchChange({ test: option?.value })}
           />
         </Field>
         <Field label={t('results.packRating.origin')}>
@@ -148,7 +144,7 @@ export function PackLeaderboard({
             size="sm"
             variant="secondary"
             fill="text"
-            onClick={() => onSearchChange({ pack: undefined, origin: undefined })}
+            onClick={() => onSearchChange({ test: undefined, origin: undefined })}
           >
             {t('results.rating.filters.reset')}
           </Button>
@@ -163,7 +159,7 @@ export function PackLeaderboard({
               key={id}
               head={tableRows[0]}
               rows={tableRows}
-              texts={texts.get(tableRows[0].pack)}
+              texts={texts.get(tableRows[0].test)}
             />
           ))}
         </div>
@@ -184,12 +180,12 @@ export function PackLeaderboard({
   )
 }
 
-// The embed's way out: the whole leaderboard of this line in a new tab.
+// The embed's way out: the whole leaderboard of this test in a new tab.
 function EmbedFooter({ name, period }: { name: string | undefined; period: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(footerStyles)
   const full = new URL('/leaderboard', window.location.origin)
-  if (name) full.searchParams.set('pack', `stroppy/${name}`)
+  if (name) full.searchParams.set('test', name)
   if (period !== '30d') full.searchParams.set('period', period)
   return (
     <a className={styles.foot} href={full.toString()} target="_blank" rel="noreferrer">

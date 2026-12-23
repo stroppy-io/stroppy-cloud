@@ -19,8 +19,8 @@ import type { Binding } from './preset-model'
 import { TestPicker } from './TestPicker'
 import { type TestSource, useTestSource } from './useTestSource'
 
-// What the form holds: a preset's body with the test open into its three
-// choices (package, line, key).
+// What the form holds: a preset's body with the test open into its two
+// choices (the test and its release line).
 export interface PresetFormValues {
   name: string
   description: string
@@ -57,8 +57,8 @@ export function formValuesOf(preset: PresetWrite): PresetFormValues {
   }
 }
 
-// `source.address` names the test the form would run — the chosen key, or
-// the release's first one; nothing until a release is read.
+// `source.address` names the test the form would run; nothing until its
+// release is read.
 export function bodyOf(values: PresetFormValues, source: TestSource): PresetWrite | undefined {
   if (!source.address) return undefined
   const body: PresetWrite = {
@@ -82,7 +82,7 @@ export function usePresetForm(
 ) {
   const { t } = useTranslation()
   // What the server said of the test's inputs at the last save that failed,
-  // and the test it said it of: a rule of a field in the package's own words,
+  // and the test it said it of: a rule of a field in the test's own words,
   // by the field's path. Another test has other inputs.
   const [inputs, setInputs] = useState<{ test: TestAddress | undefined; errors: ServerErrors }>()
   const schema = useMemo(
@@ -189,11 +189,9 @@ export function PresetFormFields({
     form.baseStore,
     (state) => Object.keys(state.values.bind.stands ?? {}).length
   )
-  const testTitle = source.address
-    ? (source.texts.get(`tests.${source.address.key}`) ?? source.address.key)
-    : address
-      ? testAddress(address)
-      : t('presets.form.testRequired')
+  const testTitle = address
+    ? (source.texts.get('title') ?? testAddress(address))
+    : t('presets.form.testRequired')
   const where = [
     ready.find((provider) => provider.id === profile)?.name,
     bound > 0 ? t('presets.form.boundStands', { count: bound }) : undefined,

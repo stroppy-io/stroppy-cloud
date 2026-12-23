@@ -89,7 +89,7 @@ func TestIntegrationSharePackRun(t *testing.T) {
 		ID string `json:"id"`
 	}{&first, &second} {
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 5 + i}, "provider_profile_id": profileID, "bind": fixtureBind(),
+			"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 5 + i}, "provider_profile_id": profileID, "bind": fixtureBind(),
 		}, tok), http.StatusCreated, receipt)
 		require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID, 60*time.Second).Status)
 	}
@@ -135,7 +135,7 @@ func TestIntegrationSharePackRun(t *testing.T) {
 			require.Equal(t, "completed", snap.Run.Status)
 			require.NotNil(t, snap.Run.Pack, "a package run is published as one")
 			pack := snap.Run.Pack
-			require.Equal(t, slug+"/x@0.1.0/x", pack.Test)
+			require.Equal(t, slug+"/x@0.1.0", pack.Test)
 			require.Equal(t, release.ClosureSHA256, pack.ClosureSHA256)
 			require.Equal(t, map[string]string{"warehouses": "5"}, pack.Inputs)
 			require.Len(t, pack.Timeline.Steps, 1)
@@ -150,12 +150,12 @@ func TestIntegrationSharePackRun(t *testing.T) {
 				require.NotEmpty(t, pack.Page.Frames)
 				// The package's own words, over the words of its closure.
 				for key, word := range map[string]string{
-					"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r",
+					"title": "x", "inputs.warehouses": "w", "steps.run": "r",
 					"measures.tps": "t", "texts.stand": "{subject}",
 				} {
 					require.Equal(t, word, pack.Texts["en"][key], key)
 				}
-				require.Equal(t, "Runs", pack.Texts["en"]["inputs.runs"], "a dependency's words come too")
+				require.Equal(t, "Virtual users", pack.Texts["en"]["inputs.vus"], "a dependency's words come too")
 				require.Equal(t, "Измерение", pack.Texts["ru"]["measures.tps"])
 			} else {
 				require.Nil(t, pack.Page, "an overview carries no data")
@@ -197,7 +197,7 @@ func TestIntegrationSharePackRun(t *testing.T) {
 		e.want(e.req(http.MethodGet, "/api/v1/public/share/"+share.Token, nil, ""), http.StatusOK, &snap)
 
 		require.Len(t, snap.Comparison.Columns, 2)
-		require.Equal(t, slug+"/x@0.1.0/x", snap.Comparison.Columns[1].Pack.Test)
+		require.Equal(t, slug+"/x@0.1.0", snap.Comparison.Columns[1].Pack.Test)
 		require.Equal(t, "inputs.warehouses", snap.Comparison.SpecDiff[second.ID].Changes[0].Path)
 		require.Equal(t, "5", snap.Comparison.SpecDiff[second.ID].Changes[0].A)
 		require.Equal(t, "6", snap.Comparison.SpecDiff[second.ID].Changes[0].B)
@@ -220,10 +220,10 @@ func TestIntegrationSharePackRun(t *testing.T) {
 		}, tok), http.StatusOK, &set)
 
 		require.Len(t, set.Pages, 1, "one page for both runs: the same pinned test")
-		require.NotEmpty(t, set.Pages[slug+"/x@v0/0.1.0/x"].Widget.Kind)
+		require.NotEmpty(t, set.Pages[slug+"/x@0.1.0"].Widget.Kind)
 		for _, id := range []string{first.ID, second.ID} {
 			require.False(t, set.Runs[id].Unavailable, "run %s is read", id)
-			require.Equal(t, slug+"/x@v0/0.1.0/x", set.Runs[id].Test)
+			require.Equal(t, slug+"/x@0.1.0", set.Runs[id].Test)
 		}
 
 		e.problem(e.req(http.MethodPost, base+"/compare:render", map[string]any{
@@ -249,7 +249,7 @@ func TestIntegrationAdminRunCells(t *testing.T) {
 		ID string `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 4}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 4}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &run)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, run.ID, 60*time.Second).Status)
 
@@ -275,7 +275,7 @@ func TestIntegrationAdminRunCells(t *testing.T) {
 	require.Len(t, cells.Pages, 1, "one page for the pinned test")
 	one := cells.Runs[run.ID]
 	require.False(t, one.Unavailable)
-	require.Equal(t, slug+"/x@v0/0.1.0/x", one.Test)
+	require.Equal(t, slug+"/x@0.1.0", one.Test)
 	require.Equal(t, "4", one.Locals.Input["warehouses"], "the admin is no member of the tenant and still reads the cell")
 
 	// An id that is no run is left out, never an error of the list.

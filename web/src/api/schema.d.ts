@@ -642,7 +642,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Packages the tenant sees — the shared stroppy/* area and its own. */
+        /** Packages and tests the tenant sees — the shared stroppy/* area and its own. */
         get: operations["listPacks"];
         put?: never;
         post?: never;
@@ -661,7 +661,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes. */
+        /** Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes. */
         post: operations["publishPack"];
         delete?: never;
         options?: never;
@@ -727,7 +727,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A version: manifest, tests, files by sha256, closure, yank. */
+        /** A version: manifest, what a test declares, files by sha256, closure, yank. */
         get: operations["getPackRelease"];
         put?: never;
         post?: never;
@@ -812,7 +812,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every package of every area with its versions. */
+        /** Every package and test of every area with its versions. */
         get: operations["adminListPacks"];
         put?: never;
         post?: never;
@@ -850,6 +850,40 @@ export interface paths {
         put?: never;
         /** Yank a version in the shared area (our CI); the same gate as the admin publish: the platform admin or a CI token. */
         post: operations["adminYankPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used it. */
+        get: operations["listTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/tests/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One test with its versions (newest first) and how the tenant used it. */
+        get: operations["getTest"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1003,7 +1037,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The gallery shipped with the server: tests of the stroppy packages under inputs that start as they are. The client names them in its language. */
+        /** The gallery shipped with the server: stroppy's tests under inputs that start as they are. The client names them in its language. */
         get: operations["listExamples"];
         put?: never;
         post?: never;
@@ -1108,7 +1142,7 @@ export interface paths {
         /** List runs. */
         get: operations["listRuns"];
         put?: never;
-        /** Queue a published package test. */
+        /** Queue a run of a published test. */
         post: operations["createRun"];
         delete?: never;
         options?: never;
@@ -1125,7 +1159,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Evaluate a package test's inputs and bound stand without submitting a run. */
+        /** Evaluate a test's inputs and bound stand without submitting a run. */
         post: operations["validateRun"];
         delete?: never;
         options?: never;
@@ -1142,7 +1176,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The roles a package test's stand asks a launch to give a machine, with their disks, on these inputs. */
+        /** The roles a test's stand asks a launch to give a machine, with their disks, on these inputs. */
         post: operations["runRoles"];
         delete?: never;
         options?: never;
@@ -1467,7 +1501,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** New run of the same pinned package test with the same inputs. */
+        /** New run of the same pinned test with the same inputs. */
         post: operations["rerunRun"];
         delete?: never;
         options?: never;
@@ -1614,15 +1648,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/t/{slug}/packs/rating": {
+    "/api/v1/t/{slug}/tests/rating": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Rating of one package line's versions by the rank declarations of their pinned tests over the tenant's completed runs opted into `rating.tenant`. */
-        get: operations["listPackRating"];
+        /** Rating of one test's versions by their rank declarations over the tenant's completed runs opted into `rating.tenant`. */
+        get: operations["listTestRating"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1631,15 +1665,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/packs/rating": {
+    "/api/v1/public/tests/rating": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`. */
-        get: operations["listPublicPackRating"];
+        /** Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs every tenant published with `rating.global`. */
+        get: operations["listPublicTestRating"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1648,15 +1682,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/packs/rated": {
+    "/api/v1/public/tests/rated": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The system package lines (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show. */
-        get: operations["listPublicRatedPacks"];
+        /** The system tests (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show. */
+        get: operations["listPublicRatedTests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1665,15 +1699,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/packs/texts": {
+    "/api/v1/public/tests/texts": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the public rating shows. */
-        get: operations["getPublicPackTexts"];
+        /** The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the public rating shows. */
+        get: operations["getPublicTestTexts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2717,7 +2751,7 @@ export interface components {
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "default_keep_is_not_a_duration" | "default_keep_range" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_expr_public" | "metric_not_found" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "name_is_required" | "name_must_be_1_64_characters" | "notification_email_invalid" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "package_launch_refused" | "pack_needs_disposable_machines" | "pack_tls_needs_created_container" | "pack_too_many_machines" | "pack_stand_not_brought" | "pack_stand_binding_unnamed" | "pack_stand_binding_count" | "pack_stand_binding_machine" | "pack_stand_binding_labels" | "pack_machine_not_given" | "run_timeout_too_long" | "run_timeout_invalid" | "pack_machine_invalid" | "pack_machine_and_stand" | "pack_disk_not_sized" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found";
+        ErrorReason: "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "default_keep_is_not_a_duration" | "default_keep_range" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_expr_public" | "metric_not_found" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "name_is_required" | "name_must_be_1_64_characters" | "notification_email_invalid" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_kind_changed" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "package_launch_refused" | "pack_needs_disposable_machines" | "pack_tls_needs_created_container" | "pack_too_many_machines" | "pack_stand_not_brought" | "pack_stand_binding_unnamed" | "pack_stand_binding_count" | "pack_stand_binding_machine" | "pack_stand_binding_labels" | "pack_machine_not_given" | "run_timeout_too_long" | "run_timeout_invalid" | "pack_machine_invalid" | "pack_machine_and_stand" | "pack_disk_not_sized" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found";
         /**
          * @description An example of the gallery; the client names it in its language.
          * @enum {string}
@@ -3082,6 +3116,31 @@ export interface components {
             created_at: string;
         };
         /**
+         * @description What a published name is — a package, the part tests are assembled from, or a test, what a run runs.
+         * @enum {string}
+         */
+        PackKind: "package" | "test";
+        /** @description A text by language. */
+        PackWords: {
+            [key: string]: string;
+        };
+        /** @description How the tenant used a test. */
+        TestUsage: {
+            /** @description The tenant's runs of the test. */
+            runs: number;
+            last_run?: {
+                /** Format: uuid */
+                id: string;
+                status: components["schemas"]["RunStatus"];
+                /** Format: date-time */
+                created_at: string;
+            };
+        };
+        TestEntry: {
+            test: components["schemas"]["PackPackage"];
+            usage: components["schemas"]["TestUsage"];
+        };
+        /**
          * @description The area a package lives in.
          * @enum {string}
          */
@@ -3090,7 +3149,7 @@ export interface components {
          * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
          * @enum {string}
          */
-        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused" | "tls_group_without_node" | "closure_too_large";
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "evaluation_failed" | "test_failed" | "locale_invalid" | "locale_key_unused" | "tls_group_without_node" | "closure_too_large";
         /**
          * @description The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.PlatformRefusals equals this enum); a refusal of another key is the package's own, worded by its texts. The UI shows its own text.
          * @enum {string}
@@ -3108,11 +3167,12 @@ export interface components {
             /** @description stroppy or a tenant slug. */
             owner: string;
             name: string;
+            kind: components["schemas"]["PackKind"];
             scope: components["schemas"]["PackScope"];
             /** @description The newest release (never a pre-release); empty when there is none. */
             latest: string;
-            /** @description The latest release's description (pack.star description=); empty when none. */
-            description?: string;
+            title: components["schemas"]["PackWords"];
+            about: components["schemas"]["PackWords"];
             versions: components["schemas"]["PackVersionSummary"][];
         };
         PackFile: {
@@ -3121,17 +3181,16 @@ export interface components {
             size: number;
         };
         PackManifest: {
+            kind: components["schemas"]["PackKind"];
             /** @description owner/name. */
             name: string;
             version: string;
             abi: number;
-            /** @description owner/name@vN -> minimal version. */
+            /** @description owner/name@vN -> the minimal version of a package; the version a test pinned. */
             deps: {
                 [key: string]: string;
             };
-            exports: string[];
             locales?: string;
-            description?: string;
         };
         PackInput: {
             key: string;
@@ -3224,9 +3283,6 @@ export interface components {
             tabs?: components["schemas"]["PackTab"][];
         };
         PackTestManifest: {
-            key: string;
-            /** @description owner/name@version/file.star of the export. */
-            module: string;
             pack: components["schemas"]["PackManifest"];
             schema?: components["schemas"]["SchemaValue"];
             inputs: components["schemas"]["PackInput"][];
@@ -3260,7 +3316,9 @@ export interface components {
             prerelease: boolean;
             abi: number;
             manifest: components["schemas"]["PackManifest"];
-            tests: components["schemas"]["PackTestManifest"][];
+            test?: components["schemas"]["PackTestManifest"];
+            title: components["schemas"]["PackWords"];
+            about: components["schemas"]["PackWords"];
             files: {
                 [key: string]: components["schemas"]["PackFile"];
             };
@@ -3341,7 +3399,7 @@ export interface components {
         PackPublishRequest: {
             /** @description owner/name; stroppy/* through the admin door only. */
             name: string;
-            /** @description Every file of the package by path, pack.star included. */
+            /** @description Every file by path, pack.star or test.star included. */
             files: {
                 [key: string]: components["schemas"]["PackPublishFile"];
             };
@@ -3392,7 +3450,7 @@ export interface components {
             };
         };
         PackCheckRequest: {
-            /** @description Every file of the package by path, pack.star included, as the editor holds them. */
+            /** @description Every file by path, pack.star or test.star included, as the editor holds them. */
             files: {
                 [key: string]: components["schemas"]["PackPublishFile"];
             };
@@ -3545,7 +3603,7 @@ export interface components {
             data_dir?: string;
         };
         StandDeploy: {
-            /** @description owner/name@vN/<version>/<key> */
+            /** @description owner/name@X.Y.Z or owner/name@vN */
             test: string;
             inputs?: {
                 [key: string]: unknown;
@@ -3573,9 +3631,7 @@ export interface components {
         Example: {
             id: components["schemas"]["ExampleId"];
             use: components["schemas"]["ExampleUse"];
-            /** @description owner/name: the package the example runs a test of. */
-            pack: string;
-            /** @description owner/name@vN/key: the major line tracks the stable releases of the package. */
+            /** @description owner/name@vN: the major line tracks the stable releases of the test. */
             test: string;
             /** @description What the example launches the test with; an input left out takes its default. */
             inputs?: {
@@ -3604,8 +3660,10 @@ export interface components {
             description?: string;
         };
         PackRunInput: {
-            /** @description owner/name@version/key or owner/name@vN/key (latest stable release in the major line). */
+            /** @description owner/name@X.Y.Z, or owner/name@vN: the newest stable release of the major line. */
             test: string;
+            /** @description What the launcher says about the run; Markdown. */
+            note?: string;
             inputs?: {
                 [key: string]: unknown;
             };
@@ -3663,9 +3721,10 @@ export interface components {
             };
         };
         PackRunPin: {
-            /** @description The test address with its exact published version. */
+            /** @description owner/name@X.Y.Z: the test with its exact published version. */
             test: string;
-            /** @description Digest of the pinned package closure, including the sha256 prefix. */
+            title: components["schemas"]["PackWords"];
+            /** @description Digest of the pinned closure, including the sha256 prefix. */
             closure_sha256: string;
         };
         /** @description Safe fields from the snapshot taken when the package run was queued. */
@@ -3799,7 +3858,6 @@ export interface components {
         Run: {
             /** Format: uuid */
             id: string;
-            name: string;
             status: components["schemas"]["RunStatus"];
             phase: components["schemas"]["RunPhase"];
             /** @description Failure/cancel reason. */
@@ -3882,7 +3940,6 @@ export interface components {
             keep?: string;
         };
         RunPatch: {
-            name?: string;
             notes?: string;
             labels?: {
                 [key: string]: string;
@@ -4197,7 +4254,6 @@ export interface components {
             columns: {
                 /** Format: uuid */
                 run_id: string;
-                name?: string;
                 status?: components["schemas"]["RunStatus"];
                 summary?: components["schemas"]["RunSummary"];
                 pack?: components["schemas"]["PackRunPin"];
@@ -4240,7 +4296,7 @@ export interface components {
              */
             locale: "en" | "ru";
         };
-        /** @description What the run list shows of a package run, in the words of the newest stable release of its test's line. Set only when the list was asked for cards. */
+        /** @description What the run list shows of a run, in the words of the newest stable release of its test. Set only when the list was asked for cards. */
         PackRunCard: {
             /** @description The test. */
             title: string;
@@ -4263,13 +4319,21 @@ export interface components {
                 /** @description What a run must do to get the score, in the words of the package. */
                 needs?: string;
             };
-            /** @description The score's series over the run, thinned for a small chart; missing when there is no line. */
+            /** @description The measure the trend shows, and the current result while the run goes: the score when it is measured over time, otherwise the first measure of the test that is; missing when none is. */
+            live?: {
+                measure: string;
+                label: string;
+                unit: string;
+                /** @enum {string} */
+                better: "higher" | "lower";
+            };
+            /** @description The live measure's series over the run, thinned for a small chart; missing when there is no line. */
             trend?: {
                 /** @description Unix milliseconds. */
                 times: number[];
                 values: number[];
             };
-            /** @description The newest earlier completed run of the same test line, system and scale, with its score. */
+            /** @description The newest earlier completed run of the same test, system and scale, with its score. */
             previous?: {
                 /** Format: uuid */
                 run_id: string;
@@ -4491,8 +4555,8 @@ export interface components {
             /** @description Absent when CEL could not determine the outcome. */
             ok?: boolean;
         };
-        PublicRatedPack: {
-            /** @description The line under `stroppy/`. */
+        PublicRatedTest: {
+            /** @description The test under `stroppy/`. */
             name: string;
             /** @description Runs published to the global rating in the period. */
             runs: number;
@@ -4506,8 +4570,7 @@ export interface components {
             partition: {
                 [key: string]: string;
             };
-            /** @description owner/name@version of the release the run pinned. */
-            pack: string;
+            /** @description owner/name@version of the test's release the run pinned. */
             test: string;
             /** @description The rank declaration's key. */
             key: string;
@@ -4648,7 +4711,7 @@ export interface components {
             updated_at?: string;
         };
         ScheduleOverrides: {
-            name?: string;
+            note?: string;
             /** Format: uuid */
             provider_profile_id?: string;
             keep?: string;
@@ -4694,7 +4757,7 @@ export interface components {
         PresetWrite: {
             name: string;
             description?: string;
-            /** @description owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version. */
+            /** @description owner/name@vN tracks stable releases; owner/name@X.Y.Z[-rc.N] pins a version. */
             test: string;
             inputs?: {
                 [key: string]: unknown;
@@ -4714,7 +4777,7 @@ export interface components {
             updated_at: string;
         };
         PackResolvedTest: {
-            /** @description The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key. */
+            /** @description The exact release: owner/name@X.Y.Z[-rc.N]. */
             test: string;
             closure_sha256: string;
             manifest: components["schemas"]["PackTestManifest"];
@@ -4815,7 +4878,7 @@ export interface components {
         PackQuerySpec: {
             /** @description The measure the answer is built of. */
             measure: string;
-            /** @description Only the runs of this test */
+            /** @description Only the runs of this test, owner/name. */
             test?: string;
             /** @enum {string} */
             aggregate: "best" | "median" | "latest";
@@ -4824,7 +4887,7 @@ export interface components {
              * @enum {string}
              */
             window: "7d" | "30d" | "90d" | "1y" | "all";
-            /** @description The dimensions each answer row is one combination of, in the order the columns show them. A dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`, `origin`, `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that is no secret (`input.<key>`). */
+            /** @description The dimensions each answer row is one combination of, in the order the columns show them. A dimension is a fact of the run — `test`, `version`, `class`, `hardware`, `origin`, `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that is no secret (`input.<key>`). */
             rows?: string[];
             /** @description The filters: a dimension and the values it may take. A run without the fact is left out. */
             where?: {
@@ -4849,10 +4912,10 @@ export interface components {
         };
         PackQueryMeasure: {
             measure: string;
-            /** @description A test that recorded the measure */
+            /** @description A test that recorded the measure, owner/name. */
             test: string;
-            /** @description owner/name@version of the release behind the latest row; its words name the measure and the test. */
-            pack: string;
+            /** @description The test's release behind the latest row; its words name the measure and the test. */
+            version: string;
             unit?: string;
             /** @enum {string} */
             better?: "higher" | "lower";
@@ -4980,7 +5043,7 @@ export interface components {
         };
         /** @description Allowlisted projection of a run — never carries secrets. */
         SharedRun: {
-            name: string;
+            title: components["schemas"]["PackWords"];
             status: components["schemas"]["RunStatus"];
             /** Format: date-time */
             started_at?: string;
@@ -5218,12 +5281,10 @@ export interface components {
         exampleId: string;
         /** @description `<namespace>.<name>` or `<namespace>.<name>@<version>` (latest when no version). */
         schemaId: string;
-        /** @description Owner of the package line. */
-        packOwner: string;
-        /** @description Name of the package line. */
-        packName: string;
-        /** @description Only this test's ranks. */
-        packTest: string;
+        /** @description Owner of the test. */
+        testOwner: string;
+        /** @description Name of the test. */
+        testName: string;
         /** @description Only this rank key. */
         packRank: string;
         /** @description Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out. */
@@ -6492,7 +6553,10 @@ export interface operations {
     };
     listPacks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only packages or only tests. */
+                kind?: components["schemas"]["PackKind"];
+            };
             header?: never;
             path: {
                 /** @description Tenant slug. */
@@ -6842,6 +6906,58 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listTests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tests with their versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TestEntry"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEntry"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     adminListCITokens: {
         parameters: {
             query?: never;
@@ -7164,8 +7280,8 @@ export interface operations {
     listExamples: {
         parameters: {
             query?: {
-                /** @description Only the examples of this package (owner/name). */
-                pack?: string;
+                /** @description Only the examples of this test (owner/name). */
+                test?: string;
             };
             header?: never;
             path?: never;
@@ -7335,8 +7451,8 @@ export interface operations {
                 favorites?: components["parameters"]["favorites"];
                 status?: components["schemas"]["RunStatus"][];
                 provider_profile?: string[];
-                /** @description Exact pinned package test address. */
-                pack_test?: string;
+                /** @description Only runs of this test: owner/name is every version of it, owner/name@X.Y.Z that one. */
+                test?: string;
                 /** @description Only runs created strictly before this time. */
                 created_before?: string;
                 preset_id?: string;
@@ -7353,7 +7469,7 @@ export interface operations {
                 duration_max?: string;
                 stand_kept?: boolean;
                 /** @description Sort key. `default` puts the caller's favorites first, then live runs (pending, running, cancelling), then the newest; `order` is ignored for it. `measure` sorts a package run by its recorded value of `measure`. Missing values sort last. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "name" | "provider" | "trigger" | "author" | "created_at" | "updated_at" | "measure";
+                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "test" | "provider" | "trigger" | "author" | "created_at" | "updated_at" | "measure";
                 /** @description The measure key of a package run, when `sort` is `measure`. */
                 measure?: string;
                 order?: components["parameters"]["order"];
@@ -8090,7 +8206,6 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    name?: string;
                     /** @description Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand. */
                     keep?: string;
                 };
@@ -8330,15 +8445,13 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listPackRating: {
+    listTestRating: {
         parameters: {
             query: {
-                /** @description Owner of the package line. */
-                owner: components["parameters"]["packOwner"];
-                /** @description Name of the package line. */
-                name: components["parameters"]["packName"];
-                /** @description Only this test's ranks. */
-                test?: components["parameters"]["packTest"];
+                /** @description Owner of the test. */
+                owner: components["parameters"]["testOwner"];
+                /** @description Name of the test. */
+                name: components["parameters"]["testName"];
                 /** @description Only this rank key. */
                 rank?: components["parameters"]["packRank"];
                 /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
@@ -8357,7 +8470,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One entry per version per table (same test, rank, row labels, compare_by and partition values); places count inside a table. */
+            /** @description One entry per version per table (same rank, row labels, compare_by and partition values); places count inside a table. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8369,13 +8482,11 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listPublicPackRating: {
+    listPublicTestRating: {
         parameters: {
             query: {
-                /** @description Name of the package line. */
-                name: components["parameters"]["packName"];
-                /** @description Only this test's ranks. */
-                test?: components["parameters"]["packTest"];
+                /** @description Name of the test. */
+                name: components["parameters"]["testName"];
                 /** @description Only this rank key. */
                 rank?: components["parameters"]["packRank"];
                 /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
@@ -8403,7 +8514,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listPublicRatedPacks: {
+    listPublicRatedTests: {
         parameters: {
             query?: {
                 /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
@@ -8415,25 +8526,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Lines by name. */
+            /** @description Tests by name. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["PublicRatedPack"][];
+                        data: components["schemas"]["PublicRatedTest"][];
                     };
                 };
             };
             default: components["responses"]["Problem"];
         };
     };
-    getPublicPackTexts: {
+    getPublicTestTexts: {
         parameters: {
             query: {
-                /** @description Name of the package line. */
-                name: components["parameters"]["packName"];
+                /** @description Name of the test. */
+                name: components["parameters"]["testName"];
                 /** @description The release, as a public rating entry names it after `@`. */
                 version: string;
             };
@@ -8740,6 +8851,8 @@ export interface operations {
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];
                 q?: components["parameters"]["packLibrarySearch"];
+                /** @description Only presets of this test (owner/name). */
+                test?: string;
             };
             header?: never;
             path: {
@@ -9983,7 +10096,7 @@ export interface operations {
                 status?: components["schemas"]["RunStatus"][];
                 tenant?: string;
                 /** @description Sort key, as in listRuns plus `tenant` (the slug). `default` puts live runs (pending, running, cancelling) first, then the newest; `order` is ignored for it. Missing values sort last. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "name" | "provider" | "trigger" | "author" | "tenant" | "created_at" | "updated_at";
+                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "test" | "provider" | "trigger" | "author" | "tenant" | "created_at" | "updated_at";
                 order?: components["parameters"]["order"];
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];

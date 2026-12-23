@@ -1,0 +1,4 @@
+{
+  "title": "Patroni",
+  "about": "Кластер PostgreSQL: Patroni выбирает главный сервер через etcd."
+}

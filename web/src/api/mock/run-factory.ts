@@ -1,5 +1,5 @@
 import type { Run, Schemas } from '@api/types'
-import { buildLive, buildRun, type RunSpec, testOf } from './seed'
+import { buildLive, buildRun, type RunSpec, runName } from './seed'
 import { getSimulation } from './simulation'
 import type { MockStore, RunLive, TenantData } from './store'
 import { uuid } from './util'
@@ -13,12 +13,9 @@ export function launchPackRun(
   testAddress: string,
   inputs: Record<string, unknown> = {}
 ): Schemas['PackRunReceipt'] {
-  const { pack, test } = testOf(testAddress)
   const spec: RunSpec = {
     id: uuid(),
-    name: `${test.key} #${t.runs.length + 1}`,
     test: testAddress,
-    packName: pack.name,
     inputs,
     status: 'pending',
     phase: 'queued',
@@ -42,7 +39,7 @@ export function launchPackRun(
   for (const c of live.overview.components) c.status = 'pending'
   t.runs.unshift(run)
   t.runLive[run.id] = live
-  store.audit(slug, 'run.launch', { kind: 'run', id: run.id, name: run.name })
+  store.audit(slug, 'run.launch', { kind: 'run', id: run.id, name: runName(run) })
   // pending → running after a short queue delay
   window.setTimeout(() => getSimulation(store).startRun(slug, run), 2500)
   return { id: run.id, closure_sha256: run.pack?.closure_sha256 ?? 'sha256:mock' }

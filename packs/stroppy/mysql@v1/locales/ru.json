@@ -1,0 +1,8 @@
+{
+  "title": "MySQL",
+  "about": "Один сервер, реплики или Group Replication, с экспортерами.",
+  "inputs.version": "Версия",
+  "metrics.mysql_cache": "Доля попаданий в буферный пул InnoDB, %",
+  "metrics.mysql_slow": "Медленных запросов в секунду",
+  "metrics.mysql_threads": "Потоки по видам"
+}

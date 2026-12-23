@@ -153,12 +153,12 @@ func (space *Workspace) target(from string, loaded *Symbol) (string, bool) {
 	}
 
 	if strings.Contains(module, "@") {
-		addr, err := ParseAddress(module)
+		mod, file, err := version.ParseAddress(module)
 		if err != nil {
 			return "", false
 		}
 
-		return addr.String(), true
+		return Address{Module: mod, File: file}.String(), true
 	}
 
 	local, err := packpath.ParsePath(path.Join(path.Dir(from), module))

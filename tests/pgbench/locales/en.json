@@ -1,0 +1,15 @@
+{
+  "title": "pgbench on PostgreSQL",
+  "about": "The load tool PostgreSQL ships with, on one tuned server.",
+  "inputs.scale": "Scale",
+  "hints.scale": "100 000 accounts each, about 16 MB.",
+  "inputs.clients": "Clients",
+  "inputs.length": "Measurement",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "measures.tps": "Transactions per second",
+  "measures.latency": "Average latency",
+  "files.output": "pgbench output",
+  "failures.pgbench_failed": "pgbench exited with an error",
+  "sections.results": "Results"
+}

@@ -4,6 +4,7 @@ import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Icon, useStyles2 } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
+import { wordIn } from '@helpers/pack-texts'
 import { formatDateTime } from '@helpers/time'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -94,8 +95,9 @@ export function ReportHero({
   lead: [label: string, value: string][]
   children?: ReactNode
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const styles = useStyles2(getStyles)
+  const title = wordIn(run.title, i18n.language)
   return (
     <header className={styles.hero} id="summary">
       <div className={styles.eyebrow}>
@@ -128,7 +130,7 @@ export function ReportHero({
             {run.summary.provider_kind}
           </span>
         )}
-        {name !== run.name && <span className={styles.fact}>{run.name}</span>}
+        {title && name !== title && <span className={styles.fact}>{title}</span>}
       </div>
       {children}
     </header>
@@ -160,9 +162,9 @@ export function HeadlineTiles({
 // provider, and how it went. Its measures live in the package pages, which
 // this publication predates.
 export function ReportSummary({ run, title }: { run: SharedRun; title?: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const lead: [string, string][] = []
   if (run.summary.provider_profile?.name)
     lead.push([t('common.fields.provider'), run.summary.provider_profile.name])
-  return <ReportHero run={run} name={title ?? run.name} lead={lead} />
+  return <ReportHero run={run} name={title || wordIn(run.title, i18n.language)} lead={lead} />
 }

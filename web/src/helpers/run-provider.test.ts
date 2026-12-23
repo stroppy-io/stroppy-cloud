@@ -8,7 +8,7 @@ const t = ((_: string, values: Record<string, unknown>) =>
 it('shows the provider and the machines ordered for new machines, not borrowed ones', () => {
   expect(
     providerView(t, {
-      pack: { test: 'demo/x@0.1.0/x', closure_sha256: 'fixture' },
+      pack: { test: 'demo/x@0.1.0', title: { en: 'X' }, closure_sha256: 'fixture' },
       summary: { provider_kind: 'yandex' },
       snapshot: { provider_profile: { id: 'profile', name: 'yc' } },
       pack_spec: {

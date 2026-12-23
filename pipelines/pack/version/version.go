@@ -16,7 +16,8 @@ import (
 var (
 	errWantModule  = errors.New("want owner/name@vN")
 	errMajorLine   = errors.New("major must be vN")
-	errWantAddress = errors.New("want owner/name@vN/path.star")
+	errWantAddress = errors.New("want owner/name@vN or owner/name@vN/path.star")
+	errWantRelease = errors.New("want owner/name@X.Y.Z")
 	errBadPath     = errors.New("bad path")
 	errWantVersion = errors.New("want X.Y.Z or X.Y.Z-rc.N")
 )
@@ -63,7 +64,12 @@ func (mod Module) String() string { return fmt.Sprintf("%s/%s@v%d", mod.Owner, m
 // Path is owner/name (the package'value scope and name).
 func (mod Module) Path() string { return mod.Owner + "/" + mod.Name }
 
-// ParseAddress parses owner/name@vN/path.star into its module and path.
+// Face is the file a load of the package by its name alone opens: the
+// package's own name (pg-noop: pg_noop.star).
+func (mod Module) Face() string { return strings.ReplaceAll(mod.Name, "-", "_") + ".star" }
+
+// ParseAddress parses owner/name@vN/path.star into its module and path; an
+// address without a path is the package's face.
 func ParseAddress(value string) (Module, string, error) {
 	atIdx := strings.Index(value, "@")
 	if atIdx < 0 {
@@ -72,7 +78,12 @@ func ParseAddress(value string) (Module, string, error) {
 
 	slash := strings.Index(value[atIdx:], "/")
 	if slash < 0 {
-		return Module{}, "", fmt.Errorf("address %q: %w", value, errWantAddress)
+		mod, err := ParseModule(value)
+		if err != nil {
+			return Module{}, "", err
+		}
+
+		return mod, mod.Face(), nil
 	}
 
 	slash += atIdx
@@ -88,6 +99,26 @@ func ParseAddress(value string) (Module, string, error) {
 	}
 
 	return mod, path, nil
+}
+
+// ParseRelease parses owner/name@X.Y.Z, a published version of a module.
+func ParseRelease(value string) (Module, Version, error) {
+	path, tail, found := strings.Cut(value, "@")
+	if !found {
+		return Module{}, Version{}, fmt.Errorf("release %q: %w", value, errWantRelease)
+	}
+
+	ver, err := Parse(tail)
+	if err != nil {
+		return Module{}, Version{}, fmt.Errorf("release %q: %w", value, err)
+	}
+
+	mod, err := ParseModule(fmt.Sprintf("%s@v%d", path, ver.Major))
+	if err != nil {
+		return Module{}, Version{}, fmt.Errorf("release %q: %w", value, errWantRelease)
+	}
+
+	return mod, ver, nil
 }
 
 // Version is X.Y.Z or X.Y.Z-rc.N.

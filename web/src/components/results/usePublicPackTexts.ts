@@ -3,8 +3,8 @@ import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-// The words of system package releases (`stroppy/<name>@<version>`) a public
-// board shows: the titles of its tests, ranks and inputs, in the reader's
+// The words of system tests' releases (`stroppy/<name>@<version>`) a public
+// board shows: the titles of the tests, ranks and inputs, in the reader's
 // language. One release is one query; a release without an answer reads by
 // its keys.
 export function usePublicPackTexts(addresses: readonly string[]) {
@@ -13,7 +13,7 @@ export function usePublicPackTexts(addresses: readonly string[]) {
   return useQueries({
     queries: releases.map((address) => {
       const [, name = '', version = ''] = address.split(/[/@]/)
-      // The public door serves system lines only: owner stroppy.
+      // The public door serves system tests only: owner stroppy.
       return ratingQueries.publicTexts(name, version)
     }),
     combine: (results) =>

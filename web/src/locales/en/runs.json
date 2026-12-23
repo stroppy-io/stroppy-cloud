@@ -1,5 +1,4 @@
 {
-  "packTest": "Package test",
   "packDigest": "Package closure SHA-256",
   "snapshotIncomplete": "Run snapshot is missing its database or workload",
   "title": "Runs",
@@ -22,7 +21,8 @@
     "trigger": "Trigger",
     "metrics": "Results",
     "time": "Time",
-    "setup": "Setup"
+    "setup": "Setup",
+    "test": "Test"
   },
   "filters": {
     "status": "Status",
@@ -72,7 +72,7 @@
     "rerun": "Rerun",
     "rerunHint": "Run again with the settings this run had",
     "clone": "Rerun with overrides",
-    "clonePackHint": "Repeat the test with a different name or stand keep time.",
+    "clonePackHint": "Repeat the test with another stand keep time.",
     "groupRun": "Run",
     "groupKeep": "Stand",
     "exportJson": "Export JSON",
@@ -118,7 +118,6 @@
     "notKeptShort": "Stand is not kept"
   },
   "rerun": {
-    "newSuffix": "new",
     "subtitle": "Based on the snapshot of {{name}}",
     "keep": "Keep stand after finish",
     "keepHint": "A Go duration. Empty or 0s removes the stand right away."
@@ -735,10 +734,6 @@
     "stand_leased": "Waiting for another run to release the stand",
     "subnets": "No free addresses in the provider network range {{detail}}: waiting for other runs to end"
   },
-  "stage": {
-    "load": "Load",
-    "step": "step {{step}}"
-  },
   "activity": {
     "title": "Current activity",
     "count": "{{done}} / {{total}} {{unit}}",
@@ -812,7 +807,6 @@
     "alerts": "Alerts",
     "data": "Data",
     "noScoreDeclared": "The test names no score",
-    "whenEnds": "{{unit}} when the run ends",
     "loadNotStarted": "No results yet: the load has not started",
     "noScore": "No score: the run ended without one",
     "queuedNoResults": "No results yet: the run waits in the queue",
@@ -827,7 +821,7 @@
     "measures_other": "{{count}} measures",
     "partial": "{{measures}}, partial",
     "noMeasures": "No measures yet",
-    "now": "{{value}} now",
+    "now": "Now",
     "stage": {
       "provisioning": "Machines",
       "deploying": "Deploy",

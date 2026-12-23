@@ -1,11 +1,8 @@
-// Package presets stores inputs and binding for a pack test, without pinning a major line to a release.
+// Package presets stores inputs and binding for a test, without pinning a major line to a release.
 package presets
 
 import (
 	"context"
-	"fmt"
-	"regexp"
-	"strings"
 
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -32,69 +29,29 @@ func NewResolver(registry Registry) Resolver { return Resolver{registry: registr
 
 // Resolved identifies the exact test and closure checked by Resolve.
 type Resolved struct {
+	// Test is the test's exact address, owner/name@X.Y.Z.
 	Test          string            `json:"test"`
 	ClosureSHA256 string            `json:"closure_sha256"`
 	Manifest      *abi.TestManifest `json:"manifest"`
 }
 
-type selector struct {
-	module version.Module
-	exact  string
-	key    string
-}
-
-var keyPattern = regexp.MustCompile(abi.KeyPattern)
-
-func parseSelector(address string) (selector, error) {
-	path, tail, found := strings.Cut(address, "@")
-	ver, key, separator := strings.Cut(tail, "/")
-
-	if !found || !separator || !keyPattern.MatchString(key) {
-		return selector{}, invalidAddress()
-	}
-
-	if strings.HasPrefix(ver, "v") {
-		mod, err := version.ParseModule(path + "@" + ver)
-		if err != nil || mod.String() != path+"@"+ver {
-			return selector{}, invalidAddress()
-		}
-
-		return selector{module: mod, key: key}, nil
-	}
-
-	parsed, err := version.Parse(ver)
-	if err != nil || parsed.String() != ver {
-		return selector{}, invalidAddress()
-	}
-
-	mod, err := version.ParseModule(fmt.Sprintf("%s@v%d", path, parsed.Major))
-	if err != nil {
-		return selector{}, invalidAddress()
-	}
-
-	return selector{module: mod, exact: ver, key: key}, nil
-}
-
-func invalidAddress() error {
-	return errs.Invalid("want owner/name@vN/key or owner/name@X.Y.Z[-rc.N]/key").Because("test_address")
-}
-
-func (r Resolver) release(ctx context.Context, tenantID uuid.UUID, sel selector) (packages.Release, error) {
-	ver := sel.exact
-	if ver == "" {
-		pkg, err := r.registry.Get(ctx, &tenantID, sel.module.Owner, sel.module.Name)
+func (r Resolver) release(
+	ctx context.Context, tenantID uuid.UUID, line version.Module, exact string,
+) (packages.Release, error) {
+	if exact == "" {
+		pkg, err := r.registry.Get(ctx, &tenantID, line.Owner, line.Name)
 		if err != nil {
 			return packages.Release{}, err
 		}
 
-		ver = latestStable(pkg.Versions, sel.module.Major)
-		if ver == "" {
-			return packages.Release{}, errs.NotFound("stable release of " + sel.module.String()).Because(
+		exact = latestStable(pkg.Versions, line.Major)
+		if exact == "" {
+			return packages.Release{}, errs.NotFound("stable release of " + line.String()).Because(
 				"preset_release_not_found")
 		}
 	}
 
-	return r.registry.ReleaseOf(ctx, &tenantID, sel.module.Owner, sel.module.Name, ver)
+	return r.registry.ReleaseOf(ctx, &tenantID, line.Owner, line.Name, exact)
 }
 
 func latestStable(versions []packages.VersionSummary, major int) string {
@@ -120,12 +77,12 @@ func latestStable(versions []packages.VersionSummary, major int) string {
 func (r Resolver) Resolve(ctx context.Context, tenantID uuid.UUID, address string,
 	inputs map[string]any,
 ) (Resolved, error) {
-	sel, err := parseSelector(address)
+	line, exact, err := packages.ParseTest(address)
 	if err != nil {
 		return Resolved{}, err
 	}
 
-	release, err := r.release(ctx, tenantID, sel)
+	release, err := r.release(ctx, tenantID, line, exact)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -134,22 +91,15 @@ func (r Resolver) Resolve(ctx context.Context, tenantID uuid.UUID, address strin
 		return Resolved{}, errs.Conflict(release.Address() + " is yanked").Because("release_yanked")
 	}
 
-	for _, test := range release.Tests {
-		if test.Key != sel.key {
-			continue
-		}
-
-		if err := validateInputs(test, inputs); err != nil {
-			return Resolved{}, err
-		}
-
-		return Resolved{
-			Test:          sel.module.String() + "/" + release.Version + "/" + sel.key,
-			ClosureSHA256: release.ClosureSHA256, Manifest: test,
-		}, nil
+	if release.Test == nil {
+		return Resolved{}, errs.NotFound(address + " is not a test").Because("test_not_found")
 	}
 
-	return Resolved{}, errs.NotFound(address).Because("test_not_found")
+	if err := validateInputs(release.Test, inputs); err != nil {
+		return Resolved{}, err
+	}
+
+	return Resolved{Test: release.Address(), ClosureSHA256: release.ClosureSHA256, Manifest: release.Test}, nil
 }
 
 func validateInputs(test *abi.TestManifest, inputs map[string]any) error {

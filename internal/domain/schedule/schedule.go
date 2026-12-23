@@ -35,7 +35,7 @@ func TargetKinds() []string { return []string{string(TargetPreset), string(Targe
 
 // Overrides are applied to every package launch.
 type Overrides struct {
-	Name              string         `json:"name,omitempty"`
+	Note              string         `json:"note,omitempty"`
 	ProviderProfileID *uuid.UUID     `json:"provider_profile_id,omitempty"`
 	Keep              *time.Duration `json:"keep,omitempty"`
 }

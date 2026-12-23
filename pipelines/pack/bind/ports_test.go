@@ -21,7 +21,7 @@ def stand(i, env):
     return [db, one, two]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // Containers share the host's network: two services listening on one port

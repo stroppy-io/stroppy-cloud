@@ -3,6 +3,7 @@
 // pictures, not glyphs in the theme's colors: that is what makes the
 // editor look like an IntelliJ IDE.
 
+import { isManifest } from './manifest-file'
 import { SYMBOL_KIND } from './symbols'
 import { baseName } from './tree'
 
@@ -71,13 +72,13 @@ const BY_EXTENSION: Record<string, IconName> = {
   gif: 'file-image',
 }
 
-// fileIcon is a package file's icon: pack.star is the manifest, a
+// fileIcon is a package file's icon: pack.star or test.star is the manifest, a
 // *_test.star the test (the Starlark file's icon, with the test mark
 // FileIcon draws at its corner), the rest of the Starlark is Bazel's
 // (Starlark is Bazel's language), a locale is i18n.
 export function fileIcon(path: string): IconName {
   const name = baseName(path)
-  if (name === 'pack.star') return 'file-manifest'
+  if (isManifest(path)) return 'file-manifest'
   if (name.endsWith('.star')) return 'file-bazel'
   if (/(^|\/)locales\/[^/]+\.json$/.test(path)) return 'file-i18n'
   const dot = name.lastIndexOf('.')

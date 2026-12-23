@@ -28,8 +28,6 @@ var (
 	errWantStr        = errors.New("want str")
 	errOptionsOne     = errors.New("options: at least one")
 	errOptionsKind    = errors.New("want list or dict")
-	errNoPack         = errors.New("no pack")
-	errFormNotBuilt   = errors.New("form not built")
 	errNotStarlark    = errors.New("cannot express as a Starlark value")
 	errWantSource     = errors.New("want a source or a measure")
 	errWantWidget     = errors.New("want a widget, an input or a list of them")
@@ -585,10 +583,6 @@ func oneofInput(name string, args map[string]starlark.Value) (schemapb.FieldDef,
 
 // BuildSchema compiles the launch form of the test into test.Schema.
 func BuildSchema(test *abi.Test) error {
-	if test.Pack == nil {
-		return fmt.Errorf("test %q: %w", test.Key, errNoPack)
-	}
-
 	mod, err := version.ParseModule(test.Pack.Name + "@v0")
 	if err != nil {
 		return err
@@ -599,7 +593,7 @@ func BuildSchema(test *abi.Test) error {
 		return err
 	}
 
-	builder := schemapb.NewSchema(schemapb.ID("pack", schemapb.SchemaName(mod.Owner+"."+mod.Name+"."+test.Key), ver)).
+	builder := schemapb.NewSchema(schemapb.ID("pack", schemapb.SchemaName(mod.Owner+"."+mod.Name), ver)).
 		Descr("Launch form of " + test.Address()).
 		Strict()
 	for _, input := range test.Inputs {
@@ -612,7 +606,7 @@ func BuildSchema(test *abi.Test) error {
 
 	schema, err := builder.Build()
 	if err != nil {
-		return fmt.Errorf("test %q: form: %w", test.Key, err)
+		return fmt.Errorf("test %q: form: %w", test.Name, err)
 	}
 
 	test.Schema = schema
@@ -622,13 +616,9 @@ func BuildSchema(test *abi.Test) error {
 
 // Validate checks input values against the form and bakes them.
 func Validate(test *abi.Test, values map[string]any) (*schemapb.Baked, *schemapb.ValidationResult, error) {
-	if test.Schema == nil {
-		return nil, nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
-	}
-
 	baked, vr, err := test.Schema.Bake(values)
 	if err != nil {
-		return nil, nil, fmt.Errorf("test %q: %w", test.Key, err)
+		return nil, nil, fmt.Errorf("test %q: %w", test.Name, err)
 	}
 
 	return baked, vr, nil

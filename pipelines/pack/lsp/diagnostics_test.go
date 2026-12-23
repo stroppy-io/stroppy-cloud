@@ -16,7 +16,7 @@ import (
 // for the declaration.
 func TestCheckLive(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
 	diagnostics, err := ws.Check(context.Background())
 	require.NoError(t, err)
@@ -27,7 +27,7 @@ func TestCheckLive(t *testing.T) {
 	require.Equal(t, check.CodeNameKeyMismatch, diagnostics[0].Code)
 
 	// A broken file: the evaluation fails where the unknown name is read.
-	ws.Set("tpcc.star", strings.Replace(texts["tpcc.star"], "warehouses = input.int(", "warehouses = nope.int(", 1))
+	ws.Set("test.star", strings.Replace(texts["test.star"], "warehouses = input.int(", "warehouses = nope.int(", 1))
 	diagnostics, err = ws.Check(context.Background())
 	require.NoError(t, err)
 	require.NotEmpty(t, diagnostics)
@@ -35,14 +35,14 @@ func TestCheckLive(t *testing.T) {
 	// The unknown name is refused where it is read.
 	refused := false
 	for _, d := range diagnostics {
-		refused = refused || d.File == "tpcc.star" && d.Code == check.CodeEvalFailed && strings.Contains(d.Message, "nope")
+		refused = refused || d.File == "test.star" && d.Code == check.CodeEvalFailed && strings.Contains(d.Message, "nope")
 	}
 
 	require.True(t, refused, "the unknown name among %+v", diagnostics)
 	require.Equal(t, check.SevError, diagnostics[len(diagnostics)-1].Severity)
 
 	// A missing text: the §7.3 check names the key.
-	ws.Set("tpcc.star", texts["tpcc.star"])
+	ws.Set("test.star", texts["test.star"])
 	ws.Set("locales/en.json", "{}")
 	diagnostics, err = ws.Check(context.Background())
 	require.NoError(t, err)
@@ -61,11 +61,11 @@ func TestCheckLive(t *testing.T) {
 // reads (code, params): the client words the message from them.
 func TestDiagnosticDataOnTheWire(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 	session := &Session{ws: ws, Root: "/p"}
 
 	wire := session.diagnostic(Diagnostic{
-		File: "tpcc.star", Line: 3, Col: 5, Severity: check.SevWarning,
+		File: "test.star", Line: 3, Col: 5, Severity: check.SevWarning,
 		Code: check.CodeNameKeyMismatch, Message: "m", Params: map[string]string{"name": "primary"},
 	})
 
@@ -84,22 +84,22 @@ func TestDiagnosticDataOnTheWire(t *testing.T) {
 // files are still checked.
 func TestCheckSyntaxError(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
-	ws.Set("tpcc.star", "def broken(:\n    pass\n")
+	ws, _ := fixture(t)
+	ws.Set("test.star", "def broken(:\n    pass\n")
 
 	diagnostics, err := ws.Check(context.Background())
 	require.NoError(t, err)
 
 	onLine := false
 	for _, d := range diagnostics {
-		onLine = onLine || d.File == "tpcc.star" && d.Line == 1
+		onLine = onLine || d.File == "test.star" && d.Line == 1
 	}
 
 	require.True(t, onLine, "the syntax error at line 1 among %+v", diagnostics)
 }
 
 func BenchmarkCheck(b *testing.B) {
-	ws, _ := fixture(b, "stroppy/postgres-tpcc")
+	ws, _ := fixture(b)
 	ctx := context.Background()
 
 	for b.Loop() {
@@ -110,11 +110,11 @@ func BenchmarkCheck(b *testing.B) {
 }
 
 func BenchmarkComplete(b *testing.B) {
-	ws, texts := fixture(b, "stroppy/postgres-tpcc")
-	at := find(b, texts, "tpcc.star", "percent", 42)
+	ws, texts := fixture(b)
+	at := find(b, texts, "test.star", "percent", 42)
 
 	for b.Loop() {
-		if items := ws.Complete("tpcc.star", at); len(items) == 0 {
+		if items := ws.Complete("test.star", at); len(items) == 0 {
 			b.Fatal("no completions")
 		}
 	}

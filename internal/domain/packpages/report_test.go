@@ -32,8 +32,8 @@ func TestReport(t *testing.T) {
 	t.Parallel()
 
 	words := map[string][]byte{
-		"en.json": []byte(`{"tests.smoke":"Smoke","measures.rate":"Rate"}`),
-		"ru.json": []byte(`{"tests.smoke":"Дым","measures.rate":"Скорость"}`),
+		"en.json": []byte(`{"title":"Smoke","measures.rate":"Rate"}`),
+		"ru.json": []byte(`{"title":"Дым","measures.rate":"Скорость"}`),
 	}
 	files := map[string]packages.FileInfo{}
 	for name, data := range words {
@@ -53,10 +53,10 @@ func TestReport(t *testing.T) {
 	}}
 	// As published, the manifest carries every surface: `report` is the
 	// results page the fixture did not replace.
-	release.Tests[0].Pages[abi.SurfaceReport] = release.Tests[0].Pages[abi.SurfaceResults]
+	release.Test.Pages[abi.SurfaceReport] = release.Test.Pages[abi.SurfaceResults]
 	// One plain input and one secret, as the launch form declares them.
-	release.Tests[0].Schema = []byte(`{"fields":[{"name":"warehouses"},{"name":"token","secret":true}]}`)
-	release.Tests[0].Inputs = []abi.InputM{{Key: "warehouses", Default: float64(1)}, {Key: "token"}}
+	release.Test.Schema = []byte(`{"fields":[{"name":"warehouses"},{"name":"token","secret":true}]}`)
+	release.Test.Inputs = []abi.InputM{{Key: "warehouses", Default: float64(1)}, {Key: "token"}}
 	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, mapBlobs{
 		files["en.json"].SHA256: words["en.json"], files["ru.json"].SHA256: words["ru.json"],
 	}, NoSources{}, NoHistory{}, time.Now)
@@ -79,8 +79,8 @@ func TestReport(t *testing.T) {
 	full, err := s.Report(ctx, auth.Actor{}, r.TenantID, r.ID, true)
 	require.NoError(t, err)
 	require.Len(t, full.Page.Frames, 2)
-	require.Equal(t, map[string]string{"tests.smoke": "Smoke", "measures.rate": "Rate"}, full.Texts["en"])
-	require.Equal(t, map[string]string{"tests.smoke": "Дым", "measures.rate": "Скорость"}, full.Texts["ru"])
+	require.Equal(t, map[string]string{"title": "Smoke", "measures.rate": "Rate"}, full.Texts["en"])
+	require.Equal(t, map[string]string{"title": "Дым", "measures.rate": "Скорость"}, full.Texts["ru"])
 }
 
 type systemRegistry struct{ packages.Release }
@@ -107,8 +107,8 @@ func TestSystemTexts(t *testing.T) {
 	t.Parallel()
 
 	words := map[string][]byte{
-		"en.json": []byte(`{"tests.smoke":"Smoke"}`),
-		"ru.json": []byte(`{"tests.smoke":"Дым"}`),
+		"en.json": []byte(`{"title":"Smoke"}`),
+		"ru.json": []byte(`{"title":"Дым"}`),
 	}
 	files := map[string]packages.FileInfo{}
 	blobs := mapBlobs{}
@@ -127,8 +127,8 @@ func TestSystemTexts(t *testing.T) {
 	texts, err := s.SystemTexts(t.Context(), "check", "1.2.3")
 	require.NoError(t, err)
 	require.Equal(t, map[string]map[string]string{
-		"en": {"tests.smoke": "Smoke"},
-		"ru": {"tests.smoke": "Дым"},
+		"en": {"title": "Smoke"},
+		"ru": {"title": "Дым"},
 	}, texts)
 
 	_, err = s.SystemTexts(t.Context(), "other", "1.2.3")

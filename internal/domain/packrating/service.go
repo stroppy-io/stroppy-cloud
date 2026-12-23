@@ -1,5 +1,5 @@
-// Package packrating ranks the versions of one package line by the results
-// their runs recorded, the way the tests' rank declarations say: the rank's
+// Package packrating ranks the versions of one test by the results
+// their runs recorded, the way the test's rank declarations say: the rank's
 // measure and aggregate, its compare_by inputs and labels that must match,
 // and its partition (design §12.4).
 package packrating
@@ -28,7 +28,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// SystemOwner is the owner whose packages the global rating covers: the
+// SystemOwner is the owner whose tests the global rating covers: the
 // shared area.
 const SystemOwner = packages.SharedOwner
 
@@ -52,11 +52,10 @@ const (
 // takes it.
 const half = 0.5
 
-// Query narrows the rating of one package line.
+// Query narrows the rating of one test.
 type Query struct {
 	Owner  string
 	Name   string
-	Test   string
 	Rank   string
 	Period string // 7d | 30d | 90d | 1y | all
 	Origin string // empty is any; provisioned or brought
@@ -64,13 +63,13 @@ type Query struct {
 	Offset int
 }
 
-// Entry is one rated row: a version of the line in one table. Places count
-// inside the table (same test, rank, row labels, compare_by and partition
-// values), so versions of the line compete with each other.
+// Entry is one rated row: a version of the test in one table. Places count
+// inside the table (same rank, row labels, compare_by and partition values),
+// so versions of the test compete with each other.
 type Entry struct {
-	Rank       int
-	TableID    string
-	Pack       string
+	Rank    int
+	TableID string
+	// Test is the rated release, owner/name@version.
 	Test       string
 	Key        string
 	Measure    string
@@ -105,22 +104,14 @@ type Page struct {
 // tenant rating, or the runs every tenant published to the global one. Only
 // completed, not deleted runs count.
 type Scope struct {
-	Line     string // owner/name
+	Test     string // owner/name
 	TenantID string // empty is the global rating
 	Since    time.Time
-	Test     string // empty is every test of the line
-}
-
-// Pack is a version of the line with its test that recorded rows.
-type Pack struct {
-	Address string
-	Test    string
 }
 
 // Row is one recorded result with the facts the rating groups by.
 type Row struct {
-	Pack       string
-	Test       string
+	Version    string
 	Measure    string
 	Unit       string
 	Better     string
@@ -143,24 +134,24 @@ type Row struct {
 
 // Filter is one rank declaration's rows.
 type Filter struct {
-	Packs   []string
-	Test    string
-	Measure string
-	Origin  string
+	Versions []string
+	Measure  string
+	Origin   string
 }
 
 // Repository reads recorded results under a scope.
 type Repository interface {
-	Packs(ctx context.Context, scope Scope) ([]Pack, error)
+	// Versions are the versions of the scope's test that recorded rows.
+	Versions(ctx context.Context, scope Scope) ([]string, error)
 	Rows(ctx context.Context, scope Scope, f Filter) ([]Row, error)
-	// Lines are the owner's package lines with results published to the
-	// global rating since the time, by name.
-	Lines(ctx context.Context, owner string, since time.Time) ([]Line, error)
+	// Rated are the owner's tests with results published to the global rating
+	// since the time, by name.
+	Rated(ctx context.Context, owner string, since time.Time) ([]Rated, error)
 }
 
-// Line is a package line with globally published results: its name and how
-// many runs published them.
-type Line struct {
+// Rated is a test with globally published results: its name without the owner
+// and how many runs published them.
+type Rated struct {
 	Name string
 	Runs int
 }
@@ -170,7 +161,7 @@ type Releases interface {
 	ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, name, ver string) (packages.Release, error)
 }
 
-// Service is the package rating.
+// Service is the rating of tests.
 type Service struct {
 	repo     Repository
 	releases Releases
@@ -182,39 +173,40 @@ func NewService(repo Repository, releases Releases, now func() time.Time) *Servi
 	return &Service{repo: repo, releases: releases, now: now}
 }
 
-// Tenant ranks a line over the tenant's runs opted into the tenant rating.
+// Tenant ranks a test over the tenant's runs opted into the tenant rating.
 func (s *Service) Tenant(ctx context.Context, tenantID uuid.UUID, query Query) (Page, error) {
-	line, err := lineOf(query.Owner, query.Name)
+	test, err := testOf(query.Owner, query.Name)
 	if err != nil {
 		return Page{}, err
 	}
 
-	return s.page(ctx, line, tenantID.String(), &tenantID, query)
+	return s.page(ctx, test, tenantID.String(), &tenantID, query)
 }
 
-// Public ranks a system line over the runs published to the global rating.
+// Public ranks a system test over the runs published to the global rating.
 func (s *Service) Public(ctx context.Context, query Query) (Page, error) {
-	line, err := lineOf(SystemOwner, query.Name)
+	test, err := testOf(SystemOwner, query.Name)
 	if err != nil {
 		return Page{}, err
 	}
 
-	return s.page(ctx, line, "", nil, query)
+	return s.page(ctx, test, "", nil, query)
 }
 
-// PublicLines are the system package lines with results published to the
-// global rating in the period: what the public rating can show.
-func (s *Service) PublicLines(ctx context.Context, period string) ([]Line, error) {
+// PublicTests are the system tests with results published to the global
+// rating in the period: what the public rating can show.
+func (s *Service) PublicTests(ctx context.Context, period string) ([]Rated, error) {
 	since, err := sinceOf(period, s.now())
 	if err != nil {
 		return nil, err
 	}
 
-	return s.repo.Lines(ctx, SystemOwner, since)
+	return s.repo.Rated(ctx, SystemOwner, since)
 }
 
-func lineOf(owner, name string) (string, error) {
-	mod, err := version.ParseModule(owner + "/" + name + "@v0")
+// testOf is a test's name out of its parts.
+func testOf(owner, name string) (string, error) {
+	mod, err := version.ParseModule(owner + "/" + name + "@v1")
 	if err != nil {
 		return "", errs.Invalid("owner/name " + owner + "/" + name).Because("pack_inputs_invalid")
 	}
@@ -222,20 +214,20 @@ func lineOf(owner, name string) (string, error) {
 	return mod.Path(), nil
 }
 
-func (s *Service) page(ctx context.Context, line, tenantID string, viewer *uuid.UUID, query Query) (Page, error) {
+func (s *Service) page(ctx context.Context, test, tenantID string, viewer *uuid.UUID, query Query) (Page, error) {
 	since, err := sinceOf(query.Period, s.now())
 	if err != nil {
 		return Page{}, err
 	}
 
-	scope := Scope{Line: line, TenantID: tenantID, Since: since, Test: query.Test}
+	scope := Scope{Test: test, TenantID: tenantID, Since: since}
 
-	packs, err := s.repo.Packs(ctx, scope)
+	versions, err := s.repo.Versions(ctx, scope)
 	if err != nil {
 		return Page{}, err
 	}
 
-	decls, err := s.declarations(ctx, viewer, line, packs, query.Rank)
+	decls, err := s.declarations(ctx, viewer, test, versions, query.Rank)
 	if err != nil {
 		return Page{}, err
 	}
@@ -244,7 +236,7 @@ func (s *Service) page(ctx context.Context, line, tenantID string, viewer *uuid.
 
 	for i := range decls {
 		decl := &decls[i]
-		filter := Filter{Packs: decl.packs, Test: decl.test, Measure: decl.rank.Measure, Origin: query.Origin}
+		filter := Filter{Versions: decl.versions, Measure: decl.rank.Measure, Origin: query.Origin}
 
 		rows, err := s.repo.Rows(ctx, scope, filter)
 		if err != nil {
@@ -257,44 +249,43 @@ func (s *Service) page(ctx context.Context, line, tenantID string, viewer *uuid.
 	return Page{Entries: placed(entries, query.Limit, query.Offset)}, nil
 }
 
-// declaration is one rank as declared: the versions of a line that declare
+// declaration is one rank as declared: the versions of a test that declare
 // it identically share it, so each distinct declaration is read once.
 type declaration struct {
-	test     string
+	test     string // owner/name
 	rank     abi.RankM
 	inputs   map[string]bool           // the test's inputs: a compare_by name is an input or a platform label
-	defaults map[string]map[string]any // declared defaults by pinned release
-	packs    []string
+	defaults map[string]map[string]any // declared defaults by version
+	versions []string
 }
 
-// shape is what makes two declarations of a line the same.
+// shape is what makes two declarations of a test the same.
 type shape struct {
 	key       string
-	test      string
 	measure   string
 	aggregate string
 	compareBy string
 	partition string
 }
 
-func shapeOf(test string, rank abi.RankM) shape {
+func shapeOf(rank abi.RankM) shape {
 	return shape{
-		key: rank.Key, test: test, measure: rank.Measure, aggregate: rank.Aggregate,
+		key: rank.Key, measure: rank.Measure, aggregate: rank.Aggregate,
 		compareBy: strings.Join(rank.CompareBy, ","), partition: strings.Join(rank.Partition, ","),
 	}
 }
 
-// declarations loads the pinned manifests of the line's versions and
+// declarations loads the manifests of the test's versions and
 // collects their ranks by identical declaration; a version the viewer cannot
 // see is left out.
-func (s *Service) declarations(ctx context.Context, viewer *uuid.UUID, line string, packs []Pack, rankKey string,
+func (s *Service) declarations(ctx context.Context, viewer *uuid.UUID, test string, versions []string, rankKey string,
 ) ([]declaration, error,
 ) {
-	owner, name, _ := strings.Cut(line, "/")
-	collected := &collector{shapes: map[shape]*declaration{}}
+	owner, name, _ := strings.Cut(test, "/")
+	collected := &collector{test: test, shapes: map[shape]*declaration{}}
 
-	for _, pack := range packs {
-		release, err := s.releases.ReleaseOf(ctx, viewer, owner, name, strings.TrimPrefix(pack.Address, line+"@"))
+	for _, ver := range versions {
+		release, err := s.releases.ReleaseOf(ctx, viewer, owner, name, ver)
 		if errs.CodeOf(err) == errs.CodeNotFound {
 			continue
 		}
@@ -303,35 +294,25 @@ func (s *Service) declarations(ctx context.Context, viewer *uuid.UUID, line stri
 			return nil, err
 		}
 
-		if test := testOf(release.Tests, pack.Test); test != nil {
-			collected.add(test, release.Address(), rankKey)
+		if release.Test != nil {
+			collected.add(release.Test, ver, rankKey)
 		}
 	}
 
 	return collected.sorted(), nil
 }
 
-// testOf is the test of a release by its key; nil when the release has none.
-func testOf(tests []*abi.TestManifest, key string) *abi.TestManifest {
-	for _, test := range tests {
-		if test != nil && test.Key == key {
-			return test
-		}
-	}
-
-	return nil
-}
-
-// collector gathers the ranks of the line's releases by identical
+// collector gathers the ranks of the test's releases by identical
 // declaration, in the order they were first met.
 type collector struct {
+	test   string
 	shapes map[shape]*declaration
 	order  []shape
 }
 
 // add takes the test's ranks a reader may compare by; rankKey narrows them
 // to one.
-func (c *collector) add(test *abi.TestManifest, address, rankKey string) {
+func (c *collector) add(test *abi.TestManifest, ver, rankKey string) {
 	for _, rank := range test.Ranks {
 		if rankKey != "" && rank.Key != rankKey {
 			continue
@@ -341,22 +322,22 @@ func (c *collector) add(test *abi.TestManifest, address, rankKey string) {
 			continue
 		}
 
-		c.addRank(test, rank, address)
+		c.addRank(test, rank, ver)
 	}
 }
 
-func (c *collector) addRank(test *abi.TestManifest, rank abi.RankM, address string) {
-	form := shapeOf(test.Key, rank)
+func (c *collector) addRank(test *abi.TestManifest, rank abi.RankM, ver string) {
+	form := shapeOf(rank)
 
 	decl, ok := c.shapes[form]
 	if !ok {
-		decl = newDeclaration(test, rank)
+		decl = newDeclaration(c.test, test, rank)
 		c.shapes[form] = decl
 		c.order = append(c.order, form)
 	}
 
-	decl.packs = append(decl.packs, address)
-	decl.defaults[address] = defaultsOf(test)
+	decl.versions = append(decl.versions, ver)
+	decl.defaults[ver] = defaultsOf(test)
 }
 
 // defaultsOf are the test's input defaults by their key.
@@ -370,14 +351,10 @@ func defaultsOf(test *abi.TestManifest) map[string]any {
 	return out
 }
 
-// sorted are the declarations: by test, then by what the rank compares and
-// partitions by and how it aggregates.
+// sorted are the declarations by what the rank compares and partitions by and
+// how it aggregates.
 func (c *collector) sorted() []declaration {
 	slices.SortFunc(c.order, func(a, b shape) int {
-		if a.test != b.test {
-			return strings.Compare(a.test, b.test)
-		}
-
 		return strings.Compare(a.compareBy+"/"+a.partition+"/"+a.aggregate, b.compareBy+"/"+b.partition+"/"+b.aggregate)
 	})
 
@@ -389,8 +366,8 @@ func (c *collector) sorted() []declaration {
 	return out
 }
 
-func newDeclaration(test *abi.TestManifest, rank abi.RankM) *declaration {
-	decl := &declaration{test: test.Key, rank: rank, inputs: map[string]bool{}, defaults: map[string]map[string]any{}}
+func newDeclaration(name string, test *abi.TestManifest, rank abi.RankM) *declaration {
+	decl := &declaration{test: name, rank: rank, inputs: map[string]bool{}, defaults: map[string]map[string]any{}}
 	for _, input := range test.Inputs {
 		decl.inputs[input.Key] = true
 	}
@@ -445,7 +422,7 @@ func publicComparisonInputs(test *abi.TestManifest, rank abi.RankM) bool {
 // tableKey is what must match for two results to compete: the version, the
 // row's own labels, the compare_by values and the partition values.
 type tableKey struct {
-	Pack      string            `json:"pack"`
+	Version   string            `json:"version"`
 	Labels    map[string]string `json:"labels,omitempty"`
 	Compare   map[string]string `json:"compare,omitempty"`
 	Partition map[string]string `json:"partition,omitempty"`
@@ -473,11 +450,11 @@ func (d *declaration) tables(rows []Row) []Entry {
 }
 
 func (d *declaration) keyOf(row *Row) tableKey {
-	key := tableKey{Pack: row.Pack, Labels: row.Labels, Compare: map[string]string{}, Partition: map[string]string{}}
+	key := tableKey{Version: row.Version, Labels: row.Labels, Compare: map[string]string{}, Partition: map[string]string{}}
 
 	for _, name := range d.rank.CompareBy {
 		if d.inputs[name] {
-			key.Compare[name] = textOf(effective(row.Inputs, name, d.defaults[row.Pack][name]))
+			key.Compare[name] = textOf(effective(row.Inputs, name, d.defaults[row.Version][name]))
 		} else {
 			key.Compare[name] = labelOf(name, row)
 		}
@@ -554,7 +531,7 @@ func (d *declaration) entry(key tableKey, rows []*Row) Entry {
 	agg := aggregateOf(rows, d.rank.Aggregate)
 
 	return Entry{
-		Pack: key.Pack, Test: d.test, Key: d.rank.Key, Measure: d.rank.Measure, Aggregate: d.rank.Aggregate,
+		Test: d.test + "@" + key.Version, Key: d.rank.Key, Measure: d.rank.Measure, Aggregate: d.rank.Aggregate,
 		Unit: agg.run.Unit, Better: agg.run.Better, Value: agg.value, Median: agg.median, Runs: agg.runs,
 		LastRunAt: agg.lastRunAt, RunID: agg.run.RunID, RunAt: agg.run.FinishedAt,
 		Class: agg.run.Class, Hardware: agg.run.Hardware, Origin: agg.run.Origin, Provider: agg.run.Provider,
@@ -710,14 +687,13 @@ func leagueOf(entry *Entry) string {
 		Unit      string            `json:"unit"`
 		Better    string            `json:"better"`
 		Aggregate string            `json:"aggregate"`
-		Test      string            `json:"test"`
 		Key       string            `json:"key"`
 		Labels    map[string]string `json:"labels,omitempty"`
 		Compare   map[string]string `json:"compare,omitempty"`
 		Partition map[string]string `json:"partition,omitempty"`
 	}{
 		entry.Measure, entry.Unit, entry.Better, entry.Aggregate,
-		entry.Test, entry.Key, entry.Labels, entry.Compare, entry.Partition,
+		entry.Key, entry.Labels, entry.Compare, entry.Partition,
 	})
 }
 
@@ -734,7 +710,7 @@ func compareEntries(left, right *Entry) int {
 		return right.LastRunAt.Compare(left.LastRunAt)
 	}
 
-	return strings.Compare(left.Pack, right.Pack)
+	return strings.Compare(left.Test, right.Test)
 }
 
 // sinceOf is the start of the period; "all" is the beginning of time.

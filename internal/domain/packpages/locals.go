@@ -8,7 +8,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -55,11 +54,10 @@ func (c *wordCache) put(key string, words map[string]string) {
 	c.words[key] = words
 }
 
-// texts are the release's words over its dependencies': a word the package
-// lacks comes from the first dependency of its closure, by address, that
-// has it. An input is named by the package that declared it, whatever test
-// it is part of: under "<test>/" each test carries the words of its own
-// inputs as their owner writes them, beside the merged words.
+// texts are the release's words over its dependencies': a word the release
+// lacks comes from the first dependency of its closure, by address, that has
+// it. An input a dependency declared is named by that dependency, not by the
+// first one that has a word for its path.
 func (s *Service) texts(ctx context.Context, release *packages.Release, lang string) (map[string]string, error) {
 	if lang == "" {
 		lang = "en"
@@ -75,9 +73,8 @@ func (s *Service) texts(ctx context.Context, release *packages.Release, lang str
 		return nil, err
 	}
 
-	// places are the words of every package of the closure by its place: the
-	// release's own as it wrote them, before any dependency's word joins.
-	places := map[string]map[string]string{release.Address(): maps.Clone(texts)}
+	own := maps.Clone(texts)
+	places := map[string]map[string]string{} // every dependency's words by its place
 
 	for _, addr := range slices.Sorted(maps.Keys(release.Closure)) {
 		mod, err := version.ParseModule(addr)
@@ -108,92 +105,39 @@ func (s *Service) texts(ctx context.Context, release *packages.Release, lang str
 		}
 	}
 
-	ownersWords(texts, release.Tests, places, release.Address())
+	if release.Test != nil {
+		ownersWords(texts, own, release.Test, places)
+	}
+
 	s.words.put(key, texts)
 
 	return maps.Clone(texts), nil
 }
 
-// wordsOf are one test's words: the release's words with each of the test's
-// inputs named by the package that declared it, and without the other
-// tests' words under their prefixes.
-func wordsOf(texts map[string]string, key string) map[string]string {
-	out := sharedWords(texts)
-	prefix := key + "/"
-
-	for word, text := range texts {
-		if own, has := strings.CutPrefix(word, prefix); has {
-			out[own] = text
+// ownersWords names each input of the test as the package that declared it
+// does: the merged words may hold another package's word for the same path.
+// What the test itself says of an input stays.
+func ownersWords(texts, own map[string]string, test *abi.TestManifest, places map[string]map[string]string) {
+	for _, input := range test.Inputs {
+		owner, known := places[input.Owner]
+		if !known {
+			continue
 		}
-	}
 
-	return out
-}
+		for _, field := range input.Paths {
+			for _, word := range wordsOfInput(field) {
+				if _, said := own[word]; said {
+					continue
+				}
 
-// sharedWords are the words every test of a release shares, without the
-// tests' own words under their prefixes.
-func sharedWords(texts map[string]string) map[string]string {
-	out := make(map[string]string, len(texts))
-	for word, text := range texts {
-		if !strings.Contains(word, "/") {
-			out[word] = text
-		}
-	}
-
-	return out
-}
-
-// ownersWords adds, under "<test>/", the words of each test's inputs as the
-// package that declared an input writes them: several tests of a package
-// take an input of one key from different packages, and the merged words
-// name it by the first of them only.
-// ownersWords adds the tests' own words under "<test>/" to the release's
-// words; place is the release's.
-func ownersWords(
-	texts map[string]string, tests []*abi.TestManifest, places map[string]map[string]string, place string,
-) {
-	// An input that has an owner is not named by the merged words: a
-	// dependency's word for its path would name it in every test of the
-	// package. What the package itself says of it stays.
-	for field := range ownedPaths(tests, places) {
-		for _, word := range wordsOfInput(field) {
-			if _, said := places[place][word]; !said {
-				delete(texts, word)
-			}
-		}
-	}
-
-	for _, test := range tests {
-		for _, input := range test.Inputs {
-			for _, field := range input.Paths {
-				for _, word := range wordsOfInput(field) {
-					if text, has := places[input.Owner][word]; has {
-						texts[test.Key+"/"+word] = text
-					}
+				if text, has := owner[word]; has {
+					texts[word] = text
+				} else {
+					delete(texts, word)
 				}
 			}
 		}
 	}
-}
-
-// ownedPaths are the paths of the tests' inputs whose owner the release
-// knows the words of.
-func ownedPaths(tests []*abi.TestManifest, places map[string]map[string]string) map[string]bool {
-	paths := map[string]bool{}
-
-	for _, test := range tests {
-		for _, input := range test.Inputs {
-			if _, known := places[input.Owner]; !known {
-				continue
-			}
-
-			for _, path := range input.Paths {
-				paths[path] = true
-			}
-		}
-	}
-
-	return paths
 }
 
 // wordsOfInput are the words of an input's path: its name and its hint.
@@ -256,7 +200,7 @@ func (snap *snapshot) locals(inputs map[string]any, texts map[string]string) Loc
 		Input: make(map[string]string, len(inputs)), Step: make(map[string]string, len(snap.test.Steps)),
 		Label: map[string]string{
 			"class": snap.output.Class, "hardware": snap.output.Hardware,
-			"pack": snap.release.Address(), "test": snap.test.Key,
+			"test": snap.release.Owner + "/" + snap.release.Name, "version": snap.release.Version,
 		},
 	}
 	for key, input := range inputs {

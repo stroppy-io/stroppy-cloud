@@ -1,5 +1,5 @@
 {
-  "tests.tpcc": "TPC-C на PostgreSQL с репликами",
+  "title": "TPC-C на PostgreSQL с репликами",
   "inputs.version": "Версия PostgreSQL",
   "inputs.replicas": "Реплики",
   "inputs.size": "Класс машин",

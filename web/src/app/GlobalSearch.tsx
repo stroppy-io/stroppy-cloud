@@ -13,6 +13,7 @@ const GROUP_ICON: Record<SearchHit['group'], IconName> = {
   runs: 'play',
   presets: 'bookmark',
   matrices: 'table',
+  tests: 'vial',
   packs: 'layers-alt',
 }
 
@@ -41,9 +42,9 @@ export interface GlobalSearchHandle {
   focus: () => void
 }
 
-const GROUPS = ['runs', 'presets', 'matrices', 'packs'] as const
+const GROUPS = ['runs', 'tests', 'presets', 'matrices', 'packs'] as const
 
-// Header search: debounced lookup across runs/tests/databases/workloads/suites of the current tenant,
+// Header search: debounced lookup across runs, tests, presets, matrices and packages of the current tenant,
 // grouped Menu, arrow keys + Enter, Escape closes. Enter with no selection opens the runs list filtered.
 export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch(_props, ref) {
   const styles = useStyles2(getStyles)

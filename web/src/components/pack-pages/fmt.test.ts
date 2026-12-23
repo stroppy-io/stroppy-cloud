@@ -1,8 +1,6 @@
 import type { Schemas } from '@api/types'
 import { createDataFrame, createTheme, FieldType } from '@grafana/data'
 import { describe, expect, it } from 'vitest'
-import en from '../../../../packs/stroppy/postgres-tpcc@v0/locales/en.json'
-import ru from '../../../../packs/stroppy/postgres-tpcc@v0/locales/ru.json'
 import { formatPackText } from './content'
 import { pageSources, sourceKey } from './sources'
 
@@ -23,8 +21,8 @@ const batch = new Map([
 
 describe('package text interpolation', () => {
   it.each([
-    [en['texts.load'], 'TPC-C · 0 warehouses'],
-    [ru['texts.load'], 'TPC-C · складов 0'],
+    ['TPC-C · {warehouses} warehouses', 'TPC-C · 0 warehouses'],
+    ['TPC-C · складов {warehouses}', 'TPC-C · складов 0'],
   ])('uses the pinned dictionary template: %s', (template, expected) => {
     expect(
       formatPackText(

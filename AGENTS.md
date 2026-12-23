@@ -13,8 +13,9 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 | `cmd/stroppy-cloud/` | бинарник сервера: API + встроенная SPA | — |
 | `internal/` | код сервера (домен, api, transport, oas generated) | — |
 | `openapi/parts/` | источник контракта; `make openapi` → `openapi.yaml` → ogen Go + TS-типы | `openapi/README.md` |
-| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль того же репозитория (два модуля — один Go workspace, `go.work` в корне; `replace` в `go.mod` запрещён); `pipelines/spec` — входы и результаты пайплайнов; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
-| `packs/` | пакеты `stroppy/*` (движки, сценарии, `std`) и фикстура `acme/s3-compat`; оракул объёма v0.7 | `docs/packs.md` |
+| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль того же репозитория (два модуля — один Go workspace, `go.work` в корне; `replace` в `go.mod` запрещён); `pipelines/spec` — входы и результаты пайплайнов; `pipelines/pack` — платформа тестов и пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
+| `packs/` | поставляемые пакеты `stroppy/*`: база, балансировщик, хранилище, нагрузка — по одной вещи на пакет | `docs/packs.md` |
+| `tests/` | поставляемые тесты `stroppy/*`, собранные из пакетов; фикстура `tests/testdata/s3-compat` | `docs/packs.md` |
 | `internal/domain/packages`, `internal/infrastructure/{executor,blobs}`, `internal/cli` | registry пакетов, пул процессов-исполнителей, блобы по sha256, `stroppy-cloud pack` | `docs/packs.md` |
 | `pipelines/schemas/` | schemapb-схемы: формы профиля провайдера, вебхука тенанта и входы служебных пайплайнов | `pipelines/schemas/AGENTS.md` |
 | `web/` | SPA: React 19 + Vite + `@grafana/ui` | `web/AGENTS.md` |
@@ -30,13 +31,13 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 
 ## Движки баз данных
 
-Сервер не знает kind'ов БД: всё о движке — развёртывание, версии, роли,
-протоколы, тюнинг — живёт в его пакете (`packs/stroppy/<engine>@v0`),
-нагрузки — в пакетах сценариев (`postgres-tpcc`, `postgres-tpcb`, …).
-Новый движок или сценарий = новый пакет или тест в пакете
-(`docs/packs.md`), без правки `internal/`. Семейство Greenplum
-(Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry) — общий пакет
-`stroppy/mpp` и тонкий пакет на каждый движок (`docs/tuning/mpp.md`).
+Сервер не знает kind'ов БД: всё о движке — развёртывание, версии,
+протоколы, тюнинг — живёт в его пакете (`packs/stroppy/<engine>@v1`),
+нагрузка — в своём (`tpcc`, `tpch`, …), стенд и порядок работы — в тесте
+(`tests/<имя>`). Новый движок = новый пакет и строка в пакете `servers`;
+новый сценарий = новый тест (`docs/packs.md`), без правки `internal/`.
+Семейство Greenplum (Greenplum, Greengage, WarehousePG, OpenGPDB,
+Cloudberry) — один пакет `mpp`, движок — его параметр.
 
 ## Словари
 
@@ -63,26 +64,28 @@ enum в контракте (`openapi/parts/15-vocabularies.yaml` и рядом �
 баннер на дашборде, предупреждение в логе сервера на каждом проходе.
 Удаляет машины человек в консоли облака: сервер облако не трогает.
 
-## Пакеты (0.8)
+## Тесты и пакеты
 
-Платформа пакетов на Starlark описана в `docs/packs.md`: язык (`@test`,
-`@stand`, `@source`, `@ui`, `@ctx`), проверки публикации, `packs/`,
-registry, CLI `stroppy-cloud pack new|test|publish`. Ядро не знает
-домена: в `internal/` нет слов `postgres`, `tpcc`, `stroppy-config`.
-Прогоны v0.7 остаются в базе как история: список и страница прогона
-показывают их без данных старой модели. Примитивы объявлены один раз в
+**Пакет** — одна небольшая часть: своя версия, тексты и проверка на живом
+сервере. Пакет не содержит тестов, полей формы, шагов и итога и не решает,
+сколько машин. **Тест** — отдельная сущность, код, который собирает стенд из
+пакетов и держит все решения: роли, связи, порядок работы, поля формы,
+страницы, итог. **Пресет** — тест с заполненными параметрами. **Прогон**
+запускает версию теста с параметрами и машинами; версии пакетов закрепляются
+сами. Тест не собирают из другого теста.
+
+Платформа описана в `docs/packs.md`: язык (`@test`, `@stand`, `@source`,
+`@ui`, `@ctx`), проверки публикации, registry, CLI `stroppy-cloud pack new
+test|package`, `test`, `publish`. Ядро не знает домена: в `internal/` нет
+слов `postgres`, `tpcc`, `stroppy-config`. Примитивы объявлены один раз в
 `pipelines/pack/abi`; новое значение словаря `PackCheckCode` = правка
 `pipelines/pack/check.Codes`, enum контракта и локалей.
 
-Каждый тест, который запускал v0.7, — пакетный тест. Оракул объёма —
-`packs/testdata/v07-pack-coverage.json`: опись каталога v0.7.71, снятая
-независимо от его компилятора, — 220 клеток «kind × протокол × скрипт» и
-262 теста `packs/stroppy` (клетка, которую v0.7 запускал в нескольких
-режимах, — тест на режим). `packs/parity_test.go` требует, чтобы каждая
-клетка была названа, каждый адрес встречался один раз, каждый пакет
-проходил проверки публикации без ошибок и каждый тест загружался. Тексты пакетов —
-на обоих языках обычными словами: название теста — «что на чём»
-(`TPC-B on MariaDB`, «TPC-B на MariaDB»).
+`packs/corpus_test.go` держит каждый поставляемый пакет и тест: проверки
+публикации, свои `*_test.star`, метрики и связи каждого сервиса, порты.
+`make test-stands` поднимает стенды и нагрузки на живых серверах в Docker.
+Тексты — на обоих языках обычными словами: название теста — «что на чём»
+(«TPC-C на PostgreSQL с Patroni»).
 
 ## Generated code — не править руками
 
@@ -101,7 +104,8 @@ make test lint          # Go
 make dev                # compose: сервер + Postgres, встроенная UI
 make web-dev            # vite dev с proxy на :18347
 go build -o bin/stroppy-cloud ./cmd/stroppy-cloud/   # сервер + pack CLI + pack-exec
-./bin/stroppy-cloud pack test packs/stroppy/postgres-tpcc@v0
+./bin/stroppy-cloud pack test tests/tpcc-patroni --packs packs
+make test-stands        # стенды и нагрузки на живых серверах в Docker
 (cd pipelines && go test ./pack/...)
 ```
 

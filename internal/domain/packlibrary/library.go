@@ -43,7 +43,9 @@ type Query struct {
 	BeforeTime time.Time
 	BeforeID   uuid.UUID
 	Search     string
-	Limit      int
+	// Test narrows presets to those of a test (owner/name).
+	Test  string
+	Limit int
 }
 
 // Cell is one frozen request and its persisted submission outcome.
@@ -120,7 +122,7 @@ type Runs interface {
 		run.PackValidation, error)
 	LaunchPackPreset(
 		ctx context.Context, actor auth.Actor, tenantID, presetID uuid.UUID, options run.PackLaunchOptions, key string,
-		load func(context.Context) (packrun.Request, string, error),
+		load func(context.Context) (packrun.Request, error),
 	) (run.Run, error)
 	LaunchPackWith(
 		ctx context.Context, actor auth.Actor, tenantID uuid.UUID, request packrun.Request,
@@ -249,11 +251,11 @@ func (s *Service) LaunchPreset(ctx context.Context, actor auth.Actor, tenantID, 
 	opts run.PackLaunchOptions, key string,
 ) (run.Run, error) {
 	return s.runs.LaunchPackPreset(ctx, actor, tenantID, presetID, opts, key, func(ctx context.Context) (
-		packrun.Request, string, error,
+		packrun.Request, error,
 	) {
 		p, err := s.repo.Preset(ctx, tenantID, presetID)
 
-		return p.Definition, p.Name, err
+		return p.Definition, err
 	})
 }
 
@@ -567,11 +569,8 @@ func (s *Service) launchCell(
 	ctx context.Context, actor auth.Actor, submission MatrixRun, cell Cell, retry string,
 ) (Cell, error) {
 	opts := submission.Plan.Options
-	if opts.Name == "" {
-		opts.Name = cell.Name
-	}
-
 	opts.PresetID = &cell.PresetID
+
 	if opts.Trigger == "" {
 		opts.Trigger = run.TriggerMatrix
 	}

@@ -1,0 +1,9 @@
+{
+  "title": "CockroachDB",
+  "about": "One node or a cluster.",
+  "inputs.version": "Version",
+  "metrics.crdb_cpu": "Processor load, %",
+  "metrics.crdb_latency": "Statement latency, 95th percentile, seconds",
+  "metrics.crdb_statements": "Statements per second, by kind",
+  "metrics.crdb_transactions": "Transactions per second, by outcome"
+}

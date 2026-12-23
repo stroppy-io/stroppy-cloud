@@ -74,7 +74,8 @@ func (r *RunRepo) insert(ctx context.Context, x run.Run, idempotencyKey string) 
 	summary, _ := json.Marshal(x.Summary)   //nolint:errcheck // struct
 	labels := tagsJSON(x.Labels)
 	err := r.q.InsertRun(ctx, db.InsertRunParams{
-		ID: x.ID, TenantID: x.TenantID, Name: x.Name, Status: string(x.Status), Phase: string(x.Phase), Trigger: string(x.Trigger),
+		ID: x.ID, TenantID: x.TenantID, TestName: x.TestName(), Status: string(x.Status), Phase: string(x.Phase),
+		Trigger:    string(x.Trigger),
 		SuiteRunID: x.SuiteRunID, CellID: x.CellID, ScheduleID: x.ScheduleID, ParentRunID: x.ParentRunID,
 		AuthorID: x.AuthorID, Snapshot: snapshot, RunSpec: orEmpty(x.RunSpec), Summary: summary, RatingTenant: x.RatingTenant, RatingGlobal: x.RatingGlobal,
 		Keep: keepText(x.Keep), Notes: x.Notes, Labels: labels, GrapheneNamespace: x.GrapheneNamespace, GrapheneRunID: x.GrapheneRunID, PipelineRevision: x.PipelineRevision, IdempotencyKey: idempotencyKey,
@@ -116,8 +117,8 @@ func (r *RunRepo) List(ctx context.Context, tenantID uuid.UUID, q run.ListQuery)
 	durMin, durMax := q.DurationMin.Seconds(), q.DurationMax.Seconds()
 	rows, err := r.q.RunsOfTenant(ctx, db.RunsOfTenantParams{
 		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Kinds: q.Kinds, Profiles: q.Profiles, Triggers: q.Triggers,
-		TestID: q.TestID, SuiteRunID: q.SuiteRunID, PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
-		PackTest: q.PackTest, CreatedBefore: q.CreatedBefore,
+		SuiteRunID: q.SuiteRunID, PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
+		Test: q.Test, CreatedBefore: q.CreatedBefore,
 		Standalone: q.Standalone, Labels: tagsFilter(q.Labels),
 		StartedAfter: &q.StartedAfter, StartedBefore: &q.StartedBefore, FinishedAfter: &q.FinishedAfter, FinishedBefore: &q.FinishedBefore,
 		DurationMin: durMin, DurationMax: durMax, StandKeptOnly: q.StandKeptOnly, FavoritesOf: q.FavoritesOf,
@@ -151,18 +152,19 @@ func (r *RunRepo) Facets(ctx context.Context, tenantID uuid.UUID) ([]run.Facet, 
 	return out, nil
 }
 
-func (r *RunRepo) TestRunStats(ctx context.Context, testIDs []uuid.UUID) (map[uuid.UUID]run.TestRunStat, error) {
-	rows, err := r.q.TestRunStats(ctx, db.TestRunStatsParams{TestIds: testIDs})
+func (r *RunRepo) TestUsage(ctx context.Context, tenantID uuid.UUID) (map[string]run.TestUsage, error) {
+	rows, err := r.q.TestUsage(ctx, tenantID)
 	if err != nil {
-		return nil, infraf("run: test stats: %v", err)
+		return nil, infraf("run: test usage: %v", err)
 	}
-	out := make(map[uuid.UUID]run.TestRunStat, len(rows))
+
+	out := make(map[string]run.TestUsage, len(rows))
 	for _, row := range rows {
-		if row.TestID == nil {
-			continue
+		out[row.TestName] = run.TestUsage{
+			Runs: int(row.Runs), LastID: row.ID, Status: run.Status(row.Status), At: row.CreatedAt,
 		}
-		out[*row.TestID] = run.TestRunStat{Last: run.Ref{ID: row.ID, Name: row.Name}, Status: run.Status(row.Status), StartedAt: row.StartedAt, Count: int(row.RunCount)}
 	}
+
 	return out, nil
 }
 
@@ -219,7 +221,7 @@ func (r *RunRepo) HasLive(ctx context.Context, tenantID uuid.UUID) (bool, error)
 }
 
 func (r *RunRepo) UpdateMeta(ctx context.Context, id uuid.UUID, p run.MetaPatch) error {
-	params := db.UpdateRunMetaParams{ID: id, Name: p.Name, Notes: p.Notes, RatingTenant: p.RatingTenant, RatingGlobal: p.RatingGlobal}
+	params := db.UpdateRunMetaParams{ID: id, Notes: p.Notes, RatingTenant: p.RatingTenant, RatingGlobal: p.RatingGlobal}
 	if p.Labels != nil {
 		params.Labels = tagsJSON(p.Labels)
 	}
@@ -472,8 +474,9 @@ func (r *RunRepo) FavoritesOf(ctx context.Context, userID, tenantID uuid.UUID, k
 
 func runOf(row db.RunByIDRow) run.Run {
 	x := run.Run{
-		ID: row.ID, TenantID: row.TenantID, Name: row.Name, Status: run.Status(row.Status), Phase: run.Phase(row.Phase), StatusReason: row.StatusReason,
-		Trigger: run.Trigger(row.Trigger), SuiteRunID: row.SuiteRunID, CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID,
+		ID: row.ID, TenantID: row.TenantID, Status: run.Status(row.Status), Phase: run.Phase(row.Phase),
+		StatusReason: row.StatusReason, Trigger: run.Trigger(row.Trigger), SuiteRunID: row.SuiteRunID,
+		CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID,
 		AuthorID: row.AuthorID, RunSpec: row.RunSpec, Result: row.Result, LastEventID: row.LastEventID,
 		RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes,
 		GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID, PipelineRevision: row.PipelineRevision, TPS: row.Tps, DurationSeconds: row.DurationSeconds,
@@ -494,13 +497,13 @@ func runOf(row db.RunByIDRow) run.Run {
 	return x
 }
 
-// ScoredBefore is the tenant's completed runs of the test lines that recorded
+// ScoredBefore is the tenant's completed runs of the tests that recorded
 // measures, created before a moment, newest first.
-func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, lines []string, before time.Time,
+func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, tests []string, before time.Time,
 	limit int,
 ) ([]packpages.ScoredRun, error) {
-	rows, err := r.q.ScoredRunsOfTestLines(ctx, db.ScoredRunsOfTestLinesParams{
-		TenantID: tenantID, Lines: lines, CreatedBefore: before, Lim: int64(limit),
+	rows, err := r.q.ScoredRunsOfTests(ctx, db.ScoredRunsOfTestsParams{
+		TenantID: tenantID, Tests: tests, CreatedBefore: before, Lim: int64(limit),
 	})
 	if err != nil {
 		return nil, infraf("run: scored before: %v", err)
@@ -509,10 +512,7 @@ func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, lines []
 	out := make([]packpages.ScoredRun, 0, len(rows))
 
 	for i := range rows {
-		scored := packpages.ScoredRun{ID: rows[i].ID, CreatedAt: rows[i].CreatedAt}
-		if rows[i].Line != nil {
-			scored.Line = *rows[i].Line
-		}
+		scored := packpages.ScoredRun{ID: rows[i].ID, CreatedAt: rows[i].CreatedAt, Test: rows[i].TestName}
 
 		if err := json.Unmarshal(rows[i].Inputs, &scored.Inputs); err != nil {
 			return nil, infraf("run: scored inputs: %v", err)

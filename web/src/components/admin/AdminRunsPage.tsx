@@ -21,10 +21,10 @@ import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
 import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
-import { runCaption } from '@helpers/run-caption'
 import { runStageProgress } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
 import { usePackRows } from '@hooks/usePackRows'
+import { useRunTitle } from '@hooks/useRunTitle'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -46,7 +46,7 @@ const ADMIN_RUN_SORT_KEYS = [
   'finished_at',
   'duration',
   'status',
-  'name',
+  'test',
   'provider',
   'trigger',
   'author',
@@ -78,6 +78,7 @@ export function AdminRunsPage({
 }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
+  const runTitle = useRunTitle()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const copy = useCopy()
@@ -99,7 +100,7 @@ export function AdminRunsPage({
     mutationFn: (id: string) => adminMutations.cancelRun(id),
     onSuccess: async (r) => {
       await qc.invalidateQueries({ queryKey: ['admin', 'runs'] })
-      toast.success(t('admin.runs.cancelled', { name: r.name }))
+      toast.success(t('admin.runs.cancelled', { name: runTitle(r) }))
       setCancelling(undefined)
     },
     onError: (e) => toast.error(e),
@@ -205,12 +206,12 @@ export function AdminRunsPage({
       col.identity<AdminRun>({
         id: 'name',
         header: t('admin.runs.run'),
-        sortKey: 'name',
+        sortKey: 'test',
         render: (r) => {
           const slug = slugOf(r)
           const running = r.status === 'running' || r.status === 'cancelling'
           return {
-            title: r.name,
+            title: runTitle(r),
             link: slug ? { to: '/t/$slug/runs/$id', params: { slug, id: r.id } } : undefined,
             lead: r.trigger !== 'manual' ? <TriggerMark trigger={r.trigger} /> : undefined,
             subtitle: running
@@ -220,7 +221,7 @@ export function AdminRunsPage({
                 ]
                   .filter(Boolean)
                   .join(' · ')
-              : runCaption(r, t),
+              : r.status_reason,
             progress: running ? runStageProgress(r, t) : undefined,
             badges: r.stand_kept ? <Badge text="keep" color="purple" icon="lock" /> : undefined,
           }
@@ -275,7 +276,7 @@ export function AdminRunsPage({
         sortKey: 'author',
         value: (r) => r.author.display_name,
       }),
-      col.actions<AdminRun>({ title: (r) => r.name, actions: rowActions }),
+      col.actions<AdminRun>({ title: runTitle, actions: rowActions }),
     ]
   }, [
     t,
@@ -287,6 +288,7 @@ export function AdminRunsPage({
     packRows,
     navigate,
     copy,
+    runTitle,
   ])
   const prefs = useTablePrefs('admin-runs', columns)
 
@@ -368,7 +370,7 @@ export function AdminRunsPage({
       />
       <ConfirmModal
         isOpen={!!cancelling}
-        title={t('admin.runs.cancelTitle', { name: cancelling?.name ?? '' })}
+        title={t('admin.runs.cancelTitle', { name: cancelling ? runTitle(cancelling) : '' })}
         body={t('admin.runs.cancelBody', { tenant: cancelling?.tenant?.name ?? '' })}
         confirmText={t('admin.runs.cancel')}
         confirmButtonVariant="destructive"

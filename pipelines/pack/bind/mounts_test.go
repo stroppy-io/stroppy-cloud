@@ -21,7 +21,7 @@ def stand(i, env):
     return [db, ok]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // loadedSrc loads a test module beside the fixture package's manifest.
@@ -107,7 +107,7 @@ def stand(i, env):
     return [db, whole, part]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // rolesSrc declares two roles with a data disk each: paths that would nest
@@ -123,7 +123,7 @@ def stand(i, env):
     return [db, px, whole, part]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // sharedSrc declares two services sharing one leaf.
@@ -137,7 +137,7 @@ def stand(i, env):
     return [db, one, two]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // A mount under another mount of the same role is refused: a container

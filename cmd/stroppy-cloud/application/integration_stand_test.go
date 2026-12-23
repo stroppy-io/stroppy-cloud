@@ -3,7 +3,6 @@
 package application
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -134,9 +133,8 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 	publishStroppy(t, e)
 
 	files := xFiles(t)
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "`+stdVersion(t)+`"}, `), nil)
-	files["x.star"] = []byte(`
+	delete(files, "x_test.star")
+	files["test.star"] = []byte(`
 load("@ui", "column", "tabs")
 load("@source", "metric")
 load("@test", "pick")
@@ -148,7 +146,7 @@ measurement = input.duration("measurement", min = seconds(1), default = seconds(
 s_run = step("run", expected = lambda i: i.measurement,
              progress = progress(ratio = metric("max(stroppy_progress_ratio)"),
                                  activities = metric("stroppy_progress_current and stroppy_progress_activity_active > 0")))
-# The live series of the rate is the platform's, as stroppy/std reads it.
+# The live series of the rate is the platform's, as the stroppy package reads it.
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 latency = measure("latency", unit = "ms", better = "lower")
 report = file("report", kind = "json", schema = {"type": "object"})
@@ -158,11 +156,11 @@ def run(ctx, i, st):
     ctx.sleep(i.measurement, step = s_run)
     ctx.record({tps: 30 + i.warehouses, latency: 20 + i.warehouses})
     ctx.save(report, {"assertions": [{"name": "rows", "ok": True}, {"name": "index", "ok": False}]})
-x = test("x", inputs = [engine, warehouses, measurement], stand = stand, steps = [s_run], measures = [tps, latency], files = [report], run = run,
+x = test("` + slug + `/x", "0.1.0", inputs = [engine, warehouses, measurement], stand = stand, steps = [s_run], measures = [tps, latency], files = [report], run = run,
          score = tps, system = "Simulated engine",
          ranks = [rank("tps_best", tps, aggregate = "best", compare_by = [warehouses])],
          pages = pages(
-            # The row of the run table, as a package on std declares it.
+            # The row of the run table, as a shipped test declares it.
             row = {
                 column("subject"): fmt("stand", subject = cel("'demo/x@0.1.0 · ' + string(inputs.warehouses) + ' warehouses'")),
                 column("workload"): fmt("workload", workload = "x"),
@@ -173,7 +171,7 @@ x = test("x", inputs = [engine, warehouses, measurement], stand = stand, steps =
                                       file_link(report)),
             overview = tabs(("rate", stat(tps.value())), ("delay", stat(latency.value()))),
             sidebar = [warehouses]),
-         # What the Metrics tab opens with, as a package on std declares it.
+         # What the Metrics tab opens with, as a shipped test declares it.
          metrics = [pick("tps", name = "stroppy_tps"),
                     # Several lines of one expression: a label each one sets tells them apart.
                     pick("rates", expr = 'label_replace(stroppy_tps, "rate", "transactions", "", "") or '
@@ -181,15 +179,15 @@ x = test("x", inputs = [engine, warehouses, measurement], stand = stand, steps =
                     pick("cpu", name = "docker.container.cpu.percent"), pick("memory", name = "docker.container.memory.bytes")])
 `)
 
-	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.engine":"Engine","inputs.engine.sim":"Simulated engine","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","needs.tps":"the measurement has to finish","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","metrics.tps":"Transactions per second","metrics.rates":"Rates of the workload","metrics.cpu":"Processor load, %","metrics.memory":"Memory","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.engine":"Движок","inputs.engine.sim":"Симулированный движок","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","needs.tps":"замер должен дойти до конца","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","metrics.tps":"Транзакций в секунду","metrics.rates":"Скорости нагрузки","metrics.cpu":"Загрузка процессора, %","metrics.memory":"Память","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
+	files["locales/en.json"] = []byte(`{"title":"Browser fixture","inputs.engine":"Engine","inputs.engine.sim":"Simulated engine","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","needs.tps":"the measurement has to finish","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","metrics.tps":"Transactions per second","metrics.rates":"Rates of the workload","metrics.cpu":"Processor load, %","metrics.memory":"Memory","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
+	files["locales/ru.json"] = []byte(`{"title":"Браузерная проверка","inputs.engine":"Движок","inputs.engine.sim":"Симулированный движок","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","needs.tps":"замер должен дойти до конца","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","metrics.tps":"Транзакций в секунду","metrics.rates":"Скорости нагрузки","metrics.cpu":"Загрузка процессора, %","metrics.memory":"Память","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, slug+"/x", files), "dev"), http.StatusOK, &published)
 	if !published.OK {
 		t.Fatalf("publish browser fixture: %+v", published)
 	}
 
-	seedMatrixOnStand(t, e, slug, "dev", profiles.Data[0].ID, slug+"/x@0.1.0/x", "runner")
+	seedMatrixOnStand(t, e, slug, "dev", profiles.Data[0].ID, slug+"/x@0.1.0", "runner")
 
 	// The first run is the fixture; the next two give its rating more lines.
 	var receipt struct {
@@ -197,7 +195,7 @@ x = test("x", inputs = [engine, warehouses, measurement], stand = stand, steps =
 	}
 	for _, warehouses := range []int{3, 2, 7} {
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
+			"test": slug + "/x@0.1.0", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
 		}, "dev"), http.StatusCreated, &receipt)
 		finishRunWithin(t, e, base, "dev", receipt.ID, 30*time.Second)
 	}
@@ -352,13 +350,13 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 	require.Equal(t, 3, checked)
 
 	path := "/api/v1/t/" + slug + "/runs"
-	values := url.Values{"pack_test": {slug + "/x@0.1.0/x"}, "sort": {"created_at"}, "order": {"desc"}}
+	values := url.Values{"test": {slug + "/x@0.1.0"}, "sort": {"created_at"}, "order": {"desc"}}
 	pinned := runs
 	pinned.Data = nil
 	e.want(e.req(http.MethodGet, path+"?"+values.Encode(), nil, "dev"), http.StatusOK, &pinned)
 	require.Len(t, pinned.Data, 3)
 	require.NotNil(t, pinned.Data[0].Pack)
-	require.Equal(t, values.Get("pack_test"), pinned.Data[0].Pack.Test)
+	require.Equal(t, values.Get("test"), pinned.Data[0].Pack.Test)
 
 	values.Set("created_before", pinned.Data[0].CreatedAt.Format(time.RFC3339Nano))
 	values.Set("limit", "1")
@@ -376,7 +374,7 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/providers", nil, "dev"), http.StatusOK, &profiles)
 	require.Len(t, profiles.Data, 1)
 	launchBody := map[string]any{
-		"test": slug + "/x@0.1.0/x", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(),
 		"inputs": map[string]any{"warehouses": 3, "measurement": "25m"},
 	}
 	var active runView

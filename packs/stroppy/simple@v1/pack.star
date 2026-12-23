@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/simple",
-    version = "1.0.1",
+    version = "1.0.0",
     abi = 1,
-    description = "Lookups and writes by key.",
-    deps = {"stroppy/std@v1": "1.6.0"},
-    exports = ["simple_server.star"],
     locales = "locales",
+    deps = {
+        "stroppy/stroppy@v1": "1.0.0",
+    },
 )

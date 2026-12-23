@@ -44,16 +44,14 @@
     "runTimeoutInvalid": "Write a duration such as 36h, 90m or 1h30m"
   },
   "test": {
-    "package": "Package",
-    "packageHint": "The package that holds the test.",
-    "line": "Release",
-    "key": "Test",
+    "line": "Version",
     "follows": "The newest stable release, now {{version}}",
     "noStable": "No stable release yet",
-    "noStableRelease": "This package has no stable release on this line yet. Pick an exact release.",
+    "noStableRelease": "This test has no stable release on this line yet. Pick an exact version.",
     "prerelease": "Pre-release",
     "yanked": "Withdrawn",
-    "yankedRelease": "This release is withdrawn: the preset cannot run until the package is published again."
+    "yankedRelease": "This version is withdrawn: the preset cannot run until the test is published again.",
+    "test": "Test"
   },
   "binding": {
     "stands": "On existing stands",

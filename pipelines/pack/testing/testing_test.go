@@ -17,7 +17,7 @@ import (
 )
 
 const packSrc = `
-pack(name = "acme/s3", version = "0.1.0", abi = 1, exports = ["tpcc.star"])
+pack(name = "acme/s3", version = "0.1.0", abi = 1)
 version = input.choice("version", ["17"], default = "17")
 replicas = input.int("replicas", min = 0, max = 4, default = 2)
 warehouses = input.int("warehouses", min = 1, max = 10000, default = 1000)
@@ -46,7 +46,7 @@ def run(c, i, st):
     if not f.ok:
         c.fail(broken, check = f.error)
     c.record({tpmc: 1})
-tpcc = test("tpcc", inputs = [version, replicas, warehouses, ratio, flag, name], stand = stand, can_start = can_start, run = run,
+tpcc = test("acme/s3", "0.1.0", inputs = [version, replicas, warehouses, ratio, flag, name], stand = stand, can_start = can_start, run = run,
             steps = [s_load], measures = [tps, tpmc], failures = [broken], refusals = [small], files = [report])
 `
 
@@ -200,7 +200,7 @@ func TestBindAndRefused(t *testing.T) {
 // runSrc runs a measure over a window: s_measure is opened per VU count,
 // s_idle never.
 const runSrc = `
-pack(name = "acme/run", version = "0.1.0", abi = 1, exports = ["x.star"])
+pack(name = "acme/run", version = "0.1.0", abi = 1)
 s_measure = step("measure")
 s_idle = step("idle")
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("rate(x[1m])"), result = avg(over = s_measure))
@@ -210,8 +210,8 @@ def stand(i, env):
 def run(ctx, i, st):
     for vus in [8, 16]:
         ctx.container(st.runner.first(), "tool:1", args = [str(vus)], step = s_measure, name = "vus%d" % vus)
-ok = test("ok", inputs = [], stand = stand, run = run, steps = [s_measure], measures = [tps])
-bad = test("bad", inputs = [], stand = stand, run = run, steps = [s_measure, s_idle], measures = [tps, idle])
+ok = test("acme/s3", "0.1.0", inputs = [], stand = stand, run = run, steps = [s_measure], measures = [tps])
+bad = test("acme/s3", "0.1.0", inputs = [], stand = stand, run = run, steps = [s_measure, s_idle], measures = [tps, idle])
 `
 
 func TestRunWindows(t *testing.T) {

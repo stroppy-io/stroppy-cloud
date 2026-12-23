@@ -51,7 +51,6 @@ const (
 	CodeFieldUnknown    = "field_unknown"
 	CodeEvalFailed      = "evaluation_failed"
 	CodeTestFailed      = "test_failed"
-	CodeNoTest          = "no_test"
 	CodeLocaleInvalid   = "locale_invalid"
 	// CodeLocaleKeyUnused is a text of a locale file that no object declares
 	// (the editor reports it; a publish does not refuse on it).
@@ -78,7 +77,7 @@ func Codes() []string {
 	return []string{
 		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
 		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown,
-		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused, CodeTLSGroup,
+		CodeEvalFailed, CodeTestFailed, CodeLocaleInvalid, CodeLocaleKeyUnused, CodeTLSGroup,
 		CodeClosureTooLarge,
 	}
 }
@@ -131,16 +130,11 @@ func (diag Diagnostic) String() string {
 // the stand on default inputs (for st.* fields), and whether the version
 // being published is a pre-release.
 type Input struct {
-	Test *abi.Test
-	// PackageTests supplies the other exports for package-wide reachability.
-	PackageTests []*abi.Test
-	// PackageStands are the stands of the package's other tests on their
-	// default inputs: their bodies are in the same sources.
-	PackageStands []*abi.Stand
-	Sources       map[string]string
-	Locales       map[string]map[string]string
-	Stand         *abi.Stand
-	PreRelease    bool
+	Test       *abi.Test
+	Sources    map[string]string
+	Locales    map[string]map[string]string
+	Stand      *abi.Stand
+	PreRelease bool
 	// LogsQL validates LogsQL expressions (nil: none is configured, every
 	// logs query is reported as unchecked).
 	LogsQL LogsQL
@@ -227,8 +221,6 @@ func KindOf(typ string) (Kind, bool) {
 		return Kind{Param: "pages", Text: "columns"}, true
 	case abi.TVar:
 		return Kind{Param: "pages", Text: "vars"}, true
-	case abi.TTest:
-		return Kind{Text: "tests"}, true
 	case abi.TRule:
 		return Kind{Text: "rules"}, true
 	}
@@ -245,6 +237,16 @@ func sposNarrow(line, col int) syntax.Position {
 
 	return syntax.Position{Line: int32(line), Col: int32(col)}
 }
+
+// The texts of the test itself: its title, and what it is about on its page
+// (it may go without).
+const (
+	TextTitle = "title"
+	TextAbout = "about"
+)
+
+// Languages are the languages every published text is written in.
+func Languages() []string { return []string{"en", "ru"} }
 
 // keyRe is the shape of every key.
 var keyRe = regexp.MustCompile(abi.KeyPattern)
@@ -319,9 +321,10 @@ func (ch *checker) keyedOf() []entry {
 	return append(entries, ch.ruleKeys()...)
 }
 
-// ownKeys are the test itself and the objects its parameters declare.
+// ownKeys are the objects the test's parameters declare.
 func ownKeys(test *abi.Test) []entry {
-	entries := []entry{{typ: abi.TTest, key: test.Key, pos: test.Pos}}
+	var entries []entry
+
 	add := func(typ, key string, pos abi.Position) { entries = append(entries, entry{typ, key, pos}) }
 
 	for _, x := range test.Inputs {
@@ -385,18 +388,13 @@ func (ch *checker) contextKeys() []entry {
 	return entries
 }
 
-// standFields are the keys an st.* access may name: those of the test's own
-// stand and of the package's other tests, whose bodies are in the same
-// sources, and the names the stand keeps.
+// standFields are the keys an st.* access may name: those of the test's
+// stand and the names every stand keeps.
 func (ch *checker) standFields() map[string]bool {
 	fields := map[string]bool{}
 
-	for _, stand := range slices.Concat([]*abi.Stand{ch.in.Stand}, ch.in.PackageStands) {
-		if stand == nil {
-			continue
-		}
-
-		for _, key := range stand.Keys() {
+	if ch.in.Stand != nil {
+		for _, key := range ch.in.Stand.Keys() {
 			fields[key] = true
 		}
 	}
@@ -472,12 +470,6 @@ func (ch *checker) eachDeclaredWidget(visit func(widget *abi.Widget)) {
 
 // keys checks the shape and uniqueness of every keyed object's key.
 func (ch *checker) keys() {
-	test := ch.in.Test
-	if test.Input(test.Key) != nil {
-		ch.add(SevError, CodeKeyInvalid, test.Pos.File, spos(test.Pos),
-			fmt.Sprintf("test key %q is also an input key", test.Key), "key", test.Key)
-	}
-
 	for _, item := range ch.keyedOf() {
 		ch.checkKey(item)
 	}
@@ -525,6 +517,8 @@ func spos(p abi.Position) syntax.Position {
 
 // texts requires a text for every keyed object and every titled widget.
 func (ch *checker) texts() {
+	ch.requireText(TextTitle, ch.in.Test.Pos)
+
 	for _, item := range ch.keyedOf() {
 		if k, ok := KindOf(item.typ); ok && item.typ != abi.TInput {
 			ch.requireText(k.Text+"."+item.key, item.pos)
@@ -777,21 +771,7 @@ func (ch *checker) ast() {
 	passed := reach.throughTest()
 	reach.throughStandReturns()
 
-	entries := ch.keyedOf()
-	for _, test := range ch.in.PackageTests {
-		if test != ch.in.Test {
-			entries = append(entries, ownKeys(test)...)
-		}
-	}
-
-	// The package's other tests return their own objects from stands whose
-	// composition the syntax walk cannot follow; their keys are no
-	// declarations of this test and are not checked as such.
-	for _, stand := range ch.in.PackageStands {
-		entries = append(entries, standKeys(stand)...)
-	}
-
-	reach.throughEvaluatedKeys(entries)
+	reach.throughEvaluatedKeys(ch.keyedOf())
 
 	ch.references(objs, reach)
 	ch.passedTwice(objs, passed)
@@ -1243,23 +1223,19 @@ func (ch *checker) checkFmt(file string, call *syntax.CallExpr) {
 	ch.compareParams(file, start(call), "fmt(\""+key+"\")", ch.placeholders("texts."+key), call)
 }
 
-// declaredParams are the parameters a failure or a refusal declares. The
-// sources carry the bodies of the package's other tests too, so the
-// declaration is read from whichever test declares it.
+// declaredParams are the parameters a failure or a refusal declares.
 func (ch *checker) declaredParams(typ, key string) []string {
-	for _, test := range slices.Concat([]*abi.Test{ch.in.Test}, ch.in.PackageTests) {
-		if typ == abi.TFailure {
-			for _, f := range test.Failures {
-				if f.Key == key {
-					return f.Params
-				}
+	if typ == abi.TFailure {
+		for _, f := range ch.in.Test.Failures {
+			if f.Key == key {
+				return f.Params
 			}
 		}
+	}
 
-		for _, r := range test.Refusals {
-			if r.Key == key {
-				return r.Params
-			}
+	for _, r := range ch.in.Test.Refusals {
+		if r.Key == key {
+			return r.Params
 		}
 	}
 
@@ -1432,19 +1408,10 @@ func (ch *checker) fields() {
 }
 
 func (ch *checker) packageInputs() map[string]bool {
-	// The sources include every export. A callback may be supplied to a
-	// factory, so its owning test is not always visible in the syntax tree.
-	// Reject names no export declares; runtime uses the actual test record.
 	inputs := map[string]bool{}
 
 	for _, input := range ch.in.Test.Inputs {
 		inputs[input.Key] = true
-	}
-
-	for _, test := range ch.in.PackageTests {
-		for _, input := range test.Inputs {
-			inputs[input.Key] = true
-		}
 	}
 
 	return inputs
@@ -1572,46 +1539,45 @@ func (ch *checker) mounts() {
 	ch.mountOverlap()
 }
 
-// tlsGroups requires a node in every TLS group of the stands: the group's
+// tlsGroups requires a node in every TLS group of the stand: the group's
 // authority is made on a node's machine, so a group of clients alone would
 // fail at deploy, after the machines exist.
 func (ch *checker) tlsGroups() {
-	for _, stand := range append([]*abi.Stand{ch.in.Stand}, ch.in.PackageStands...) {
-		if stand == nil {
-			continue
+	stand := ch.in.Stand
+	if stand == nil {
+		return
+	}
+
+	nodes := map[string]bool{}
+
+	for _, svc := range stand.Services {
+		if !svc.TLS.IsZero() && svc.TLS.User == "" {
+			nodes[svc.TLS.Group] = true
+		}
+	}
+
+	for _, job := range stand.Jobs {
+		if !job.TLS.IsZero() && job.TLS.User == "" {
+			nodes[job.TLS.Group] = true
+		}
+	}
+
+	name := func(what, key string, pos abi.Position, member abi.TLS) {
+		if member.IsZero() || member.User == "" || nodes[member.Group] {
+			return
 		}
 
-		nodes := map[string]bool{}
+		ch.add(SevError, CodeTLSGroup, pos.File, spos(pos),
+			fmt.Sprintf("%s %q is a client of TLS group %q that has no node", what, key, member.Group),
+			"kind", what, "name", key, "group", member.Group)
+	}
 
-		for _, svc := range stand.Services {
-			if !svc.TLS.IsZero() && svc.TLS.User == "" {
-				nodes[svc.TLS.Group] = true
-			}
-		}
+	for _, svc := range stand.Services {
+		name("service", svc.Key, svc.Pos, svc.TLS)
+	}
 
-		for _, job := range stand.Jobs {
-			if !job.TLS.IsZero() && job.TLS.User == "" {
-				nodes[job.TLS.Group] = true
-			}
-		}
-
-		name := func(what, key string, pos abi.Position, member abi.TLS) {
-			if member.IsZero() || member.User == "" || nodes[member.Group] {
-				return
-			}
-
-			ch.add(SevError, CodeTLSGroup, pos.File, spos(pos),
-				fmt.Sprintf("%s %q is a client of TLS group %q that has no node", what, key, member.Group),
-				"kind", what, "name", key, "group", member.Group)
-		}
-
-		for _, svc := range stand.Services {
-			name("service", svc.Key, svc.Pos, svc.TLS)
-		}
-
-		for _, job := range stand.Jobs {
-			name("job", job.Key, job.Pos, job.TLS)
-		}
+	for _, job := range stand.Jobs {
+		name("job", job.Key, job.Pos, job.TLS)
 	}
 }
 

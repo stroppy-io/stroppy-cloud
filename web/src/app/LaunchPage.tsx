@@ -1,25 +1,27 @@
 import { keys } from '@api/queries/keys'
-import { packQueries } from '@api/queries/packs'
+import type { PackPackage } from '@api/queries/packs'
 import { type Preset, presetMutations, presetQueries } from '@api/queries/presets'
 import { exampleQueries } from '@api/queries/results'
 import { providerQueries } from '@api/queries/settings'
+import { testQueries } from '@api/queries/tests'
 import type { Example } from '@api/types'
 import { ChoiceCard, choiceGrid } from '@components/ChoiceCard'
-import type { CellLink } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable } from '@components/DataTable/DataTable'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { ExampleGroups } from '@components/examples/ExampleGroups'
 import { QuickRunModal } from '@components/examples/QuickRunModal'
-import { browseLink, browseVersion, filterPackages } from '@components/packs/list-model'
+import { browseLink } from '@components/packs/list-model'
 import { filterPresets } from '@components/presets/preset-list-model'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, EmptyState, Icon, LoadingPlaceholder, Tab, TabsBar, useStyles2 } from '@grafana/ui'
-import { inputEntries } from '@helpers/test-address'
-import { useInputWords } from '@hooks/useInputWords'
+import { filterReleases } from '@helpers/pack-search'
+import { wordIn } from '@helpers/pack-texts'
+import { inputEntries, testName } from '@helpers/test-address'
 import { useMe } from '@hooks/useMe'
 import { useTenant } from '@hooks/useTenant'
+import { useInputWords } from '@hooks/useTestWords'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
@@ -31,7 +33,7 @@ import { Page, PageFill } from './Page'
 import { PageHeader } from './PageHeader'
 import { toast } from './Toaster'
 
-const sources = ['presets', 'examples', 'packs'] as const
+const sources = ['presets', 'examples', 'tests'] as const
 export const launchSearch = z.object({
   source: z.enum(sources).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
@@ -43,7 +45,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
 })
 
 // Where a run starts: a saved preset in one click, an example as it is or
-// opened in the editor first, or a test of a package.
+// opened in the editor first, or any test with parameters chosen by hand.
 export function LaunchPage({
   slug,
   search,
@@ -88,7 +90,7 @@ export function LaunchPage({
       {source === 'examples' && (
         <ExampleChoices slug={slug} q={q} onClear={() => onChange({ source })} />
       )}
-      {source === 'packs' && <PackChoices slug={slug} q={q} onClear={() => onChange({ source })} />}
+      {source === 'tests' && <TestChoices slug={slug} q={q} onClear={() => onChange({ source })} />}
     </Page>
   )
 }
@@ -111,7 +113,7 @@ function PresetChoices({
   const { can } = useTenant()
   const list = useQuery(presetQueries.list(slug, undefined))
   const providers = useQuery(providerQueries.list(slug))
-  const inputName = useInputWords(slug, list.data?.items.map((preset) => preset.test) ?? [])
+  const inputWord = useInputWords(slug, list.data?.items.map((preset) => preset.test) ?? [])
   const launch = useMutation({
     mutationFn: (preset: Preset) => presetMutations.run(slug, preset.id, crypto.randomUUID()),
     onSuccess: async ({ id }) => {
@@ -152,10 +154,7 @@ function PresetChoices({
               }
               meta={preset.test}
               description={profile && t('nav.launchProfile', { name: profile.name })}
-              values={inputEntries(preset.inputs).map(([key, value]) => [
-                inputName(preset.test, key),
-                value,
-              ])}
+              values={inputEntries(preset.inputs, (text) => inputWord(preset.test, text))}
               actions={
                 <>
                   {can('run') && (
@@ -196,7 +195,7 @@ function ExampleChoices({ slug, q, onClear }: { slug: string; q: string; onClear
   const me = useMe()
   const { can } = useTenant()
   const list = useQuery(exampleQueries.list())
-  const inputName = useInputWords(slug, list.data?.data.map((example) => example.test) ?? [])
+  const inputWord = useInputWords(slug, list.data?.data.map((example) => example.test) ?? [])
   const [quick, setQuick] = useState<Example>()
   if (list.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
   if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />
@@ -216,7 +215,7 @@ function ExampleChoices({ slug, q, onClear }: { slug: string; q: string; onClear
     <PageFill scroll>
       <ExampleGroups
         examples={shown}
-        inputName={inputName}
+        inputWord={inputWord}
         actions={(example) => (
           <>
             {can('run') && (
@@ -254,44 +253,34 @@ function ExampleChoices({ slug, q, onClear }: { slug: string; q: string; onClear
   )
 }
 
-type PackRow = { id: string; name: string; version: string; description: string; link: CellLink }
-
-function PackChoices({ slug, q, onClear }: { slug: string; q: string; onClear: () => void }) {
-  const { t } = useTranslation()
+function TestChoices({ slug, q, onClear }: { slug: string; q: string; onClear: () => void }) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const packs = useQuery(packQueries.list(slug))
-  const rows = filterPackages(packs.data?.data ?? [], q).flatMap((p): PackRow[] => {
-    const version = browseVersion(p)
-    return version
-      ? [
-          {
-            id: `${p.owner}/${p.name}`,
-            name: `${p.owner}/${p.name}`,
-            version,
-            description: p.description ?? '',
-            link: browseLink(slug, p),
-          },
-        ]
-      : []
-  })
+  const { can } = useTenant()
+  const tests = useQuery(testQueries.list(slug))
+  const rows = filterReleases(tests.data?.data.map((entry) => entry.test) ?? [], q)
   return (
-    <DataTable<PackRow>
+    <DataTable<PackPackage>
       fill
-      loading={packs.isPending}
-      error={packs.error}
-      onRetry={() => void packs.refetch()}
+      loading={tests.isPending}
+      error={tests.error}
+      onRetry={() => void tests.refetch()}
       columns={[
-        col.identity<PackRow>({
+        col.identity<PackPackage>({
           id: 'name',
-          header: t('nav.packs'),
-          render: (row) => ({ title: row.name, subtitle: row.version, link: row.link }),
+          header: t('tests.columns.test'),
+          render: (row) => ({
+            title: wordIn(row.title, i18n.language) || row.name,
+            subtitle: testName(row),
+            link: browseLink(slug, row),
+          }),
         }),
-        col.text<PackRow>({
-          id: 'description',
-          header: t('presets.form.description'),
-          value: (row) => row.description || '—',
+        col.text<PackPackage>({
+          id: 'about',
+          header: t('tests.columns.about'),
+          value: (row) => wordIn(row.about, i18n.language) || undefined,
         }),
-        col.custom<PackRow>({
+        col.custom<PackPackage>({
           id: 'open',
           header: '',
           width: 160,
@@ -300,19 +289,20 @@ function PackChoices({ slug, q, onClear }: { slug: string; q: string; onClear: (
               size="sm"
               variant="secondary"
               data-no-row-click
-              onClick={() => void navigate(row.link)}
+              disabled={!can('run')}
+              onClick={() => void navigate({ ...browseLink(slug, row), search: { launch: true } })}
             >
-              {t('nav.tests')}
+              {t('nav.configure')}
             </Button>
           ),
         }),
       ]}
       data={rows}
-      getRowId={(row) => row.id}
+      getRowId={testName}
       filtered={!!q}
       onClearFilters={onClear}
-      empty={{ message: t('packs.list.empty') }}
-      aria-label={t('nav.packs')}
+      empty={{ message: t('tests.empty') }}
+      aria-label={t('nav.tests')}
     />
   )
 }

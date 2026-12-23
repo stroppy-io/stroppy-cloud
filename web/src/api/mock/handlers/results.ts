@@ -1,14 +1,14 @@
 import type {
   Comparison,
   PackRatingEntry,
-  PublicRatedPack,
+  PublicRatedTest,
   Schemas,
   Share,
   SharedRun,
   TenantDashboard,
 } from '@api/types'
 import { type HandlerResult, listRoutes, noContent, notFound, problem, route } from '../router'
-import { measuresOf, PACKS, testOf, timelineOf } from '../seed'
+import { measuresOf, runName, TESTS, type TestFixture, testOf, timelineOf } from '../seed'
 import type { MockStore, TenantData } from '../store'
 import { iso, multi, paginate, parseListQuery } from '../util'
 import { buildComparison } from './runs'
@@ -42,7 +42,7 @@ function completedRated(tenants: TenantData[], since: number, globalOnly: boolea
 
 function entryOf(
   rr: RatingRun,
-  test: ReturnType<typeof testOf>['test'],
+  test: TestFixture,
   rank: (typeof test)['ranks'][number],
   scope: 'tenant' | 'public',
   slug: string | undefined
@@ -57,9 +57,7 @@ function entryOf(
     rank: 0,
     table_id: `${rr.run.pack?.test ?? ''}|${rank.key}`,
     partition: {},
-    // As the server: the pinned release and the test's key inside it.
-    pack: (rr.run.pack?.test ?? '').split('/').slice(0, -1).join('/'),
-    test: test.key,
+    test: rr.run.pack?.test ?? '',
     key: rank.key,
     measure: rank.measure,
     aggregate: 'best',
@@ -115,9 +113,9 @@ function ratingShare(rr: RatingRun): Share {
     id: `share-rating-${rr.run.id}`,
     token: `shr_rating_${rr.run.id}`,
     url: `/s/shr_rating_${rr.run.id}`,
-    target: { kind: 'run', id: rr.run.id, name: rr.run.name },
+    target: { kind: 'run', id: rr.run.id, name: runName(rr.run) },
     scope: 'metrics',
-    title: rr.run.name,
+    title: runName(rr.run),
     active: true,
     expires_at: null,
     captured_at: now,
@@ -135,24 +133,20 @@ function ratingPage(
 ): HandlerResult {
   const owner = query.get('owner') ?? 'stroppy'
   const name = query.get('name') ?? ''
-  const pack = PACKS.find((p) => p.owner === owner && p.name === name)
-  if (!pack) return notFound('pack')
+  const rated = TESTS.find((one) => one.owner === owner && one.name === name)
+  if (!rated) return notFound('test')
   const period = query.get('period') ?? '30d'
   const since = PERIOD_DAYS[period] ? Date.now() - PERIOD_DAYS[period] * DAY : 0
   const origins = multi(query, 'origin')
-  const testKey = query.get('test')
   const rankKey = query.get('rank')
   const tenants =
     scope === 'tenant' ? [store.tenant(slug ?? '')].filter((t) => !!t) : tenantsOf(store)
-  const runs = completedRated(tenants as TenantData[], since, scope === 'public').filter((rr) => {
-    const [line = '', key = ''] = (rr.run.pack?.test ?? '').split('/').slice(-2)
-    void key
-    const packOf = rr.run.pack?.test?.split('/')[1]?.split('@')[0]
-    return packOf === pack.name && (!testKey || line === testKey)
-  })
+  const runs = completedRated(tenants as TenantData[], since, scope === 'public').filter(
+    (rr) => testOf(rr.run.pack?.test ?? '') === rated
+  )
   const tables = new Map<string, PackRatingEntry[]>()
   for (const rr of runs) {
-    const { test } = testOf(rr.run.pack?.test ?? '')
+    const test = testOf(rr.run.pack?.test ?? '')
     const requested = origins.length === 0 || origins.every((o) => o === 'provisioned')
     if (!requested) continue
     for (const rank of test.ranks) {
@@ -176,18 +170,18 @@ function ratingPage(
   return { json: page }
 }
 
-route('GET', '/api/v1/t/:slug/packs/rating', ({ store, params, query }) => {
+route('GET', '/api/v1/t/:slug/tests/rating', ({ store, params, query }) => {
   if (!store.tenant(params.slug)) return notFound('tenant')
   return ratingPage(store, query, 'tenant', params.slug)
 })
 
-route('GET', '/api/v1/public/packs/rating', ({ store, query }) => {
+route('GET', '/api/v1/public/tests/rating', ({ store, query }) => {
   if (!store.system.public_rating_enabled)
     return problem(404, 'public_rating_not_found', 'public rating is switched off')
   return ratingPage(store, query, 'public', undefined)
 })
 
-route('GET', '/api/v1/public/packs/rated', ({ store, query }) => {
+route('GET', '/api/v1/public/tests/rated', ({ store, query }) => {
   if (!store.system.public_rating_enabled)
     return problem(404, 'public_rating_not_found', 'public rating is switched off')
   const period = query.get('period') ?? '30d'
@@ -197,19 +191,19 @@ route('GET', '/api/v1/public/packs/rated', ({ store, query }) => {
     const name = rr.run.pack?.test.split('/')[1]?.split('@')[0] ?? ''
     if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
   }
-  const data: PublicRatedPack[] = [...counts]
+  const data: PublicRatedTest[] = [...counts]
     .map(([name, runs]) => ({ name, runs }))
     .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name))
   return { json: { data } }
 })
 
-route('GET', '/api/v1/public/packs/texts', ({ store, query }) => {
+route('GET', '/api/v1/public/tests/texts', ({ store, query }) => {
   if (!store.system.public_rating_enabled)
     return problem(404, 'public_rating_not_found', 'public rating is switched off')
   const name = query.get('name') ?? ''
-  const pack = PACKS.find((p) => p.name === name)
-  if (!pack) return notFound('pack')
-  return { json: { texts: pack.texts } }
+  const test = TESTS.find((one) => one.name === name)
+  if (!test) return notFound('test')
+  return { json: { texts: test.texts } }
 })
 
 function tenantsOf(store: MockStore): TenantData[] {
@@ -395,7 +389,7 @@ function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
   const live = t.runLive[run.id]
   const test = run.pack ? testOf(run.pack.test) : undefined
   const base: SharedRun = {
-    name: run.name,
+    title: run.pack?.title ?? {},
     status: run.status,
     started_at: run.started_at ?? undefined,
     finished_at: run.finished_at ?? undefined,
@@ -414,7 +408,7 @@ function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
       ),
       timeline: timelineOf(run, specOf(run)),
       measures: Object.fromEntries(
-        test.test.measures.map((m) => [m.key, { unit: m.unit, better: m.better }])
+        test.measures.map((m) => [m.key, { unit: m.unit, better: m.better }])
       ),
       machines: (run.pack_spec?.topology?.roles ?? [])
         .filter((role) => role.created > 0)
@@ -426,7 +420,7 @@ function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
             ram_gb: role.ram_gb,
           }))
         ),
-      texts: PACKS.find((p) => p.name === packNameOf(run))?.texts,
+      texts: test.texts,
     },
   }
 }
@@ -434,9 +428,7 @@ function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
 function specOf(run: Schemas['Run']): Parameters<typeof timelineOf>[1] {
   return {
     id: run.id,
-    name: run.name,
     test: run.pack?.test ?? '',
-    packName: packNameOf(run),
     inputs: run.pack_spec?.inputs ?? {},
     status: run.status,
     phase: run.phase,
@@ -445,10 +437,6 @@ function specOf(run: Schemas['Run']): Parameters<typeof timelineOf>[1] {
     author: run.author,
     providerId: run.snapshot.provider_profile.id,
   }
-}
-
-function packNameOf(run: Schemas['Run']): string {
-  return run.pack?.test.split('/')[1]?.split('@')[0] ?? ''
 }
 
 type SnapshotResult = { snap: ShareSnapshot } | { err: HandlerResult }
@@ -559,8 +547,11 @@ function runMarkdown(r: SharedRun, title: string, captured: string, tenant?: str
   return lines.join('\n')
 }
 
+const columnName = (col: Comparison['columns'][number]) =>
+  runName({ id: col.run_id, pack: col.pack })
+
 function comparisonMarkdown(c: Comparison, title: string): string {
-  const head = `| Metric | ${c.columns.map((col) => col.name ?? col.run_id).join(' | ')} |`
+  const head = `| Metric | ${c.columns.map((col) => columnName(col)).join(' | ')} |`
   const sep = `|---|${c.columns.map(() => '---').join('|')}|`
   const rows = c.metrics.map(
     (m) =>
@@ -577,7 +568,7 @@ function comparisonMarkdown(c: Comparison, title: string): string {
 
 function comparisonCsv(c: Comparison): string {
   const rows = [
-    ['metric', 'unit', ...c.columns.map((col) => col.name ?? col.run_id)],
+    ['metric', 'unit', ...c.columns.map((col) => columnName(col))],
     ...c.metrics.map((m) => [
       m.key,
       m.unit ?? '',
@@ -596,7 +587,7 @@ route('GET', '/api/v1/public/share/:token/export', ({ store, params, query }) =>
   if ('err' in res) return res.err
   const snap = res.snap
   const format = query.get('format') ?? 'json'
-  const title = snap.title ?? snap.run?.name ?? `Comparison ${hit.share.token}`
+  const title = snap.title ?? snap.run?.title.en ?? `Comparison ${hit.share.token}`
   if (format === 'json') return { json: snap }
   let md = ''
   let csv = ''

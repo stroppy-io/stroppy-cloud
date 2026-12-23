@@ -24,12 +24,24 @@ JOIN tenants t ON t.id = p.tenant_id AND t.deleted_at IS NULL
 WHERE p.status = 'ready' AND p.deleted_at IS NULL
 ORDER BY p.quotas_observed_at NULLS FIRST;
 
--- name: UpdateProviderProfile :execrows
-UPDATE provider_profiles
-SET name       = COALESCE(@name::text, name),
-    settings   = COALESCE(@settings::jsonb, settings),
-    updated_at = now()
-WHERE id = @id AND deleted_at IS NULL;
+-- name: UpdateProviderProfile :one
+-- The profile's runs show its name: they take the new one with it.
+WITH updated AS (
+    UPDATE provider_profiles
+    SET name       = COALESCE(@name::text, name),
+        settings   = COALESCE(@settings::jsonb, settings),
+        updated_at = now()
+    WHERE id = @id AND deleted_at IS NULL
+    RETURNING id, tenant_id, name
+), renamed AS (
+    UPDATE runs r
+    SET summary = jsonb_set(r.summary, '{provider_profile,name}', to_jsonb(u.name))
+    FROM updated u
+    WHERE r.tenant_id = u.tenant_id AND r.summary->'provider_profile'->>'id' = u.id::text
+      AND r.summary->'provider_profile'->>'name' IS DISTINCT FROM u.name
+    RETURNING r.id
+)
+SELECT count(*)::int AS updated FROM updated;
 
 -- name: SetProviderStatus :execrows
 UPDATE provider_profiles

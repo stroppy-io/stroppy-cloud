@@ -33,7 +33,7 @@ var placeholderRe = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
 // share the `input` type.
 func keyedCallTypes() map[string]string {
 	return map[string]string{
-		wordTest: abi.TTest, kindInput: abi.TInput, "step": abi.TStep, "measure": abi.TMeasure,
+		kindInput: abi.TInput, "step": abi.TStep, "measure": abi.TMeasure,
 		"alert": abi.TAlert, "file": abi.TFile, kindFailure: abi.TFailure, "refusal": abi.TRefusal,
 		"rank": abi.TRank, "column": abi.TColumn, "var": abi.TVar, "rule": abi.TRule,
 	}
@@ -417,6 +417,11 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 	}
 
 	for key, entries := range locales.keys {
+		// What the package or the test says of itself.
+		if key == check.TextTitle || key == check.TextAbout {
+			continue
+		}
+
 		for _, entry := range entries {
 			obj, known := declared[key]
 			if !known {

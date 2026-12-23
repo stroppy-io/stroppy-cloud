@@ -1,23 +1,17 @@
 {
   "launch": {
-    "title": "Run package test",
     "action": "Run",
     "provider": "Provider profile",
     "noProfile": "No ready provider profiles",
-    "badSchema": "The package returned a launch form this version cannot read",
+    "badSchema": "The launch form of this test needs a newer version of the console",
     "validate": "Check launch",
     "topology": "Machines in this run"
   },
   "release": {
-    "preview": "Run columns with default inputs",
-    "title": "Tests in this version",
     "yanked": "Withdrawn",
-    "noTests": "This version exports no tests",
-    "badLocale": "Cannot read the package translations for this language",
-    "noCard": "The test manifest has no card",
-    "details": "Parameters and result preview",
-    "search": "Find a test",
-    "notFound": "No tests match your search."
+    "files": "Files",
+    "parts": "Uses packages",
+    "published": "Published"
   },
   "pages": {
     "runData": "Data is available in a run",
@@ -56,7 +50,7 @@
     "edit": "Open code",
     "scope_shared": "shared",
     "scope_tenant": "tenant",
-    "subtitle": "Starlark packages: the code of the tests, each in versions — the shared stroppy area and this tenant's own",
+    "subtitle": "Small parts tests are put together from: a database, a proxy, a load. Each has its own versions.",
     "columns": {
       "package": "Package",
       "scope": "Area",
@@ -79,9 +73,9 @@
       "version": "Version",
       "latest": "latest",
       "target": "What to run",
-      "allTests": "All tests",
-      "run": "Run tests",
-      "check": "Check the package",
+      "allTests": "All checks",
+      "run": "Run checks",
+      "check": "Check the code",
       "publish": "Publish {{version}}",
       "publishTitle": "Publish the draft as {{version}}",
       "publishUnchanged": "Nothing changed since {{version}}: edit a file to publish a new version",
@@ -113,7 +107,7 @@
     },
     "project": {
       "title": "Project",
-      "files": "Package files",
+      "files": "Files",
       "newFile": "New file",
       "collapse": "Collapse all",
       "rename": "Rename",
@@ -151,19 +145,19 @@
     },
     "run": {
       "title": "Run",
-      "runAll": "Run all tests",
-      "rerunFailed": "Rerun failed tests",
-      "runFile": "Run this file's tests",
+      "runAll": "Run all checks",
+      "rerunFailed": "Rerun failed checks",
+      "runFile": "Run this file's checks",
       "runTest": "Run {{name}}",
-      "noTests": "The package has no tests: a test_* function of a *_test.star file",
-      "notRun": "The test was not run yet",
+      "noTests": "There are no checks: a test_* function of a *_test.star file",
+      "notRun": "The check was not run yet",
       "passed": "Passed",
-      "pick": "Pick a test to see its output",
-      "failed": "The tests did not run"
+      "pick": "Pick a check to see its output",
+      "failed": "The checks did not run"
     },
     "find": {
       "title": "Find",
-      "placeholder": "Text to find in the package",
+      "placeholder": "Text to find in the files",
       "replacePlaceholder": "Replace with",
       "matchCase": "Match case",
       "words": "Whole words",
@@ -208,7 +202,7 @@
     },
     "publish": {
       "title": "Publish {{name}} {{version}}",
-      "immutable": "A published version never changes. An rc is not taken by runs, presets and matrices on @v0: only by its exact name.",
+      "immutable": "A published version never changes. An rc is not taken by runs, presets and matrices on a line such as @v1: only by its exact name.",
       "version": "Version",
       "compare": "Compare with",
       "base": "{{version}} (base)",
@@ -232,7 +226,7 @@
       "fixFirst": "Fix the check errors first",
       "nothing": "Nothing to publish: the files match the version",
       "action": "Publish",
-      "noManifest": "The package has no pack.star",
+      "noManifest": "There is no pack.star or test.star",
       "refused_one": "The publication was refused: {{count}} problem",
       "refused_other": "The publication was refused: {{count}} problems",
       "done": "Published as {{version}}",
@@ -279,13 +273,12 @@
       "problems": "Problems",
       "structure": "Structure",
       "hideTools": "Hide tool windows",
-      "run": "Run tests",
-      "runFile": "Run this file's tests",
-      "check": "Check the package",
+      "run": "Run checks",
+      "runFile": "Run this file's checks",
+      "check": "Check the code",
       "publish": "Publish"
     },
-    "wrongPackage": "The editor shows another package: reopen this one",
-    "noDescription": "No description in pack.star"
+    "wrongPackage": "The editor shows another package: reopen this one"
   },
   "checks": {
     "key_invalid": "The {{kind}} key \"{{key}}\" must match [a-z][a-z0-9_]*",
@@ -309,8 +302,7 @@
     "field_unknown_stand": "st.{{field}} is not declared by stand (roles, services, jobs, env, machines, links)",
     "field_unknown_env": "env.{{field}} is not a profile field (provider, profile, region, disk_classes)",
     "evaluation_failed": "The package failed to evaluate: {{detail}}",
-    "test_failed": "A test of the package failed: {{detail}}",
-    "no_test": "No export creates a test",
+    "test_failed": "A check failed: {{detail}}",
     "locale_invalid": "A locale file is missing or invalid: {{detail}}",
     "locale_key_unused": "No object declares the text {{key}} ({{lang}})",
     "unchecked": {

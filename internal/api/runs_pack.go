@@ -29,12 +29,13 @@ func (h *Handler) CreateRun(ctx context.Context, body *oas.PackRunInput, params 
 		return nil, err
 	}
 
-	r, err := h.deps.Runs.LaunchPack(ctx, actor, tenant.ID, input, params.IdempotencyKey.Or(""))
+	launched, err := h.deps.Runs.LaunchPackWith(ctx, actor, tenant.ID, input,
+		run.PackLaunchOptions{Note: body.Note.Or("")}, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
 
-	receipt := packRunReceiptOf(&r)
+	receipt := packRunReceiptOf(&launched)
 
 	return &receipt, nil
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -17,7 +18,6 @@ func exampleOf(example examples.Example) (oas.Example, error) {
 	out := oas.Example{
 		ID:   oas.ExampleId(example.ID),
 		Use:  oas.ExampleUse(example.Use),
-		Pack: example.Pack(),
 		Test: example.Test,
 	}
 
@@ -55,7 +55,7 @@ func (h *Handler) ListExamples(ctx context.Context, params oas.ListExamplesParam
 		return nil, errs.NotFound("examples")
 	}
 
-	list := examples.List(params.Pack.Or(""))
+	list := examples.List(params.Test.Or(""))
 	out := &oas.ListExamplesOK{Data: make([]oas.Example, 0, len(list))}
 	for _, e := range list {
 		item, err := exampleOf(e)
@@ -121,12 +121,13 @@ func (h *Handler) QuickRunExample(ctx context.Context, body *oas.ExampleRun, par
 		request.ProfileID = &profile
 	}
 
-	r, err := h.deps.Runs.LaunchPack(ctx, actor, tenant.ID, request, params.IdempotencyKey.Or(""))
+	launched, err := h.deps.Runs.LaunchPackWith(ctx, actor, tenant.ID, request,
+		run.PackLaunchOptions{}, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
 
-	receipt := packRunReceiptOf(&r)
+	receipt := packRunReceiptOf(&launched)
 
 	return &receipt, nil
 }

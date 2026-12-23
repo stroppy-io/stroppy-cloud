@@ -121,7 +121,7 @@ func (s *Service) replay(ctx context.Context, tenantID uuid.UUID, key string) (R
 func (s *Service) start(ctx context.Context, row *Run) (Run, error) {
 	_ = s.audit.Record(ctx, audit.Entry{
 		TenantID: &row.TenantID, Action: "run.launch",
-		Target:  audit.Target{Kind: auditRun, ID: row.ID.String(), Name: row.Name},
+		Target:  audit.Target{Kind: auditRun, ID: row.ID.String(), Name: row.Label()},
 		Details: map[string]any{"trigger": row.Trigger},
 	}) // audit never blocks
 	scoped := s.scope(ctx, row.GrapheneNamespace)
@@ -397,7 +397,7 @@ func (s *Service) publish(ctx context.Context, tenantID uuid.UUID, event string,
 	}
 
 	payload := map[string]any{
-		"id": r.ID, "name": r.Name, "status": r.Status, "phase": r.Phase,
+		"id": r.ID, "name": r.Label(), "test": r.TestName(), "status": r.Status, "phase": r.Phase,
 		"status_reason": r.StatusReason, "summary": r.Summary, "suite_run_id": r.SuiteRunID,
 	}
 	_ = s.publisher.Publish(ctx, tenantID, event, payload) //nolint:errcheck // delivery is best-effort
@@ -456,15 +456,14 @@ func (s *Service) Facets(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 	return s.repo.Facets(ctx, tenantID)
 }
 
-// TestRunStats — latest run + run count for a set of tests (member+).
-func (s *Service) TestRunStats(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, testIDs []uuid.UUID) (map[uuid.UUID]TestRunStat, error) {
+// TestUsage is how the tenant used each test it ran, by the test's name (any
+// member).
+func (s *Service) TestUsage(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (map[string]TestUsage, error) {
 	if err := s.member(ctx, actor, tenantID); err != nil {
 		return nil, err
 	}
-	if len(testIDs) == 0 {
-		return map[uuid.UUID]TestRunStat{}, nil
-	}
-	return s.repo.TestRunStats(ctx, testIDs)
+
+	return s.repo.TestUsage(ctx, tenantID)
 }
 
 // Favorites of the actor by kind.

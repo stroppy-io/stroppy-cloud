@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/execute-sql",
-    version = "1.0.1",
+    version = "1.0.0",
     abi = 1,
-    description = "Your own SQL as the load.",
-    deps = {"stroppy/std@v1": "1.6.0"},
-    exports = ["execute_sql_server.star"],
     locales = "locales",
+    deps = {
+        "stroppy/stroppy@v1": "1.0.0",
+    },
 )

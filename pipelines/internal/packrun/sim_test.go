@@ -66,7 +66,7 @@ def progress(step):
 stroppy = struct(release = release, progress = progress, LOAD_DATA = "load_data", RUN = "run")
 `
 
-const localesSrc = `{"tests.x":"x","inputs.warehouses":"w","steps.run":"run","measures.tps":"tps","files.report":"r","failures.broken":"b"}`
+const localesSrc = `{"title":"x","inputs.warehouses":"w","steps.run":"run","measures.tps":"tps","files.report":"r","failures.broken":"b"}`
 
 // defaultStep is the test module's step: ten seconds planned.
 const defaultStep = `s_run = step("run", expected = seconds(10))`
@@ -92,8 +92,16 @@ def stand(i, env):
     return [db, svc, link(db, svc)]
 def run(ctx, i, st):
 ` + body + `
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
 `
+}
+
+// stdPack is the manifest of the package the simulated tests load.
+const stdPack = `pack(name = "stroppy/std", version = "0.12.0", abi = 1)`
+
+// atVersion is a test's source at the version given.
+func atVersion(source, ver string) string {
+	return strings.Replace(source, `"acme/x", "0.1.0"`, fmt.Sprintf(`"acme/x", %q`, ver), 1)
 }
 
 // packOf is the closure of acme/x@v0 (the version given) on stroppy/std.
@@ -105,8 +113,8 @@ func packOf(t *testing.T, pkgVersion, body, stepDecl string) *spec.Closure {
 		version string
 		files   map[string]string
 	}{
-		"acme/x@v0":      {pkgVersion, map[string]string{"pack.star": fmt.Sprintf(`pack(name = "acme/x", version = %q, abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`, pkgVersion), "x.star": xModule(body, stepDecl), "locales/en.json": localesSrc, "locales/ru.json": localesSrc}},
-		"stroppy/std@v0": {"0.12.0", map[string]string{"stroppy.star": stdSrc}},
+		"acme/x@v0":      {pkgVersion, map[string]string{"test.star": atVersion(xModule(body, stepDecl), pkgVersion), "locales/en.json": localesSrc, "locales/ru.json": localesSrc}},
+		"stroppy/std@v0": {"0.12.0", map[string]string{"pack.star": stdPack, "stroppy.star": stdSrc}},
 	} {
 		files := map[string]spec.ClosureFile{}
 		for name, content := range set.files {
@@ -133,7 +141,7 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		Network:  spec.Network{Subnets: []spec.Subnet{{Zone: "ru-central1-d", CIDR: "10.130.0.0/28"}}},
 		Registry: spec.Registry{URL: "https://registry.test", TokenSecret: "pack-token"},
 		Closure:  spec.ClosureRef{SHA256: digest},
-		Test:     "acme/x@v0/" + pkgVersion + "/x", Inputs: map[string]any{"warehouses": 4},
+		Test:     "acme/x@" + pkgVersion, Inputs: map[string]any{"warehouses": 4},
 		Observability: spec.Observability{Labels: map[string]string{spec.ScopeRun: simRunID, spec.ScopeNamespace: "t-" + simTenant}},
 		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		// The launch's machine for every role the simulated packages declare.
@@ -654,7 +662,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				require.NoError(t, werr)
 				require.Nil(t, result.Failure)
-				require.Equal(t, "acme/x@v0/0.1.0/x", result.Test)
+				require.Equal(t, "acme/x@0.1.0", result.Test)
 				require.Len(t, result.Steps, 1)
 				require.Equal(t, "run", result.Steps[0].Key)
 				require.False(t, result.Steps[0].TimedOut)
@@ -737,7 +745,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				require.Equal(t, "broken", failure.Key)
 				require.Equal(t, map[string]string{"check": "bad state"}, failure.Params)
 				require.Equal(t, "run", failure.Step)
-				require.Equal(t, "acme/x@0.1.0/x.star", failure.Position.File)
+				require.Equal(t, "acme/x@0.1.0/test.star", failure.Position.File)
 				require.Positive(t, failure.Position.Line)
 				// The partial result repeats the failure; the stand is gone.
 				require.Equal(t, failure, result.Failure)
@@ -775,7 +783,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailurePackage, failure.Type)
-				require.Equal(t, "acme/x@0.1.0/x.star", failure.Position.File)
+				require.Equal(t, "acme/x@0.1.0/test.star", failure.Position.File)
 				require.Positive(t, failure.Position.Line)
 				require.Contains(t, failure.Error, "division by zero")
 				require.Equal(t, failure, result.Failure)

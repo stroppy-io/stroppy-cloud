@@ -26,7 +26,7 @@ func publicComparison(cmp compare.Comparison) compare.Comparison {
 		r := &cmp.Columns[i].Run
 		out.Columns = append(out.Columns, compare.Column{
 			Run: run.Run{
-				ID: r.ID, Name: r.Name, Status: r.Status, StartedAt: r.StartedAt,
+				ID: r.ID, Status: r.Status, StartedAt: r.StartedAt,
 				DurationSeconds: r.DurationSeconds, Summary: r.Summary,
 				Snapshot: run.Snapshot{Pack: r.Snapshot.Pack},
 			},

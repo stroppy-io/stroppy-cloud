@@ -44,14 +44,14 @@ func TestSelection(t *testing.T) {
 		want    string
 		reason  string
 	}{
-		{address: "stroppy/demo@v0/bench", want: "stroppy/demo@v0/0.2.0/bench"},
-		{address: "stroppy/demo@0.1.0/bench", want: "stroppy/demo@v0/0.1.0/bench"},
-		{address: "stroppy/demo@0.5.0-rc.1/bench", want: "stroppy/demo@v0/0.5.0-rc.1/bench"},
-		{address: "stroppy/demo@v1/bench", reason: "preset_release_not_found"},
-		{address: "stroppy/demo@0.4.0/bench", reason: "release_yanked"},
-		{address: "stroppy/demo@0.0.1/bench", reason: "release_not_found"},
-		{address: "stroppy/demo@v0/no_test", reason: "test_not_found"},
-		{address: "stroppy/demo@v00/bench", reason: "test_address"},
+		{address: "stroppy/demo@v0", want: "stroppy/demo@0.2.0"},
+		{address: "stroppy/demo@0.1.0", want: "stroppy/demo@0.1.0"},
+		{address: "stroppy/demo@0.5.0-rc.1", want: "stroppy/demo@0.5.0-rc.1"},
+		{address: "stroppy/demo@v1", reason: "preset_release_not_found"},
+		{address: "stroppy/demo@0.4.0", reason: "release_yanked"},
+		{address: "stroppy/demo@0.0.1", reason: "release_not_found"},
+		{address: "stroppy/demo@v0/bench", reason: "test_address"},
+		{address: "stroppy/demo@v00", reason: "test_address"},
 		{address: "stroppy/demo@v0/a/b", reason: "test_address"},
 	}
 
@@ -80,10 +80,10 @@ func TestMajorTracksLatestWithoutFallback(t *testing.T) {
 	ver := "0.3.0"
 	reg.versions = append(reg.versions, packages.VersionSummary{Version: ver})
 	broken := reg.releases["0.2.0"]
-	broken.Version, broken.Tests = ver, nil
+	broken.Version, broken.Test = ver, nil
 	reg.releases[ver] = broken
 
-	_, err := presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", nil)
+	_, err := presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0", nil)
 	require.Error(t, err)
 	reason, _ := errs.ReasonOf(err)
 	require.Equal(t, "test_not_found", reason)
@@ -107,16 +107,15 @@ func TestResolveLeavesTheInputsAsGiven(t *testing.T) {
 
 	reg := fixture()
 	release := reg.releases["0.2.0"]
-	release.Tests = []*abi.TestManifest{{
-		Key: "bench", Schema: raw,
-		Inputs: []abi.InputM{{Key: "warmup"}, {Key: "warehouses"}},
-	}}
+	release.Test = &abi.TestManifest{
+		Schema: raw, Inputs: []abi.InputM{{Key: "warmup"}, {Key: "warehouses"}},
+	}
 	reg.releases["0.2.0"] = release
 
 	inputs := map[string]any{"warmup": "1m", "warehouses": json.Number("10")}
-	resolved, err := presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", inputs)
+	resolved, err := presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0", inputs)
 	require.NoError(t, err)
-	require.Equal(t, "bench", resolved.Manifest.Key)
+	require.Len(t, resolved.Manifest.Inputs, 2)
 	require.Equal(t, map[string]any{"warmup": "1m", "warehouses": json.Number("10")}, inputs)
 }
 
@@ -140,7 +139,7 @@ func TestResolveLeavesNestedInputsAsGiven(t *testing.T) {
 
 	reg := fixture()
 	release := reg.releases["0.2.0"]
-	release.Tests = []*abi.TestManifest{{Key: "bench", Schema: raw, Inputs: []abi.InputM{{Key: "runs"}}}}
+	release.Test = &abi.TestManifest{Schema: raw, Inputs: []abi.InputM{{Key: "runs"}}}
 	reg.releases["0.2.0"] = release
 
 	given := []any{
@@ -148,11 +147,11 @@ func TestResolveLeavesNestedInputsAsGiven(t *testing.T) {
 		map[string]any{"name": "second"}, // its duration stays the form's default
 	}
 	inputs := map[string]any{"runs": given}
-	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", inputs)
+	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0", inputs)
 	require.NoError(t, err)
 
 	// The same values pass again: nothing of the first check stayed in them.
-	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", inputs)
+	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0", inputs)
 	require.NoError(t, err)
 	require.Equal(t, []any{
 		map[string]any{"name": "first", "query_timeout": "30s"},
@@ -163,7 +162,7 @@ func TestResolveLeavesNestedInputsAsGiven(t *testing.T) {
 func TestUnknownInput(t *testing.T) {
 	t.Parallel()
 
-	_, err := presets.NewResolver(fixture()).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", map[string]any{"unknown": 1})
+	_, err := presets.NewResolver(fixture()).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0", map[string]any{"unknown": 1})
 	require.Error(t, err)
 	reason, _ := errs.ReasonOf(err)
 	require.Equal(t, "preset_inputs_invalid", reason)
@@ -183,7 +182,7 @@ func fixture() registry {
 	for _, v := range reg.versions {
 		release := packages.Release{
 			Owner: "stroppy", Name: "demo", Version: v.Version, ClosureSHA256: "closure",
-			Tests: []*abi.TestManifest{{Key: "bench", Schema: []byte(`{"id":{"name":"input","version":"1"}}`)}},
+			Test: &abi.TestManifest{Schema: []byte(`{"id":{"name":"input","version":"1"}}`)},
 		}
 		if v.Yanked {
 			release.YankedAt = &v.CreatedAt

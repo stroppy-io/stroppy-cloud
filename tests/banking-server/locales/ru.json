@@ -1,0 +1,15 @@
+{
+  "title": "Banking на одном сервере",
+  "about": "Переводит деньги между счетами и проверяет, что ничего не потерялось.",
+  "inputs.database": "База данных",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.picodata": "Picodata",
+  "needs.tps": "замер должен дойти до конца",
+  "steps.work": "Загрузка, переводы и проверка",
+  "ranks.best": "Лучший результат"
+}

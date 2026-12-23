@@ -1,33 +1,42 @@
 import type { Schemas } from '@api/types'
+import { formatDuration } from '@helpers/format'
 import { z } from 'zod'
 
 const privacy = z.object({
   fields: z.array(z.object({ name: z.string(), secret: z.boolean().optional() })),
 })
 
+// The words a default reads in: the release's own texts and the console's yes and no.
+export interface ValueWords {
+  texts: ReadonlyMap<string, string>
+  yes: string
+  no: string
+}
+
+function valueWord({ key, kind, default: value }: Schemas['PackInput'], words: ValueWords): string {
+  if (typeof value === 'boolean') return value ? words.yes : words.no
+  if (typeof value === 'number') return String(value)
+  if (typeof value !== 'string') return '—'
+  if (kind === 'duration') return formatDuration(value)
+  return words.texts.get(`inputs.${key}.${value}`) ?? value
+}
+
 // A card only receives display strings. Do not pass a secret's default to
 // its renderer, even if the field metadata is missing or ambiguous.
 export function cardInputs(
   inputs: readonly Schemas['PackInput'][],
-  schema: Schemas['PackTestManifest']['schema']
+  schema: Schemas['PackTestManifest']['schema'],
+  words: ValueWords
 ): ReadonlyMap<string, string> {
   const parsed = privacy.safeParse(schema)
   const visible = new Map<string, boolean>()
   for (const field of parsed.data?.fields ?? [])
     visible.set(field.name, !visible.has(field.name) && !field.secret)
   return new Map(
-    inputs.map((input) => {
-      if (visible.get(input.key) !== true) return [input.key, '••••']
-      const value = input.default
-      return [
-        input.key,
-        typeof value === 'string'
-          ? value
-          : typeof value === 'boolean' || typeof value === 'number'
-            ? String(value)
-            : '—',
-      ]
-    })
+    inputs.map((input) => [
+      input.key,
+      visible.get(input.key) === true ? valueWord(input, words) : '••••',
+    ])
   )
 }
 

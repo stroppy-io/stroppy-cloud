@@ -120,18 +120,7 @@ Graphene знает запись по имени в namespace, и имя без 
 контейнеров (`spec.ContainerName`). В пакете нет `math` и встроенных
 `min`/`max` (это агрегаты `@test`): арифметика пакета — целочисленная
 (`-(-v // step) * step`), свои `_min`/`_max`. Ключи ролей — `[a-z][a-z0-9_]*`
-(старые `db-replica` → `db_replica`). Оракул объёма 0.7 — `packs/testdata/v07-pack-coverage.json` и
-`packs/parity_test.go` (220 клеток каталога v0.7.71, 262 теста — по тесту на режим
-там, где v0.7 запускал клетку в нескольких режимах; каждый
-пакет проходит проверки публикации и каждый тест грузится). Старый
-компилятор удалён в 0.8; что пакеты воспроизводят и какие различия
-записаны — `docs/packs.md`, «Parity with the old compiler». Движки —
-`packs/stroppy/postgres@v0` 0.7.0 (семейство: `plain_services(...,
-engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
-(`orioledb_engine(i)` поверх кусочков семейства). Проверяются обе роли БД
-(тюнинг и huge pages реплики — отдельно). Проверки публикации читают тест
-пакета по его собственным объявлениям и стендам соседних тестов
-(`check.Input.PackageStands`): пакет с несколькими тестами делит исходники.
+без дефиса.
 Замыкание релиза — модуль без `testdata` (`host.ModuleFiles` для присланных
 файлов, `resolve.ReadModule` для каталога): фикстуры тестов пакета читает
 только `pack test` из каталога пакета. Документ замыкания едет в прогон
@@ -232,7 +221,7 @@ machine, path = ...)` хранит файл машины как он есть, �
 `stroppy.file.digest` даёт sha256 и размер, `artifact.FromAgentFile` грузит
 файл агент (`storedFile` в `ctx.go`). Обе формы объявлены в проходе записи
 (`recordWalk`), мир симуляции отвечает на них (`graphene.blob.upload-file`
-читает файлы мира `packruntest`). `std._collect` читает отчёт без
+читает файлы мира `packruntest`). Пакет `stroppy` читает отчёт без
 `metrics.*.series` и без `workload_reports.*.data.runs.*.*.streams.*.queries.*.rows`
 (строки результатов запросов — основная масса отчёта полного бенчмарка: 24 МБ
 против 71 КБ без них) и сохраняет файл stroppy целиком.
@@ -257,13 +246,6 @@ activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
 первой по имени машине узлов группы, ключ узла не покидает свою машину,
 между машинами едут только сертификаты. Узловой сертификат именует все
 машины стенда, loopback и localhost. Симуляция — `TestSimulatedTLSMounts`.
-Параметры скриптов stroppy — `packs/testdata/stroppy-probe.json` (`stroppy
-probe -o json`) → генерация `std@v0/stroppy_params.star`
-(`packs/stroppy_params_test.go`); при новом релизе stroppy сохранить probe и
-перегенерировать (`STROPPY_PARAMS_UPDATE=1`). Для латентности std задаёт ранги
-`latency_quantiles` через MetricsQL `label_set` (проверка на реальной
-Victoria: `TestIntegrationLatencySeries`; у тестового экземпляра
-`-search.latencyOffset=1s`, иначе свежие семплы не видны запросам).
 Правило пакета: `i` несёт только входы теста; чужое читается через аргументы.
 ## Машины (1.5, §10)
 

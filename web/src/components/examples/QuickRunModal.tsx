@@ -56,7 +56,7 @@ export function QuickRunModal({
   })
 
   // The test's words are asked for when the launch failed: a refusal the
-  // package declared is said in them.
+  // test declared is said in them.
   const source = useTestSource(slug ?? '', parseTestAddress(example.test), launch.isError)
 
   return (

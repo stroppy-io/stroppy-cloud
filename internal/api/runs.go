@@ -139,7 +139,7 @@ func finishSummary(out *oas.RunSummary, source *run.Run) {
 
 func (h *Handler) runOf(ctx context.Context, source *run.Run, favorite *bool) *oas.Run {
 	out := &oas.Run{
-		ID: source.ID, Name: source.Name, Status: oas.RunStatus(source.Status), Phase: oas.RunPhase(source.Phase),
+		ID: source.ID, Status: oas.RunStatus(source.Status), Phase: oas.RunPhase(source.Phase),
 		StandKept: source.StandKept, KeepUntil: optTime(source.KeepUntil), Trigger: oas.Trigger(source.Trigger),
 		Snapshot: snapshotOf(source.Snapshot),
 		Rating:   oas.RatingFlags{Tenant: oas.NewOptBool(source.RatingTenant), Global: oas.NewOptBool(source.RatingGlobal)},
@@ -173,7 +173,9 @@ func attachPack(out *oas.Run, r *run.Run) {
 	if pack := r.Snapshot.Pack; pack != nil {
 		// An enrollment pins no test: it is a stand operation, not a package run.
 		if pack.Test != "" {
-			out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{Test: pack.Test, ClosureSHA256: pack.ClosureSHA256})
+			out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{
+				Test: pack.Test, Title: wordsOf(pack.Title), ClosureSHA256: pack.ClosureSHA256,
+			})
 		}
 
 		if op := pack.StandOp; op != nil {
@@ -279,7 +281,7 @@ func (h *Handler) RerunRun(ctx context.Context, req oas.OptRerunRunReq, params o
 		return nil, err
 	}
 
-	r, err := h.deps.Runs.RerunPack(ctx, a, t.ID, params.ID, body.Name.Or(""), keep, params.IdempotencyKey.Or(""))
+	r, err := h.deps.Runs.RerunPack(ctx, a, t.ID, params.ID, keep, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +319,7 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 		q.Triggers = append(q.Triggers, string(tr))
 	}
 
-	q.PackTest = p.PackTest.Or("")
+	q.Test = p.Test.Or("")
 
 	q.CreatedBefore = p.CreatedBefore.Or(time.Time{})
 	if v, ok := p.PresetID.Get(); ok {
@@ -437,16 +439,13 @@ func (h *Handler) GetRun(ctx context.Context, params oas.GetRunParams) (*oas.Run
 	return h.runOf(ctx, &r, &f), nil
 }
 
-// PatchRun — name, notes, labels, rating.
+// PatchRun — notes, labels, rating.
 func (h *Handler) PatchRun(ctx context.Context, req *oas.RunPatch, params oas.PatchRunParams) (*oas.Run, error) {
 	a, t, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
 	p := run.MetaPatch{}
-	if v, ok := req.Name.Get(); ok {
-		p.Name = &v
-	}
 	if v, ok := req.Notes.Get(); ok {
 		p.Notes = &v
 	}
@@ -976,7 +975,7 @@ func (h *Handler) ExportRun(ctx context.Context, params oas.ExportRunParams) (oa
 
 func runMarkdown(r run.Run) io.Reader {
 	b := &bytesBuilder{}
-	b.printf("# %s\n\n", r.Name)
+	b.printf("# %s\n\n", r.Label())
 	b.printf("- status: %s (%s)\n", r.Status, r.Phase)
 
 	if r.Snapshot.Pack != nil && r.Snapshot.Pack.Test != "" {

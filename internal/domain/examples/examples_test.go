@@ -2,8 +2,8 @@ package examples_test
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,13 +13,12 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Every example starts as it is: its inputs pass the test's form, the stand
 // binds on a provider profile and the test's own can_start raises no
-// refusal. The packages are read from the repository, as `stroppy/*` are
+// refusal. The tests are read from the repository, as `stroppy/*` are
 // published from it.
 func TestEveryExampleStartsAsItIs(t *testing.T) {
 	t.Parallel()
@@ -28,22 +27,15 @@ func TestEveryExampleStartsAsItIs(t *testing.T) {
 		t.Run(e.ID, func(t *testing.T) {
 			t.Parallel()
 
-			at := strings.Index(e.Test, "@")
-			slash := strings.Index(e.Test[at:], "/")
-			pkg, err := version.ParseModule(e.Test[:at+slash])
+			dir := filepath.Join("..", "..", "..", "tests", path.Base(e.Name()))
+			source := resolve.DirSource{Root: filepath.Join("..", "..", "..", "packs")}
+			test, resolved, err := resolve.Dir(t.Context(), source, dir)
 			require.NoError(t, err)
-			key := e.Test[at+slash+1:]
-
-			root := filepath.Join("..", "..", "..", "packs")
-			files, err := resolve.ReadDir(filepath.Join(root, pkg.String()))
-			require.NoError(t, err)
-
-			resolved, err := resolve.Resolve(t.Context(), resolve.DirSource{Root: root}, pkg, files, nil)
-			require.NoError(t, err)
+			require.Equal(t, e.Test, test.String(), "the example tracks the line the repository publishes")
 
 			h := host.New(provider.Builtin(), host.DefaultLimits(), nil)
 
-			loaded, err := h.Load(t.Context(), resolved.Closure, pkg, key, e.Inputs)
+			loaded, err := h.Load(t.Context(), resolved.Closure, test, e.Inputs)
 			require.NoError(t, err)
 			t.Cleanup(loaded.Stop)
 
@@ -68,8 +60,8 @@ func TestEveryExampleStartsAsItIs(t *testing.T) {
 	}
 }
 
-// The gallery is a vocabulary: its ids are unique and name an engine the
-// catalog knows.
+// The gallery is a vocabulary: its ids are unique and each tracks a line
+// of a test.
 func TestGalleryIsWellFormed(t *testing.T) {
 	t.Parallel()
 
@@ -80,7 +72,7 @@ func TestGalleryIsWellFormed(t *testing.T) {
 		require.False(t, ids[e.ID], "the id %q is listed twice", e.ID)
 		ids[e.ID] = true
 
-		require.Regexp(t, `^[a-z0-9-]+/[a-z0-9-]+$`, e.Pack(), "%s: the package of %q", e.ID, e.Test)
+		require.Regexp(t, `^[a-z0-9-]+/[a-z0-9-]+$`, e.Name(), "%s: the name of %q", e.ID, e.Test)
 		require.Contains(t, e.Test, "@v", "%s: an example tracks a major line", e.ID)
 	}
 
@@ -93,11 +85,11 @@ func TestGalleryIsWellFormed(t *testing.T) {
 	require.False(t, found)
 }
 
-func TestListNarrowsToAPackage(t *testing.T) {
+func TestListNarrowsToATest(t *testing.T) {
 	t.Parallel()
 
 	var tpcb []string
-	for _, e := range examples.List("stroppy/postgres-tpcb") {
+	for _, e := range examples.List("stroppy/tpcb-server") {
 		tpcb = append(tpcb, e.ID)
 	}
 

@@ -47,6 +47,21 @@ describe('runStages', () => {
     expect(stages.pct).toBe(50)
   })
 
+  it('names the part of the running step', () => {
+    const stages = runStages(
+      live({
+        summary: {
+          pack_step: { key: 'load', name: '4 streams', started_at: '2026-01-01T00:00:00Z' },
+        },
+      }),
+      ['load', 'benchmark'],
+      phaseWord,
+      stepWord
+    )
+    expect(stages.labels[stages.current]).toBe('step:load · 4 streams')
+    expect(stages.labels[stages.current + 1]).toBe('step:benchmark')
+  })
+
   it.each([
     ['provisioning', 0],
     ['deploying', 1],

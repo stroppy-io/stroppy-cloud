@@ -17,7 +17,6 @@
   },
   "dimensions": {
     "test": "Тест",
-    "pack": "Пакет",
     "version": "Версия",
     "class": "Класс машин",
     "hardware": "Железо",

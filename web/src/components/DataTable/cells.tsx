@@ -78,19 +78,22 @@ const getStyles = (theme: GrafanaTheme2) => ({
     div: { height: '100%', background: theme.colors.info.main },
   }),
   stages: css({ display: 'flex', gap: 2, marginTop: 3 }),
-  stageCol: css({ flex: 1, minWidth: 0 }),
-  stageLabel: css({
-    display: 'block',
-    marginTop: 1,
-    color: theme.colors.text.disabled,
-    fontSize: 10,
-    lineHeight: '12px',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
+  stageCaption: css({
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: theme.spacing(1),
+    marginTop: theme.spacing(0.25),
+    color: theme.colors.text.secondary,
+    fontSize: theme.typography.bodySmall.fontSize,
+    lineHeight: theme.typography.bodySmall.lineHeight,
+    fontVariantNumeric: 'tabular-nums',
   }),
-  stageCurrent: css({ color: theme.colors.text.secondary }),
+  stageNow: css({ color: theme.colors.text.primary, overflowWrap: 'anywhere' }),
+  stageShare: css({ flexShrink: 0 }),
   stage: css({
+    flex: 1,
+    minWidth: 0,
     height: 3,
     borderRadius: 2,
     background: theme.colors.background.secondary,
@@ -159,29 +162,36 @@ export function ProgressLine({ progress }: { progress: CellProgress }) {
       </div>
     )
   const { stages, current, pct, labels } = progress
-  // Stage names under the segments; compact rows keep one line of text.
-  const named = labels && density !== 'compact'
+  // The current stage in full under the segments, with its share and its
+  // place among them; the others are named on hover. Compact rows keep one
+  // line of text.
+  const now = density === 'compact' ? undefined : labels?.[current]
+  const share = `${Math.round(clamp(pct))}%`
   return (
     <div
-      className={styles.stages}
       role="progressbar"
       aria-valuenow={Math.round(pct)}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuetext={`${current + 1}/${stages} · ${Math.round(pct)}%`}
+      aria-valuetext={`${current + 1}/${stages} · ${share}`}
     >
-      {Array.from({ length: stages }, (_, i) => (
-        <div key={i} className={styles.stageCol} title={labels?.[i]}>
-          <div className={styles.stage}>
+      <div className={styles.stages}>
+        {Array.from({ length: stages }, (_, i) => (
+          <div key={i} className={styles.stage} title={labels?.[i]}>
             <div style={{ width: `${i < current ? 100 : i === current ? clamp(pct) : 0}%` }} />
           </div>
-          {named && (
-            <span className={cx(styles.stageLabel, i === current && styles.stageCurrent)}>
-              {labels[i]}
-            </span>
-          )}
+        ))}
+      </div>
+      {now && (
+        <div className={styles.stageCaption}>
+          <span className={styles.stageNow}>
+            {now} · {share}
+          </span>
+          <span className={styles.stageShare}>
+            {current + 1}/{stages}
+          </span>
         </div>
-      ))}
+      )}
     </div>
   )
 }

@@ -1,0 +1,158 @@
+# PostgreSQL, one server. It knows the product: images, ports, readiness,
+# metrics, a configuration that fits the machine. What it offers beside
+# postgres(...) is for its kin: patroni, and the forks.
+load("@stand", "service")
+load("@test", "input", "pick")
+load("postgres_names.star", "both", "only_17", "only_18")
+load("stroppy/std@v1", "product", "to")
+
+PORT = 5432
+_exporter_port = 9187
+_dir = "/etc/stroppy/"
+CONF, HBA = _dir + "postgresql.conf", _dir + "pg_hba.conf"
+DATA = "/var/lib/postgresql/data"
+
+# A stand is throwaway and private to its run: nothing here is a secret.
+login = struct(user = "postgres", password = "stroppy_postgres", database = "postgres")
+replication = struct(user = "replicator", password = "stroppy_replication")
+
+# -- What it offers to a form. A field is asked only by the test that lists
+# it, and brings its words along. --
+fields = struct(version = input.choice("version", ["17", "18"], default = "17", facet = "system"))
+
+# How stroppy speaks to it.
+client = struct(driver = "pg", pool = "postgres", options = {})
+
+# What the Metrics tab of a run watches on a PostgreSQL server: sessions by
+# state, the cache hit ratio in percent, rows read and written per second,
+# replication lag. Each is a pick of the tab's explorer.
+metrics = [
+    # The sessions are counted, not summed up over time: the name's _count is no counter.
+    pick("pg_sessions", name = "pg_stat_activity_count", fn = "value", by = ["state"]),
+    pick("pg_cache", expr = "100 * sum(rate(pg_stat_database_blks_hit[1m])) / "
+         + "(sum(rate(pg_stat_database_blks_hit[1m])) + sum(rate(pg_stat_database_blks_read[1m])))"),
+    # The lines are joined with the query's `or`: Starlark's `or` between two
+    # literals answers the first one alone.
+    pick("pg_rows", expr = " or ".join([
+         'label_replace(sum(rate(pg_stat_database_tup_returned[1m])), "rows", "returned", "", "")',
+         'label_replace(sum(rate(pg_stat_database_tup_fetched[1m])), "rows", "fetched", "", "")',
+         'label_replace(sum(rate(pg_stat_database_tup_inserted[1m])) + sum(rate(pg_stat_database_tup_updated[1m])) + sum(rate(pg_stat_database_tup_deleted[1m])), "rows", "written", "", "")'])),
+    pick("pg_lag", name = "pg_replication_lag_seconds", agg = "max"),
+]
+
+# -- The configuration --
+def known(version, settings):
+    """Refuses a setting PostgreSQL does not have while the stand is put
+    together, before any machine exists. An extension's own (with a dot) is
+    the extension's to check."""
+    names = both + (only_18 if version == "18" else only_17)
+    for name in settings:
+        if name not in names and "." not in name:
+            fail("PostgreSQL %s has no setting %s" % (version, name))
+
+def _least(a, b):
+    return a if a < b else b
+
+def _most(a, b):
+    return a if a > b else b
+
+def tuned(m, version, clients, disk = None):
+    """What fits the machine (docs/tuning/postgres.md): a quarter of the
+    memory as shared buffers, checkpoints by the timer, an SSD's planner
+    costs, room for the clients, an autovacuum that keeps up."""
+    ram, cpu = int(m.hardware.ram_gb * 1024), int(m.hardware.cpu)
+    shared = ram // 4 - ram // 4 % 128
+    depth = 64 if version == "18" else 200
+    out = {
+        "shared_buffers": "%dMB" % shared, "effective_cache_size": "%dMB" % (ram * 3 // 4), "work_mem": "16MB",
+        "maintenance_work_mem": "%dMB" % _least(2048, _most(64, ram // 16)), "huge_pages": "try",
+        "checkpoint_timeout": 900, "checkpoint_completion_target": 0.9, "wal_compression": "lz4",
+        "random_page_cost": 1.1, "effective_io_concurrency": depth, "maintenance_io_concurrency": depth,
+        "max_connections": _most(100, clients + 30), "max_worker_processes": _most(8, cpu), "max_parallel_workers": _most(8, cpu),
+        "autovacuum_naptime": 10, "autovacuum_vacuum_scale_factor": 0.05, "autovacuum_analyze_scale_factor": 0.02,
+        "autovacuum_max_workers": 5, "autovacuum_vacuum_cost_limit": 2000,
+    }
+    if disk != None:
+        wal = _most(2048, _least(32768, int(m.disk(disk).gb) * 1024 * 4 // 100))
+        out.update({"max_wal_size": "%dMB" % wal, "min_wal_size": "%dMB" % (wal // 4)})
+    return out
+
+def settings_of(m, version, clients, disk, given):
+    """The whole configuration: what fits the machine, the test's own over it."""
+    out = {"listen_addresses": "'*'", "port": PORT, "timezone": "'UTC'", "lc_messages": "'C'",
+           "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on"}
+    out.update(tuned(m, version, clients, disk))
+    out.update(given)
+    return out
+
+def text_of(settings):
+    return "".join(["%s = %s\n" % (name, settings[name]) for name in sorted(settings)])
+
+hba_text = "\n".join([
+    "local all all trust", "host all all 127.0.0.1/32 trust", "host all all ::1/128 trust", "host all all 0.0.0.0/0 scram-sha-256",
+    "host replication %s 0.0.0.0/0 scram-sha-256" % replication.user, "",
+])
+
+def pages_of(version, clients, disk, given):
+    """How many 2 MB huge pages the server's shared memory takes, a tenth
+    over; for database_host(huge_pages = ...)."""
+    def of(m):
+        shared = str(settings_of(m, version, clients, disk, given)["shared_buffers"])
+        if shared.endswith("GB"):
+            mb = int(shared[:-2]) * 1024
+        elif shared.endswith("MB"):
+            mb = int(shared[:-2])
+        else:
+            return 0
+        return mb * 11 // 20 + 64
+
+    return of
+
+# -- Its metrics --
+_collectors = ["--collector." + name for name in [
+    "database_wraparound", "long_running_transactions", "postmaster", "process_idle", "stat_activity_autovacuum", "stat_checkpointer",
+    "stat_statements", "stat_wal_receiver", "statio_user_indexes",
+]]
+
+def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, extra = None):
+    """The exporter beside a server, which reads it at `address`. extra:
+    struct(cmd, files) a fork adds."""
+    exporter = service(
+        key + "_exporter", on = on, image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1", ports = [_exporter_port],
+        scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server], logs = "logfmt", env = {"DATA_SOURCE_NAME": address},
+        cmd = ["--web.listen-address=:%d" % _exporter_port] + collectors + (extra.cmd if extra else []), files = extra.files if extra else {},
+    )
+    return product(exporter, _exporter_port, protocol = "http", talks = [
+        struct(service = server, protocol = "postgres", port = port, label = "metrics", local = True)]).items
+
+def url(host, port = PORT, database = login.database):
+    return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host, port, database)
+
+# -- One server --
+def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, exporter = None):
+    """A server of PostgreSQL's kind: what postgres(...) and its forks stand
+    on. settings: a function of the machine, name -> value. init: SQL run once
+    beside the default. exporter: struct(cmd, files) over the usual one."""
+    server = service(
+        key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
+        env = {"POSTGRES_USER": login.user, "POSTGRES_PASSWORD": login.password, "PGDATA": DATA + "/pgdata",
+               "POSTGRES_INITDB_ARGS": "--data-checksums --locale=" + locale},
+        mounts = {DATA: data + "/" + key} if data else {},
+        files = lambda m: {CONF: text_of(settings(m)), HBA: hba_text,
+                           "/docker-entrypoint-initdb.d/00-stroppy.sql": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n" + init},
+        cmd = ["postgres", "-c", "config_file=" + CONF, "-c", "hba_file=" + HBA],
+        # Over TCP: the image's temporary server, which runs the init files,
+        # answers on the socket only.
+        ready = ["pg_isready", "-h", "127.0.0.1", "-U", login.user],
+    )
+    return struct(service = server, exporter = exporter_of(key, on, server, url("127.0.0.1"), extra = exporter))
+
+def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = []):
+    """on: one machine. data: the disk its files lie on, a path of the
+    container without one. clients: the connections it makes room for.
+    settings: the test's own, over the ones that fit the machine.
+    databases: created beside the default one."""
+    known(version, settings)
+    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings), data = data,
+                     init = "".join(["CREATE DATABASE %s;\n" % name for name in databases]))
+    return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = pages_of(version, clients, data, settings))

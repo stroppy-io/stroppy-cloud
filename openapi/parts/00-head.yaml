@@ -58,8 +58,10 @@ tags:
     description: Ad-hoc comparison of runs.
   - name: Schedules
     description: Cron schedules targeting a preset or a matrix.
+  - name: Tests
+    description: Tests — what a run runs, assembled from packages; stroppy/* shared, tenant/* private.
   - name: Packages
-    description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
+    description: The registry of packages and tests — stroppy/* shared, tenant/* private; publish, resolve, yank.
   - name: Favorites
     description: Favorites on any library or run entity.
   - name: Shares
@@ -76,7 +78,7 @@ x-tagGroups:
   - name: Tenant
     tags: [Tenant Settings, Catalog, Databases, Workloads, Tests]
   - name: Execution
-    tags: [Runs, Compare, Suites, Schedules, Packages]
+    tags: [Runs, Compare, Suites, Schedules, Tests, Packages]
   - name: Results
     tags: [Favorites, Shares, Rating]
   - name: Platform

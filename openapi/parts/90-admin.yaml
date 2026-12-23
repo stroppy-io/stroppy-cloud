@@ -234,7 +234,7 @@ paths:
             Sort key, as in listRuns plus `tenant` (the slug). `default` puts
             live runs (pending, running, cancelling) first, then the newest;
             `order` is ignored for it. Missing values sort last.
-          schema: { type: string, enum: [default, started_at, finished_at, duration, status, name, provider, trigger, author, tenant, created_at, updated_at], default: created_at }
+          schema: { type: string, enum: [default, started_at, finished_at, duration, status, test, provider, trigger, author, tenant, created_at, updated_at], default: created_at }
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'

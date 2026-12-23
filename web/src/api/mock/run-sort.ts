@@ -19,7 +19,7 @@ const KEYS: Record<string, (r: Run & { tenant?: { slug?: string } }) => Key> = {
   finished_at: (r) => r.finished_at,
   duration: durationSec,
   status: (r) => r.status,
-  name: (r) => r.name.toLowerCase(),
+  test: (r) => r.pack?.test,
   provider: (r) => r.summary?.provider_profile?.name ?? r.snapshot.provider_profile.name,
   trigger: (r) => r.trigger,
   author: (r) => r.author.display_name?.toLowerCase(),

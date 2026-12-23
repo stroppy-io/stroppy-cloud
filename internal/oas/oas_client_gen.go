@@ -152,7 +152,7 @@ type Invoker interface {
 	AdminListCITokens(ctx context.Context, options ...RequestOption) (*AdminListCITokensOK, error)
 	// AdminListPacks invokes adminListPacks operation.
 	//
-	// Every package of every area with its versions.
+	// Every package and test of every area with its versions.
 	//
 	// GET /api/v1/admin/packs
 	AdminListPacks(ctx context.Context, options ...RequestOption) (*AdminListPacksOK, error)
@@ -294,7 +294,7 @@ type Invoker interface {
 	CreateQuery(ctx context.Context, request *PackQueryWrite, params CreateQueryParams, options ...RequestOption) (*PackQuery, error)
 	// CreateRun invokes createRun operation.
 	//
-	// Queue a published package test.
+	// Queue a run of a published test.
 	//
 	// POST /api/v1/t/{slug}/runs
 	CreateRun(ctx context.Context, request *PackRunInput, params CreateRunParams, options ...RequestOption) (*PackRunReceipt, error)
@@ -509,7 +509,7 @@ type Invoker interface {
 	GetPackFiles(ctx context.Context, params GetPackFilesParams, options ...RequestOption) (*PackFiles, error)
 	// GetPackRelease invokes getPackRelease operation.
 	//
-	// A version: manifest, tests, files by sha256, closure, yank.
+	// A version: manifest, what a test declares, files by sha256, closure, yank.
 	//
 	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 	GetPackRelease(ctx context.Context, params GetPackReleaseParams, options ...RequestOption) (*PackRelease, error)
@@ -560,13 +560,6 @@ type Invoker interface {
 	//
 	// GET /api/v1/public/health
 	GetPublicHealth(ctx context.Context, options ...RequestOption) (*Health, error)
-	// GetPublicPackTexts invokes getPublicPackTexts operation.
-	//
-	// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
-	// public rating shows.
-	//
-	// GET /api/v1/public/packs/texts
-	GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams, options ...RequestOption) (*GetPublicPackTextsOK, error)
 	// GetPublicShare invokes getPublicShare operation.
 	//
 	// Shared snapshot (run, suite run or comparison).
@@ -579,6 +572,13 @@ type Invoker interface {
 	//
 	// GET /api/v1/public/share/{token}/metrics:series
 	GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams, options ...RequestOption) (*RunMetricSeries, error)
+	// GetPublicTestTexts invokes getPublicTestTexts operation.
+	//
+	// The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the
+	// public rating shows.
+	//
+	// GET /api/v1/public/tests/texts
+	GetPublicTestTexts(ctx context.Context, params GetPublicTestTextsParams, options ...RequestOption) (*GetPublicTestTextsOK, error)
 	// GetQuery invokes getQuery operation.
 	//
 	// GET /api/v1/t/{slug}/queries/{id}
@@ -677,6 +677,12 @@ type Invoker interface {
 	//
 	// GET /api/v1/t/{slug}/settings
 	GetTenantSettings(ctx context.Context, params GetTenantSettingsParams, options ...RequestOption) (*TenantSettings, error)
+	// GetTest invokes getTest operation.
+	//
+	// One test with its versions (newest first) and how the tenant used it.
+	//
+	// GET /api/v1/t/{slug}/tests/{owner}/{name}
+	GetTest(ctx context.Context, params GetTestParams, options ...RequestOption) (*TestEntry, error)
 	// ImportPreset invokes importPreset operation.
 	//
 	// Create a preset from a portable document; the provider profile is found by its name.
@@ -693,8 +699,8 @@ type Invoker interface {
 	LaunchPreset(ctx context.Context, params LaunchPresetParams, options ...RequestOption) (*PackRunReceipt, error)
 	// ListExamples invokes listExamples operation.
 	//
-	// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
-	// are. The client names them in its language.
+	// The gallery shipped with the server: stroppy's tests under inputs that start as they are. The
+	// client names them in its language.
 	//
 	// GET /api/v1/catalog/examples
 	ListExamples(ctx context.Context, params ListExamplesParams, options ...RequestOption) (*ListExamplesOK, error)
@@ -744,16 +750,9 @@ type Invoker interface {
 	//
 	// GET /api/v1/me/tokens
 	ListMyTokens(ctx context.Context, options ...RequestOption) (*ListMyTokensOK, error)
-	// ListPackRating invokes listPackRating operation.
-	//
-	// Rating of one package line's versions by the rank declarations of their pinned tests over the
-	// tenant's completed runs opted into `rating.tenant`.
-	//
-	// GET /api/v1/t/{slug}/packs/rating
-	ListPackRating(ctx context.Context, params ListPackRatingParams, options ...RequestOption) (*PackRatingPage, error)
 	// ListPacks invokes listPacks operation.
 	//
-	// Packages the tenant sees — the shared stroppy/* area and its own.
+	// Packages and tests the tenant sees — the shared stroppy/* area and its own.
 	//
 	// GET /api/v1/t/{slug}/packs
 	ListPacks(ctx context.Context, params ListPacksParams, options ...RequestOption) (*ListPacksOK, error)
@@ -767,26 +766,26 @@ type Invoker interface {
 	//
 	// GET /api/v1/t/{slug}/providers
 	ListProviderProfiles(ctx context.Context, params ListProviderProfilesParams, options ...RequestOption) (*ListProviderProfilesOK, error)
-	// ListPublicPackRating invokes listPublicPackRating operation.
+	// ListPublicRatedTests invokes listPublicRatedTests operation.
 	//
-	// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
-	// tests over the completed runs every tenant published with `rating.global`.
+	// The system tests (`stroppy/<name>`) with runs published to the global rating in the period —
+	// what the public rating can show.
 	//
-	// GET /api/v1/public/packs/rating
-	ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams, options ...RequestOption) (*PackRatingPage, error)
-	// ListPublicRatedPacks invokes listPublicRatedPacks operation.
-	//
-	// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
-	// — what the public rating can show.
-	//
-	// GET /api/v1/public/packs/rated
-	ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, options ...RequestOption) (*ListPublicRatedPacksOK, error)
+	// GET /api/v1/public/tests/rated
+	ListPublicRatedTests(ctx context.Context, params ListPublicRatedTestsParams, options ...RequestOption) (*ListPublicRatedTestsOK, error)
 	// ListPublicShareMetricNames invokes listPublicShareMetricNames operation.
 	//
 	// Every metric of a shared run (scope +metrics).
 	//
 	// GET /api/v1/public/share/{token}/metrics:names
 	ListPublicShareMetricNames(ctx context.Context, params ListPublicShareMetricNamesParams, options ...RequestOption) (*RunMetricNames, error)
+	// ListPublicTestRating invokes listPublicTestRating operation.
+	//
+	// Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs
+	// every tenant published with `rating.global`.
+	//
+	// GET /api/v1/public/tests/rating
+	ListPublicTestRating(ctx context.Context, params ListPublicTestRatingParams, options ...RequestOption) (*PackRatingPage, error)
 	// ListQueries invokes listQueries operation.
 	//
 	// The tenant's saved queries, newest first.
@@ -867,6 +866,20 @@ type Invoker interface {
 	//
 	// GET /api/v1/tenants/{slug}/tokens
 	ListTenantTokens(ctx context.Context, params ListTenantTokensParams, options ...RequestOption) (*ListTenantTokensOK, error)
+	// ListTestRating invokes listTestRating operation.
+	//
+	// Rating of one test's versions by their rank declarations over the tenant's completed runs opted
+	// into `rating.tenant`.
+	//
+	// GET /api/v1/t/{slug}/tests/rating
+	ListTestRating(ctx context.Context, params ListTestRatingParams, options ...RequestOption) (*PackRatingPage, error)
+	// ListTests invokes listTests operation.
+	//
+	// Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used
+	// it.
+	//
+	// GET /api/v1/t/{slug}/tests
+	ListTests(ctx context.Context, params ListTestsParams, options ...RequestOption) (*ListTestsOK, error)
 	// ListWebhookDeliveries invokes listWebhookDeliveries operation.
 	//
 	// Delivery log.
@@ -957,9 +970,9 @@ type Invoker interface {
 	PreviewMatrix(ctx context.Context, params PreviewMatrixParams, options ...RequestOption) (*PreviewMatrixOK, error)
 	// PublishPack invokes publishPack operation.
 	//
-	// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
-	// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-	// everything passes.
+	// Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+	// into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+	//  nothing is stored unless everything passes.
 	//
 	// POST /api/v1/t/{slug}/packs:publish
 	PublishPack(ctx context.Context, request *PackPublishRequest, params PublishPackParams, options ...RequestOption) (*PackPublishResult, error)
@@ -1067,7 +1080,7 @@ type Invoker interface {
 	ReplayWebhookDelivery(ctx context.Context, params ReplayWebhookDeliveryParams, options ...RequestOption) (*WebhookDelivery, error)
 	// RerunRun invokes rerunRun operation.
 	//
-	// New run of the same pinned package test with the same inputs.
+	// New run of the same pinned test with the same inputs.
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:rerun
 	RerunRun(ctx context.Context, request OptRerunRunReq, params RerunRunParams, options ...RequestOption) (*Run, error)
@@ -1129,8 +1142,7 @@ type Invoker interface {
 	RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams, options ...RequestOption) (*WebhookCreated, error)
 	// RunRoles invokes runRoles operation.
 	//
-	// The roles a package test's stand asks a launch to give a machine, with their disks, on these
-	// inputs.
+	// The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
 	//
 	// POST /api/v1/t/{slug}/runs:roles
 	RunRoles(ctx context.Context, request *PackRunInput, params RunRolesParams, options ...RequestOption) (*PackRunRoles, error)
@@ -1176,7 +1188,7 @@ type Invoker interface {
 	ValidatePreset(ctx context.Context, params ValidatePresetParams, options ...RequestOption) (*PackRunValidation, error)
 	// ValidateRun invokes validateRun operation.
 	//
-	// Evaluate a package test's inputs and bound stand without submitting a run.
+	// Evaluate a test's inputs and bound stand without submitting a run.
 	//
 	// POST /api/v1/t/{slug}/runs:validate
 	ValidateRun(ctx context.Context, request *PackRunInput, params ValidateRunParams, options ...RequestOption) (*PackRunValidation, error)
@@ -2818,7 +2830,7 @@ func (c *Client) sendAdminListCITokens(ctx context.Context, requestOptions ...Re
 
 // AdminListPacks invokes adminListPacks operation.
 //
-// Every package of every area with its versions.
+// Every package and test of every area with its versions.
 //
 // GET /api/v1/admin/packs
 func (c *Client) AdminListPacks(ctx context.Context, options ...RequestOption) (*AdminListPacksOK, error) {
@@ -6699,7 +6711,7 @@ func (c *Client) sendCreateQuery(ctx context.Context, request *PackQueryWrite, p
 
 // CreateRun invokes createRun operation.
 //
-// Queue a published package test.
+// Queue a run of a published test.
 //
 // POST /api/v1/t/{slug}/runs
 func (c *Client) CreateRun(ctx context.Context, request *PackRunInput, params CreateRunParams, options ...RequestOption) (*PackRunReceipt, error) {
@@ -12443,7 +12455,7 @@ func (c *Client) sendGetPackFiles(ctx context.Context, params GetPackFilesParams
 
 // GetPackRelease invokes getPackRelease operation.
 //
-// A version: manifest, tests, files by sha256, closure, yank.
+// A version: manifest, what a test declares, files by sha256, closure, yank.
 //
 // GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 func (c *Client) GetPackRelease(ctx context.Context, params GetPackReleaseParams, options ...RequestOption) (*PackRelease, error) {
@@ -13856,131 +13868,6 @@ func (c *Client) sendGetPublicHealth(ctx context.Context, requestOptions ...Requ
 	return result, nil
 }
 
-// GetPublicPackTexts invokes getPublicPackTexts operation.
-//
-// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
-// public rating shows.
-//
-// GET /api/v1/public/packs/texts
-func (c *Client) GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams, options ...RequestOption) (*GetPublicPackTextsOK, error) {
-	res, err := c.sendGetPublicPackTexts(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendGetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams, requestOptions ...RequestOption) (res *GetPublicPackTextsOK, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPublicPackTexts"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/packs/texts"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPublicPackTextsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [1]string
-	pathParts[0] = "/api/v1/public/packs/texts"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "name" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Name))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "version" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "version",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Version))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPublicPackTextsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetPublicShare invokes getPublicShare operation.
 //
 // Shared snapshot (run, suite run or comparison).
@@ -14385,6 +14272,131 @@ func (c *Client) sendGetPublicShareMetricSeries(ctx context.Context, params GetP
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPublicShareMetricSeriesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPublicTestTexts invokes getPublicTestTexts operation.
+//
+// The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the
+// public rating shows.
+//
+// GET /api/v1/public/tests/texts
+func (c *Client) GetPublicTestTexts(ctx context.Context, params GetPublicTestTextsParams, options ...RequestOption) (*GetPublicTestTextsOK, error) {
+	res, err := c.sendGetPublicTestTexts(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendGetPublicTestTexts(ctx context.Context, params GetPublicTestTextsParams, requestOptions ...RequestOption) (res *GetPublicTestTextsOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPublicTestTexts"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/public/tests/texts"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPublicTestTextsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/public/tests/texts"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "name" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Name))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Version))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPublicTestTextsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17175,6 +17187,187 @@ func (c *Client) sendGetTenantSettings(ctx context.Context, params GetTenantSett
 	return result, nil
 }
 
+// GetTest invokes getTest operation.
+//
+// One test with its versions (newest first) and how the tenant used it.
+//
+// GET /api/v1/t/{slug}/tests/{owner}/{name}
+func (c *Client) GetTest(ctx context.Context, params GetTestParams, options ...RequestOption) (*TestEntry, error) {
+	res, err := c.sendGetTest(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendGetTest(ctx context.Context, params GetTestParams, requestOptions ...RequestOption) (res *TestEntry, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getTest"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/t/{slug}/tests/{owner}/{name}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetTestOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [6]string
+	pathParts[0] = "/api/v1/t/"
+	{
+		// Encode "slug" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "slug",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Slug))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/tests/"
+	{
+		// Encode "owner" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "owner",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Owner))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/"
+	{
+		// Encode "name" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "name",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Name))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[5] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetTestOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeGetTestResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ImportPreset invokes importPreset operation.
 //
 // Create a preset from a portable document; the provider profile is found by its name.
@@ -17699,8 +17892,8 @@ func (c *Client) sendLaunchPreset(ctx context.Context, params LaunchPresetParams
 
 // ListExamples invokes listExamples operation.
 //
-// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
-// are. The client names them in its language.
+// The gallery shipped with the server: stroppy's tests under inputs that start as they are. The
+// client names them in its language.
 //
 // GET /api/v1/catalog/examples
 func (c *Client) ListExamples(ctx context.Context, params ListExamplesParams, options ...RequestOption) (*ListExamplesOK, error) {
@@ -17762,15 +17955,15 @@ func (c *Client) sendListExamples(ctx context.Context, params ListExamplesParams
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
-		// Encode "pack" parameter.
+		// Encode "test" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "pack",
+			Name:    "test",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Pack.Get(); ok {
+			if val, ok := params.Test.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
@@ -19047,288 +19240,9 @@ func (c *Client) sendListMyTokens(ctx context.Context, requestOptions ...Request
 	return result, nil
 }
 
-// ListPackRating invokes listPackRating operation.
-//
-// Rating of one package line's versions by the rank declarations of their pinned tests over the
-// tenant's completed runs opted into `rating.tenant`.
-//
-// GET /api/v1/t/{slug}/packs/rating
-func (c *Client) ListPackRating(ctx context.Context, params ListPackRatingParams, options ...RequestOption) (*PackRatingPage, error) {
-	res, err := c.sendListPackRating(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendListPackRating(ctx context.Context, params ListPackRatingParams, requestOptions ...RequestOption) (res *PackRatingPage, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPackRating"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/t/{slug}/packs/rating"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPackRatingOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [3]string
-	pathParts[0] = "/api/v1/t/"
-	{
-		// Encode "slug" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "slug",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Slug))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/packs/rating"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "owner" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "owner",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Owner))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "name" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Name))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "test" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "test",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Test.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "rank" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "rank",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Rank.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "period" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Period.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "origin" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "origin",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Origin.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "cursor" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "cursor",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Cursor.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, ListPackRatingOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"BearerAuth\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeListPackRatingResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // ListPacks invokes listPacks operation.
 //
-// Packages the tenant sees — the shared stroppy/* area and its own.
+// Packages and tests the tenant sees — the shared stroppy/* area and its own.
 //
 // GET /api/v1/t/{slug}/packs
 func (c *Client) ListPacks(ctx context.Context, params ListPacksParams, options ...RequestOption) (*ListPacksOK, error) {
@@ -19405,6 +19319,27 @@ func (c *Client) sendListPacks(ctx context.Context, params ListPacksParams, requ
 	}
 	pathParts[2] = "/packs"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "kind" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "kind",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Kind.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -19594,6 +19529,23 @@ func (c *Client) sendListPresets(ctx context.Context, params ListPresetsParams, 
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Q.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "test" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "test",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Test.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
@@ -19811,22 +19763,22 @@ func (c *Client) sendListProviderProfiles(ctx context.Context, params ListProvid
 	return result, nil
 }
 
-// ListPublicPackRating invokes listPublicPackRating operation.
+// ListPublicRatedTests invokes listPublicRatedTests operation.
 //
-// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
-// tests over the completed runs every tenant published with `rating.global`.
+// The system tests (`stroppy/<name>`) with runs published to the global rating in the period —
+// what the public rating can show.
 //
-// GET /api/v1/public/packs/rating
-func (c *Client) ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams, options ...RequestOption) (*PackRatingPage, error) {
-	res, err := c.sendListPublicPackRating(ctx, params, options...)
+// GET /api/v1/public/tests/rated
+func (c *Client) ListPublicRatedTests(ctx context.Context, params ListPublicRatedTestsParams, options ...RequestOption) (*ListPublicRatedTestsOK, error) {
+	res, err := c.sendListPublicRatedTests(ctx, params, options...)
 	return res, err
 }
 
-func (c *Client) sendListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams, requestOptions ...RequestOption) (res *PackRatingPage, err error) {
+func (c *Client) sendListPublicRatedTests(ctx context.Context, params ListPublicRatedTestsParams, requestOptions ...RequestOption) (res *ListPublicRatedTestsOK, err error) {
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPublicPackRating"),
+		otelogen.OperationID("listPublicRatedTests"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/packs/rating"),
+		semconv.URLTemplateKey.String("/api/v1/public/tests/rated"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19842,7 +19794,7 @@ func (c *Client) sendListPublicPackRating(ctx context.Context, params ListPublic
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
 	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPublicPackRatingOperation,
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPublicRatedTestsOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
@@ -19870,220 +19822,7 @@ func (c *Client) sendListPublicPackRating(ctx context.Context, params ListPublic
 	}
 	u = uri.Clone(u)
 	var pathParts [1]string
-	pathParts[0] = "/api/v1/public/packs/rating"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "name" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.Name))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "test" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "test",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Test.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "rank" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "rank",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Rank.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "period" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Period.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "origin" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "origin",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Origin.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "cursor" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "cursor",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Cursor.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeListPublicPackRatingResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPublicRatedPacks invokes listPublicRatedPacks operation.
-//
-// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
-// — what the public rating can show.
-//
-// GET /api/v1/public/packs/rated
-func (c *Client) ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, options ...RequestOption) (*ListPublicRatedPacksOK, error) {
-	res, err := c.sendListPublicRatedPacks(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, requestOptions ...RequestOption) (res *ListPublicRatedPacksOK, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPublicRatedPacks"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/packs/rated"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPublicRatedPacksOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [1]string
-	pathParts[0] = "/api/v1/public/packs/rated"
+	pathParts[0] = "/api/v1/public/tests/rated"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -20130,7 +19869,7 @@ func (c *Client) sendListPublicRatedPacks(ctx context.Context, params ListPublic
 	}
 
 	stage = "DecodeResponse"
-	result, err := decodeListPublicRatedPacksResponse(resp)
+	result, err := decodeListPublicRatedTestsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -20280,6 +20019,202 @@ func (c *Client) sendListPublicShareMetricNames(ctx context.Context, params List
 
 	stage = "DecodeResponse"
 	result, err := decodeListPublicShareMetricNamesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListPublicTestRating invokes listPublicTestRating operation.
+//
+// Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs
+// every tenant published with `rating.global`.
+//
+// GET /api/v1/public/tests/rating
+func (c *Client) ListPublicTestRating(ctx context.Context, params ListPublicTestRatingParams, options ...RequestOption) (*PackRatingPage, error) {
+	res, err := c.sendListPublicTestRating(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendListPublicTestRating(ctx context.Context, params ListPublicTestRatingParams, requestOptions ...RequestOption) (res *PackRatingPage, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPublicTestRating"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/public/tests/rating"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPublicTestRatingOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/public/tests/rating"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "name" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Name))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "rank" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "rank",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Rank.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "period" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "period",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Period.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "origin" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "origin",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "cursor" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cursor",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Cursor.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeListPublicTestRatingResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -21378,15 +21313,15 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 		}
 	}
 	{
-		// Encode "pack_test" parameter.
+		// Encode "test" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "pack_test",
+			Name:    "test",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PackTest.Get(); ok {
+			if val, ok := params.Test.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
@@ -23243,6 +23178,413 @@ func (c *Client) sendListTenantTokens(ctx context.Context, params ListTenantToke
 
 	stage = "DecodeResponse"
 	result, err := decodeListTenantTokensResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListTestRating invokes listTestRating operation.
+//
+// Rating of one test's versions by their rank declarations over the tenant's completed runs opted
+// into `rating.tenant`.
+//
+// GET /api/v1/t/{slug}/tests/rating
+func (c *Client) ListTestRating(ctx context.Context, params ListTestRatingParams, options ...RequestOption) (*PackRatingPage, error) {
+	res, err := c.sendListTestRating(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendListTestRating(ctx context.Context, params ListTestRatingParams, requestOptions ...RequestOption) (res *PackRatingPage, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listTestRating"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/t/{slug}/tests/rating"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListTestRatingOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/t/"
+	{
+		// Encode "slug" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "slug",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Slug))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/tests/rating"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "owner" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "owner",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Owner))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "name" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Name))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "rank" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "rank",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Rank.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "period" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "period",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Period.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "origin" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "origin",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "cursor" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cursor",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Cursor.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListTestRatingOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeListTestRatingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListTests invokes listTests operation.
+//
+// Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used
+// it.
+//
+// GET /api/v1/t/{slug}/tests
+func (c *Client) ListTests(ctx context.Context, params ListTestsParams, options ...RequestOption) (*ListTestsOK, error) {
+	res, err := c.sendListTests(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendListTests(ctx context.Context, params ListTestsParams, requestOptions ...RequestOption) (res *ListTestsOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listTests"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/t/{slug}/tests"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListTestsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/t/"
+	{
+		// Encode "slug" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "slug",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Slug))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/tests"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListTestsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeListTestsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -25724,9 +26066,10 @@ func (c *Client) sendPreviewMatrix(ctx context.Context, params PreviewMatrixPara
 
 // PublishPack invokes publishPack operation.
 //
-// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
-// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-// everything passes.
+// Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+// into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+//
+//	nothing is stored unless everything passes.
 //
 // POST /api/v1/t/{slug}/packs:publish
 func (c *Client) PublishPack(ctx context.Context, request *PackPublishRequest, params PublishPackParams, options ...RequestOption) (*PackPublishResult, error) {
@@ -29056,7 +29399,7 @@ func (c *Client) sendReplayWebhookDelivery(ctx context.Context, params ReplayWeb
 
 // RerunRun invokes rerunRun operation.
 //
-// New run of the same pinned package test with the same inputs.
+// New run of the same pinned test with the same inputs.
 //
 // POST /api/v1/t/{slug}/runs/{id}:rerun
 func (c *Client) RerunRun(ctx context.Context, request OptRerunRunReq, params RerunRunParams, options ...RequestOption) (*Run, error) {
@@ -29065,22 +29408,6 @@ func (c *Client) RerunRun(ctx context.Context, request OptRerunRunReq, params Re
 }
 
 func (c *Client) sendRerunRun(ctx context.Context, request OptRerunRunReq, params RerunRunParams, requestOptions ...RequestOption) (res *Run, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if value, ok := request.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rerunRun"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -30667,8 +30994,7 @@ func (c *Client) sendRotateWebhookSecret(ctx context.Context, params RotateWebho
 
 // RunRoles invokes runRoles operation.
 //
-// The roles a package test's stand asks a launch to give a machine, with their disks, on these
-// inputs.
+// The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
 //
 // POST /api/v1/t/{slug}/runs:roles
 func (c *Client) RunRoles(ctx context.Context, request *PackRunInput, params RunRolesParams, options ...RequestOption) (*PackRunRoles, error) {
@@ -31964,7 +32290,7 @@ func (c *Client) sendValidatePreset(ctx context.Context, params ValidatePresetPa
 
 // ValidateRun invokes validateRun operation.
 //
-// Evaluate a package test's inputs and bound stand without submitting a run.
+// Evaluate a test's inputs and bound stand without submitting a run.
 //
 // POST /api/v1/t/{slug}/runs:validate
 func (c *Client) ValidateRun(ctx context.Context, request *PackRunInput, params ValidateRunParams, options ...RequestOption) (*PackRunValidation, error) {

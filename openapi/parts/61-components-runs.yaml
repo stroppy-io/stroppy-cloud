@@ -4,7 +4,8 @@ components:
       type: object
       required: [test]
       properties:
-        test: { type: string, minLength: 1, maxLength: 256, description: 'owner/name@version/key or owner/name@vN/key (latest stable release in the major line).' }
+        test: { type: string, minLength: 1, maxLength: 256, description: 'owner/name@X.Y.Z, or owner/name@vN: the newest stable release of the major line.' }
+        note: { type: string, maxLength: 65536, description: What the launcher says about the run; Markdown. }
         inputs: { type: object, additionalProperties: true }
         bind: { $ref: '#/components/schemas/PackRunBinding' }
         provider_profile_id: { type: string, format: uuid }
@@ -70,10 +71,11 @@ components:
           additionalProperties: { type: number, minimum: 1, maximum: 262144 }
     PackRunPin:
       type: object
-      required: [test, closure_sha256]
+      required: [test, title, closure_sha256]
       properties:
-        test: { type: string, description: 'The test address with its exact published version.' }
-        closure_sha256: { type: string, description: 'Digest of the pinned package closure, including the sha256 prefix.' }
+        test: { type: string, description: 'owner/name@X.Y.Z: the test with its exact published version.' }
+        title: { $ref: '#/components/schemas/PackWords' }
+        closure_sha256: { type: string, description: 'Digest of the pinned closure, including the sha256 prefix.' }
     PackRunSpec:
       type: object
       description: Safe fields from the snapshot taken when the package run was queued.
@@ -209,10 +211,9 @@ components:
 
     Run:
       type: object
-      required: [id, name, status, phase, trigger, snapshot, author, created_at, rating, stand_kept]
+      required: [id, status, phase, trigger, snapshot, author, created_at, rating, stand_kept]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
         status: { $ref: '#/components/schemas/RunStatus' }
         phase: { $ref: '#/components/schemas/RunPhase' }
         status_reason: { type: string, description: Failure/cancel reason. }
@@ -289,7 +290,6 @@ components:
     RunPatch:
       type: object
       properties:
-        name: { type: string, minLength: 1, maxLength: 128 }
         notes: { type: string, maxLength: 65536 }
         labels: { type: object, additionalProperties: { type: string } }
         rating: { $ref: '#/components/schemas/RatingFlags' }
@@ -656,7 +656,6 @@ components:
             required: [run_id]
             properties:
               run_id: { type: string, format: uuid }
-              name: { type: string }
               status: { $ref: '#/components/schemas/RunStatus' }
               summary: { $ref: '#/components/schemas/RunSummary' }
               # The test a package run pinned; absent for a run of the old path.

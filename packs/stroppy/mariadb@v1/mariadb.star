@@ -1,0 +1,15 @@
+# MariaDB: one server, a primary with replicas, or Galera, over the machines
+# of a role. The first machine is the primary.
+load("@test", "input")
+load("stroppy/mysql@v1", "servers_of", mysql_client = "client", mysql_metrics = "metrics", mysql_url = "url")
+
+VERSIONS = ["11.8", "11.4", "10.11"]
+fields = struct(version = input.choice("version", VERSIONS, default = "11.4", facet = "system"))
+client, url, metrics = mysql_client, mysql_url, mysql_metrics
+
+def mariadb(on, key = "mariadb", version = "11.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], iops = 4000):
+    """As mysql(...); replication: async, semi_sync (a commit waits for one
+    replica) or galera (three machines or more)."""
+    if replication not in ["async", "semi_sync", "galera"]:
+        fail("MariaDB replicates async, semi_sync or galera, not " + replication)
+    return servers_of(on, key, "mariadb:" + version, True, replication, settings, clients, data, databases, 1, iops)

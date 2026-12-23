@@ -21,11 +21,11 @@ import (
 // as a client drives it, through the protocol types.
 
 // stdDocument is std's stroppy.star in the dependency layout, at the
-// release of the packs tree the corpus resolves.
+// release the fixture resolves.
 func stdDocument(tb testing.TB) string {
 	tb.Helper()
 
-	raw, err := os.ReadFile(filepath.Join(packsRoot, "stroppy/std@v0/pack.star"))
+	raw, err := os.ReadFile(filepath.Join(fixturePacks, "stroppy/std@v0/pack.star"))
 	require.NoError(tb, err)
 	found := regexp.MustCompile(`(?m)^\s+version = "([^"]+)",`).FindSubmatch(raw)
 	require.NotNil(tb, found)
@@ -33,11 +33,17 @@ func stdDocument(tb testing.TB) string {
 	return "/d/stroppy/std@v0/" + string(found[1]) + "/stroppy.star"
 }
 
-// sessionOf is a session over a corpus package.
-func sessionOf(tb testing.TB, pkg string) (*Session, *Workspace) {
+// sessionOf is a session over the fixture.
+func sessionOf(tb testing.TB) (*Session, *Workspace) {
 	tb.Helper()
 
-	ws, _ := fixture(tb, pkg)
+	return sessionOver(tb, fixtureDir, fixturePacks)
+}
+
+func sessionOver(tb testing.TB, dir, packs string) (*Session, *Workspace) {
+	tb.Helper()
+
+	ws, _ := openDir(tb, dir, packs)
 
 	return &Session{ws: ws, Root: "/p", Deps: Layout{Root: "/d", Versioned: true, Stubs: "/abi"}}, ws
 }
@@ -48,19 +54,19 @@ func sessionOf(tb testing.TB, pkg string) (*Session, *Workspace) {
 func TestDependencyDocuments(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 	file := "stroppy/std@v0/stroppy.star"
 	document := uri.File(stdDocument(t))
 
 	require.Equal(t, document, s.docURI(file))
 	require.Equal(t, file, s.path(document))
-	require.Equal(t, "tpcc.star", s.path(uri.File("/p/tpcc.star")))
-	require.Equal(t, uri.File("/p/tpcc.star"), s.docURI("tpcc.star"))
+	require.Equal(t, "test.star", s.path(uri.File("/p/test.star")))
+	require.Equal(t, uri.File("/p/test.star"), s.docURI("test.star"))
 
-	texts := map[string]string{"tpcc.star": ws.Text("tpcc.star")}
-	field := find(t, texts, "tpcc.star", "release", 11)
+	texts := map[string]string{"test.star": ws.Text("test.star")}
+	field := find(t, texts, "test.star", "release", 11)
 	result, err := s.Definition(context.Background(), &protocol.DefinitionParams{
-		TextDocumentPositionParams: at("tpcc.star", field.Line, field.Col),
+		TextDocumentPositionParams: at("test.star", field.Line, field.Col),
 	})
 	require.NoError(t, err)
 
@@ -99,10 +105,10 @@ func at(file string, line, col int32) protocol.TextDocumentPositionParams {
 func TestDocumentLinksOfLoads(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
 	links, err := s.DocumentLink(context.Background(), &protocol.DocumentLinkParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, links)
@@ -115,7 +121,7 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 
 	require.Contains(t, targets, stdDocument(t))
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	loads := 0
 	for _, stmt := range idx.File.Stmts {
 		load, isLoad := stmt.(*syntax.LoadStmt)
@@ -123,7 +129,7 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 			continue
 		}
 
-		target, _ := ws.target("tpcc.star", &Symbol{Type: moduleName(load)})
+		target, _ := ws.target("test.star", &Symbol{Type: moduleName(load)})
 		if ws.Has(target) {
 			loads++
 		}
@@ -137,14 +143,14 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 func TestDocumentHighlightOfAName(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	sym, found := idx.Lookup("warehouses")
 	require.True(t, found)
 
 	highlights, err := s.DocumentHighlight(context.Background(), &protocol.DocumentHighlightParams{
-		TextDocumentPositionParams: at("tpcc.star", sym.Pos.Line, sym.Pos.Col+2),
+		TextDocumentPositionParams: at("test.star", sym.Pos.Line, sym.Pos.Col+2),
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, highlights)
@@ -156,15 +162,15 @@ func TestDocumentHighlightOfAName(t *testing.T) {
 func TestFoldingRanges(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	def := idx.function("run")
 	require.NotNil(t, def)
 	start, end := def.Span()
 
 	folds, err := s.FoldingRanges(context.Background(), &protocol.FoldingRangeParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 	})
 	require.NoError(t, err)
 
@@ -185,14 +191,14 @@ func TestFoldingRanges(t *testing.T) {
 func TestSelectionRanges(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	sym, found := idx.Lookup("warehouses")
 	require.True(t, found)
 
 	ranges, err := s.SelectionRange(context.Background(), &protocol.SelectionRangeParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 		Positions:    []protocol.Position{{Line: uint32(sym.Pos.Line - 1), Character: uint32(sym.Pos.Col - 1)}},
 	})
 	require.NoError(t, err)
@@ -214,14 +220,14 @@ func coversRange(outer, inner protocol.Range) bool {
 func TestCallHierarchy(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "acme/s3-compat")
+	s, ws := sessionOver(t, testsRoot+"/testdata/s3-compat", packsRoot)
 
-	idx, _ := ws.Index("s3compat.star")
+	idx, _ := ws.Index("test.star")
 	def := idx.function("stand")
 	require.NotNil(t, def)
 
 	items, err := s.PrepareCallHierarchy(context.Background(), &protocol.CallHierarchyPrepareParams{
-		TextDocumentPositionParams: at("s3compat.star", def.Name.NamePos.Line, def.Name.NamePos.Col+1),
+		TextDocumentPositionParams: at("test.star", def.Name.NamePos.Line, def.Name.NamePos.Col+1),
 	})
 	require.NoError(t, err)
 	require.Len(t, items, 1)
@@ -234,7 +240,7 @@ func TestCallHierarchy(t *testing.T) {
 
 	incoming, err := s.IncomingCalls(context.Background(), &protocol.CallHierarchyIncomingCallsParams{Item: outgoing[0].To})
 	require.NoError(t, err)
-	require.Len(t, incoming, 2, "stand in the package, test_users_command in its tests")
+	require.Len(t, incoming, 2, "stand in the test, test_users_command in its tests")
 
 	var callers []string
 	for _, call := range incoming {
@@ -245,7 +251,7 @@ func TestCallHierarchy(t *testing.T) {
 
 	createUsers := idx.function("create_users")
 	items, err = s.PrepareCallHierarchy(context.Background(), &protocol.CallHierarchyPrepareParams{
-		TextDocumentPositionParams: at("s3compat.star", createUsers.Name.NamePos.Line, createUsers.Name.NamePos.Col+1),
+		TextDocumentPositionParams: at("test.star", createUsers.Name.NamePos.Line, createUsers.Name.NamePos.Col+1),
 	})
 	require.NoError(t, err)
 	require.Len(t, items, 1)
@@ -259,15 +265,15 @@ func TestCallHierarchy(t *testing.T) {
 func TestTypeDefinitionOfAnObject(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	sym, found := idx.Lookup("tps")
 	require.True(t, found)
 	require.NotNil(t, sym.Constructor)
 
 	result, err := s.TypeDefinition(context.Background(), &protocol.TypeDefinitionParams{
-		TextDocumentPositionParams: at("tpcc.star", sym.Def.NamePos.Line, sym.Def.NamePos.Col+1),
+		TextDocumentPositionParams: at("test.star", sym.Def.NamePos.Line, sym.Def.NamePos.Col+1),
 	})
 	require.NoError(t, err)
 
@@ -283,7 +289,7 @@ func TestTypeDefinitionOfAnObject(t *testing.T) {
 func TestRangeFormattingKeepsLines(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 	ws.Set("f.star", "x=1\ny = 2\nz  =  3\n")
 
 	edits, err := s.RangeFormatting(context.Background(), &protocol.DocumentRangeFormattingParams{
@@ -299,22 +305,22 @@ func TestRangeFormattingKeepsLines(t *testing.T) {
 func TestSemanticTokensOfARange(t *testing.T) {
 	t.Parallel()
 
-	s, _ := sessionOf(t, "stroppy/postgres-tpcc")
+	s, _ := sessionOf(t)
 
 	full, err := s.SemanticTokensFull(context.Background(), &protocol.SemanticTokensParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 	})
 	require.NoError(t, err)
 
 	part, err := s.SemanticTokensRange(context.Background(), &protocol.SemanticTokensRangeParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 		Range:        protocol.Range{Start: protocol.Position{Line: 0}, End: protocol.Position{Line: 20}},
 	})
 	require.NoError(t, err)
 	require.Less(t, len(part.Data), len(full.Data))
 
 	delta, err := s.SemanticTokensFullDelta(context.Background(), &protocol.SemanticTokensDeltaParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, delta)
@@ -325,7 +331,7 @@ func TestSemanticTokensOfARange(t *testing.T) {
 func TestWorkspaceSymbolsAcrossTheClosure(t *testing.T) {
 	t.Parallel()
 
-	s, _ := sessionOf(t, "stroppy/postgres-tpcc")
+	s, _ := sessionOf(t)
 
 	result, err := s.Symbols(context.Background(), &protocol.WorkspaceSymbolParams{Query: "tps"})
 	require.NoError(t, err)
@@ -342,48 +348,48 @@ func TestWorkspaceSymbolsAcrossTheClosure(t *testing.T) {
 		files = append(files, location.URI.FsPath())
 	}
 
-	require.Contains(t, files, "/p/tpcc.star")
+	require.Contains(t, files, "/p/test.star")
 }
 
 // The quick fixes, each from the diagnostic it resolves.
 func TestFixes(t *testing.T) {
 	t.Parallel()
 
-	_, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	_, ws := sessionOf(t)
 
 	missing := Diagnostic{
 		File: "locales/en.json", Severity: check.SevError, Code: check.CodeTextMissing,
 		Params: map[string]string{"lang": "en", "key": "inputs.new_one"},
 	}
-	fixes := ws.Fixes("tpcc.star", []Diagnostic{missing})
+	fixes := ws.Fixes("test.star", []Diagnostic{missing})
 	require.Len(t, fixes, 1)
 	require.Contains(t, fixes[0].Title, "inputs.new_one")
 	require.Equal(t, "locales/en.json", fixes[0].Edit[0].File)
 	require.Contains(t, fixes[0].Edit[0].Text, `"inputs.new_one": "New one"`)
 
 	notPassed := Diagnostic{
-		File: "tpcc.star", Severity: check.SevError, Code: check.CodeNotInTest,
+		File: "test.star", Severity: check.SevError, Code: check.CodeNotInTest,
 		Params: map[string]string{"kind": "measure", "name": "tps", "param": "measures"},
 	}
-	fixes = ws.Fixes("tpcc.star", []Diagnostic{notPassed})
+	fixes = ws.Fixes("test.star", []Diagnostic{notPassed})
 	require.Len(t, fixes, 1)
 	require.Contains(t, fixes[0].Edit[0].Text, "tps")
 
 	mismatch := Diagnostic{
-		File: "tpcc.star", Severity: check.SevWarning, Code: check.CodeNameKeyMismatch,
+		File: "test.star", Severity: check.SevWarning, Code: check.CodeNameKeyMismatch,
 		Params: map[string]string{"name": "tps", "key": "tps"},
 	}
-	fixes = ws.Fixes("tpcc.star", []Diagnostic{mismatch})
+	fixes = ws.Fixes("test.star", []Diagnostic{mismatch})
 	require.Empty(t, fixes, "nothing to rename when the name is the key")
 
 	mismatch.Params["key"] = "tps_total"
 
-	fixes = ws.Fixes("tpcc.star", []Diagnostic{mismatch})
+	fixes = ws.Fixes("test.star", []Diagnostic{mismatch})
 	require.Len(t, fixes, 1)
 	require.Contains(t, fixes[0].Title, "Rename tps to tps_total")
 
-	undefined := Diagnostic{File: "tpcc.star", Severity: check.SevError, Code: check.CodeEvalFailed, Message: "undefined: stroppy"}
-	fixes = ws.Fixes("tpcc.star", []Diagnostic{undefined})
+	undefined := Diagnostic{File: "test.star", Severity: check.SevError, Code: check.CodeEvalFailed, Message: "undefined: stroppy"}
+	fixes = ws.Fixes("test.star", []Diagnostic{undefined})
 	require.NotEmpty(t, fixes, "stroppy is exported by std: load it")
 	require.Contains(t, fixes[0].Edit[0].Text, `load("stroppy/std@v0/stroppy.star", "stroppy")`)
 }
@@ -416,10 +422,10 @@ func TestFixesDeclareReasons(t *testing.T) {
 func TestCompletionHasSnippetsAndImports(t *testing.T) {
 	t.Parallel()
 
-	s, _ := sessionOf(t, "stroppy/postgres-tpcc")
+	s, _ := sessionOf(t)
 
 	result, err := s.Completion(context.Background(), &protocol.CompletionParams{
-		TextDocumentPositionParams: at("tpcc.star", 1, 1),
+		TextDocumentPositionParams: at("test.star", 1, 1),
 	})
 	require.NoError(t, err)
 
@@ -445,24 +451,24 @@ func TestCompletionHasSnippetsAndImports(t *testing.T) {
 func TestLocaleKeys(t *testing.T) {
 	t.Parallel()
 
-	_, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	_, ws := sessionOf(t)
 
 	// The key of the tps measure: `measures.tps`.
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	sym, _ := idx.Lookup("tps")
 	keyStart, _ := sym.Constructor.Args[0].Span()
-	key, ok := ws.KeyAt("tpcc.star", syntax.Position{Line: keyStart.Line, Col: keyStart.Col + 1})
+	key, ok := ws.KeyAt("test.star", syntax.Position{Line: keyStart.Line, Col: keyStart.Col + 1})
 	require.True(t, ok)
 	require.Equal(t, "measures.tps", key)
 
-	definition, found := ws.KeyDefinition("tpcc.star", keyStart)
+	definition, found := ws.KeyDefinition("test.star", keyStart)
 	require.True(t, found)
 	require.Len(t, definition, 2, "en and ru")
 
-	refs := ws.KeyReferences("tpcc.star", keyStart)
+	refs := ws.KeyReferences("test.star", keyStart)
 	require.Len(t, refs, 2)
 
-	edits := ws.RenameKey("tpcc.star", keyStart, "tps_total")
+	edits := ws.RenameKey("test.star", keyStart, "tps_total")
 	require.Len(t, edits, 3, "the code and two languages")
 
 	// From the locale file to the object.
@@ -471,7 +477,7 @@ func TestLocaleKeys(t *testing.T) {
 
 	definition, found = ws.KeyDefinition("locales/en.json", syntax.Position{Line: definition[0].Pos.Line, Col: 1})
 	require.True(t, found)
-	require.Equal(t, "tpcc.star", definition[0].File)
+	require.Equal(t, "test.star", definition[0].File)
 
 	// Diagnostics of the locale files: a text missing, a text unused, a
 	// placeholder mismatch.
@@ -503,7 +509,7 @@ func TestLocaleKeys(t *testing.T) {
 func TestPackStarVersionsFromTheRegistry(t *testing.T) {
 	t.Parallel()
 
-	s, _ := sessionOf(t, "stroppy/postgres-tpcc")
+	s, _ := sessionOf(t)
 
 	s.Registry = fixedRegistry{"stroppy/std@v0": {"0.12.0", "0.13.0-rc.1"}}
 
@@ -534,7 +540,7 @@ func (r fixedRegistry) Versions(_ context.Context, module version.Module) ([]ver
 func TestClosureExportsIncludeStd(t *testing.T) {
 	t.Parallel()
 
-	_, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	_, ws := sessionOf(t)
 
 	var found bool
 	for _, exp := range ws.closureExports() {
@@ -550,9 +556,9 @@ func TestClosureExportsIncludeStd(t *testing.T) {
 func TestHoverOnACalleeName(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 
-	idx, _ := ws.Index("tpcc.star")
+	idx, _ := ws.Index("test.star")
 	sym, found := idx.Lookup("warehouses")
 	require.True(t, found)
 
@@ -560,10 +566,10 @@ func TestHoverOnACalleeName(t *testing.T) {
 	calleeStart, _ := sym.Constructor.Fn.Span()
 	callee := syntax.Position{Line: calleeStart.Line, Col: calleeStart.Col + 1}
 
-	_, ok := ws.Hover("tpcc.star", callee)
+	_, ok := ws.Hover("test.star", callee)
 	require.NotPanics(t, func() {
 		_, _ = s.Hover(context.Background(), &protocol.HoverParams{TextDocumentPositionParams: protocol.TextDocumentPositionParams{
-			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 			Position:     protocol.Position{Line: uint32(callee.Line - 1), Character: uint32(callee.Col - 1)},
 		}})
 	})
@@ -576,7 +582,7 @@ func TestHoverOnACalleeName(t *testing.T) {
 func TestStubDocuments(t *testing.T) {
 	t.Parallel()
 
-	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	s, ws := sessionOf(t)
 	document := uri.File("/abi/@stand.star")
 
 	require.Equal(t, document, s.docURI("@stand.star"))
@@ -586,13 +592,13 @@ func TestStubDocuments(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, text, "def service(")
 
-	_, err = s.Stub(context.Background(), &protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")})
+	_, err = s.Stub(context.Background(), &protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")})
 	require.ErrorIs(t, err, ErrNoStub)
 
-	texts := map[string]string{"tpcc.star": ws.Text("tpcc.star")}
-	use := find(t, texts, "tpcc.star", "service", 64)
+	texts := map[string]string{"test.star": ws.Text("test.star")}
+	use := find(t, texts, "test.star", "service", 64)
 	result, err := s.Definition(context.Background(), &protocol.DefinitionParams{
-		TextDocumentPositionParams: at("tpcc.star", use.Line, use.Col),
+		TextDocumentPositionParams: at("test.star", use.Line, use.Col),
 	})
 	require.NoError(t, err)
 
@@ -614,7 +620,7 @@ func TestOpenedDependencyStaysReadOnly(t *testing.T) {
 		t.Run(string(document), func(t *testing.T) {
 			t.Parallel()
 
-			s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+			s, ws := sessionOf(t)
 			require.NoError(t, s.DidOpen(context.Background(), &protocol.DidOpenTextDocumentParams{
 				TextDocument: protocol.TextDocumentItem{URI: document, Text: "broken = ("},
 			}))
@@ -627,7 +633,7 @@ func TestOpenedDependencyStaysReadOnly(t *testing.T) {
 
 func TestCursorInUnparsedDocument(t *testing.T) {
 	t.Parallel()
-	session, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	session, ws := sessionOf(t)
 	ws.Set("broken.star", "def unfinished(\n")
 	pos := at("broken.star", 1, 5)
 	_, err := session.TypeDefinition(t.Context(), &protocol.TypeDefinitionParams{TextDocumentPositionParams: pos})

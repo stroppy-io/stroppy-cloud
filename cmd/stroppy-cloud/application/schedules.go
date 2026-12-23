@@ -26,7 +26,7 @@ func (l scheduleLauncher) LaunchPackTarget(
 			return schedule.RunRef{Kind: "run"}, err
 		}
 
-		return schedule.RunRef{Kind: "run", ID: &r.ID, Name: r.Name, Status: string(r.Status)}, nil
+		return schedule.RunRef{Kind: "run", ID: &r.ID, Name: r.Label(), Status: string(r.Status)}, nil
 	}
 
 	mr, err := l.packs.LaunchMatrix(ctx, actor, tenantID, targetID, opts, key)

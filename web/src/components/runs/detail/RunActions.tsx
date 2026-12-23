@@ -7,6 +7,7 @@ import { FavoriteButton } from '@components/FavoriteButton'
 import { ShareModal } from '@components/ShareModal'
 import { Button, ButtonGroup, Dropdown, Menu, Tooltip } from '@grafana/ui'
 import { isTerminal, keepActionBlocker } from '@helpers/run-status'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useTenant } from '@hooks/useTenant'
 import { downloadText } from '@lib/download'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -28,6 +29,8 @@ export function RunActions({ run }: { run: Run }) {
   const [dialog, setDialog] = useState<Dialog>('none')
   const invalidate = () => qc.invalidateQueries({ queryKey: keys.t(slug) })
   const terminal = isTerminal(run.status)
+  const runTitle = useRunTitle()
+  const title = runTitle(run)
   const active = run.status === 'running' || run.status === 'pending'
   const canRun = can('run')
   const keepBlocker = keepActionBlocker(run, canRun)
@@ -44,7 +47,7 @@ export function RunActions({ run }: { run: Run }) {
   const rerun = useMutation({
     mutationFn: (body: RerunBody) => runMutations.rerun(slug, run.id, body),
     onSuccess: (created) => {
-      toast.success(t('runs.toasts.rerunStarted', { name: created.name }))
+      toast.success(t('runs.toasts.rerunStarted', { name: runTitle(created) }))
       void invalidate()
       setDialog('none')
       void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: created.id } })
@@ -71,7 +74,7 @@ export function RunActions({ run }: { run: Run }) {
   const remove = useMutation({
     mutationFn: () => runMutations.remove(slug, run.id),
     onSuccess: () => {
-      toast.success(t('runs.toasts.deleted', { name: run.name }))
+      toast.success(t('runs.toasts.deleted', { name: title }))
       void invalidate()
       void navigate({ to: '/t/$slug/runs', params: { slug }, search: {} as never })
     },
@@ -80,7 +83,7 @@ export function RunActions({ run }: { run: Run }) {
   const exportRun = useMutation({
     mutationFn: async (format: 'json' | 'md') => {
       const res = (await runMutations.export(slug, run.id, format)) as unknown
-      const safe = run.name.replace(/[^\w.-]+/g, '_')
+      const safe = `${title}-${run.id.slice(0, 8)}`.replace(/[^\w.-]+/g, '_')
       if (format === 'json') {
         downloadText(`${safe}.json`, JSON.stringify(res, null, 2), 'application/json')
       } else {
@@ -210,7 +213,7 @@ export function RunActions({ run }: { run: Run }) {
               }
             />
             <ConfirmAction
-              title={t('common.confirm.deleteTitle', { name: run.name })}
+              title={t('common.confirm.deleteTitle', { name: title })}
               body={t('runs.actions.deleteBody')}
               onConfirm={() => remove.mutateAsync()}
             >
@@ -246,7 +249,7 @@ export function RunActions({ run }: { run: Run }) {
       />
       {dialog === 'release' && (
         <KeepReleaseModal
-          name={run.name}
+          name={title}
           pending={keepRelease.isPending}
           onClose={() => setDialog('none')}
           onConfirm={() => keepRelease.mutate()}
@@ -255,7 +258,7 @@ export function RunActions({ run }: { run: Run }) {
       <ShareModal
         isOpen={dialog === 'share'}
         onClose={() => setDialog('none')}
-        defaultTitle={run.name}
+        defaultTitle={title}
         configs={!run.pack}
         onCreate={async (input) => {
           const share = await runMutations.share(slug, run.id, {

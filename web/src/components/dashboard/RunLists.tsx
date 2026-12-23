@@ -11,14 +11,14 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Icon, LoadingPlaceholder, Text, useStyles2 } from '@grafana/ui'
 import { formatMetric } from '@helpers/format'
 import { matrixSubmissionCounts } from '@helpers/matrix-submission'
-import { inputWord } from '@helpers/pack-texts'
-import { runCaption } from '@helpers/run-caption'
 import { packStepPercent, stageText } from '@helpers/run-progress'
-import { inputSummary, type TestAddress } from '@helpers/test-address'
+import { inputSummary, type TestAddress, testName } from '@helpers/test-address'
 import { relativeTime } from '@helpers/time'
 import { useNow } from '@hooks/useNow'
 import { usePackDictionaries } from '@hooks/usePackDictionaries'
 import { usePackRows } from '@hooks/usePackRows'
+import { useRunTitle } from '@hooks/useRunTitle'
+import { useStepWords } from '@hooks/useTestWords'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { rankLeaders } from './dashboard-ranking'
@@ -101,6 +101,8 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const pack = usePackRows({ slug, surface: 'tile' }, runs, false)
+  const runTitle = useRunTitle()
+  const stepWord = useStepWords(slug, runs)
   const now = useNow(
     1000,
     runs.some((run) => !!run.summary?.pack_step)
@@ -119,7 +121,7 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
         <PanelEmpty>{t('dashboard.live.empty')}</PanelEmpty>
       ) : (
         runs.map((r) => {
-          const step = r.summary?.pack_step ? stageText(r, t, now) : undefined
+          const step = r.summary?.pack_step ? stageText(r, t, now, stepWord(r)) : undefined
           const pct = step ? packStepPercent(r) : r.summary?.progress_pct
           return (
             <div key={r.id} className={cx(styles.row, styles.runRow)}>
@@ -131,13 +133,9 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
                   plain
                   className={styles.name}
                 >
-                  {r.name}
+                  {runTitle(r)}
                 </AppLink>
-                <div className={styles.sub}>
-                  {r.stand_op
-                    ? `${runCaption(r, t)} · ${t(`common.phase.${r.phase}`)}`
-                    : (step ?? t(`common.phase.${r.phase}`))}
-                </div>
+                <div className={styles.sub}>{step ?? t(`common.phase.${r.phase}`)}</div>
                 {!r.stand_op && r.status !== 'pending' && pct !== undefined && (
                   <div className={styles.progress}>
                     <div style={{ width: `${pct}%` }} />
@@ -165,6 +163,7 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const pack = usePackRows({ slug, surface: 'tile' }, runs, false)
+  const runTitle = useRunTitle()
   return (
     <Panel
       title={t('dashboard.recent.title')}
@@ -183,9 +182,9 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
                 plain
                 className={styles.name}
               >
-                {r.name}
+                {runTitle(r)}
               </AppLink>
-              {runCaption(r, t) && <div className={styles.sub}>{runCaption(r, t)}</div>}
+              {r.status_reason && <div className={styles.sub}>{r.status_reason}</div>}
             </div>
             <div className={styles.tile}>
               {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
@@ -297,28 +296,24 @@ export function Upcoming({ items, slug }: { items: Schedule[]; slug: string }) {
   )
 }
 
-export function PackageLeaders({ slug, test }: { slug: string; test: TestAddress }) {
+export function TestLeaders({ slug, test }: { slug: string; test: TestAddress }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const address = `${test.owner}/${test.name}`
-  const ranking = useQuery(
-    ratingQueries.packagePreview(slug, {
-      owner: test.owner,
-      name: test.name,
-      test: test.key,
-    })
-  )
+  const address = testName(test)
+  const ranking = useQuery(ratingQueries.testPreview(slug, { owner: test.owner, name: test.name }))
   const leaders = rankLeaders(ranking.data?.data ?? [])
   const dictionaries = usePackDictionaries(
     slug,
-    leaders.map((entry) => entry.pack)
+    leaders.map((entry) => entry.test)
   )
   return (
     <Panel
-      title={t('dashboard.packageLeaders.title', { package: address })}
+      title={t('dashboard.testLeaders.title', {
+        test: dictionaries.get(leaders[0]?.test ?? '')?.get('title') ?? address,
+      })}
       right={
-        <AppLink to="/t/$slug/rating" params={{ slug }} search={{ pack: address }}>
-          <Text variant="bodySmall">{t('dashboard.packageLeaders.open')}</Text>
+        <AppLink to="/t/$slug/rating" params={{ slug }} search={{ test: address }}>
+          <Text variant="bodySmall">{t('dashboard.testLeaders.open')}</Text>
         </AppLink>
       }
     >
@@ -327,7 +322,7 @@ export function PackageLeaders({ slug, test }: { slug: string; test: TestAddress
       ) : ranking.isError ? (
         <ErrorState error={ranking.error} onRetry={() => void ranking.refetch()} compact />
       ) : leaders.length === 0 ? (
-        <PanelEmpty>{t('dashboard.packageLeaders.empty')}</PanelEmpty>
+        <PanelEmpty>{t('dashboard.testLeaders.empty')}</PanelEmpty>
       ) : (
         leaders.map((entry) => (
           <AppLink
@@ -340,13 +335,15 @@ export function PackageLeaders({ slug, test }: { slug: string; test: TestAddress
             <div className={styles.rank}>{entry.rank}</div>
             <div className={styles.main}>
               <div className={styles.name}>
-                {dictionaries.get(entry.pack)?.get(`ranks.${entry.key}`) ?? entry.key}
+                {dictionaries.get(entry.test)?.get(`ranks.${entry.key}`) ?? entry.key}
               </div>
               <div className={styles.sub}>
                 {entry.origin === 'brought' && `${t('results.packRating.brought')} · `}
-                {inputSummary({ ...entry.labels, ...entry.compare, ...entry.partition }, 3, (key) =>
-                  inputWord(dictionaries.get(entry.pack), entry.test, key)
-                ) || entry.pack}
+                {inputSummary(
+                  { ...entry.labels, ...entry.compare, ...entry.partition },
+                  3,
+                  (text) => dictionaries.get(entry.test)?.get(text)
+                ) || entry.test}
               </div>
             </div>
             <div className={styles.right}>

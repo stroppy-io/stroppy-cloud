@@ -23,12 +23,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
 export function ExampleGroups({
   examples,
   actions,
-  inputName,
+  inputWord,
 }: {
   examples: readonly Example[]
   actions: (example: Example) => ReactNode
-  // The package's word for an input of a test, by its key.
-  inputName?: (test: string, key: string) => string
+  // The words of a test's inputs.
+  inputWord?: (test: string, text: string) => string | undefined
 }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
@@ -49,7 +49,7 @@ export function ExampleGroups({
                   key={example.id}
                   example={example}
                   actions={actions(example)}
-                  inputName={inputName && ((key) => inputName(example.test, key))}
+                  word={inputWord && ((text) => inputWord(example.test, text))}
                 />
               ))}
             </div>

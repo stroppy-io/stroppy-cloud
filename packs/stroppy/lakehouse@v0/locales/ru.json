@@ -1,7 +1,0 @@
-{
-  "inputs.catalog": "Каталог Iceberg",
-  "inputs.catalog.lakekeeper": "Lakekeeper",
-  "inputs.engine": "SQL-движок",
-  "inputs.engine.trino": "Trino",
-  "roles.engine": "Узлы движка"
-}

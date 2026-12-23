@@ -23,7 +23,7 @@ def stand(i, env):
     ]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [input.int("n", default = 3)], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [input.int("n", default = 3)], stand = stand, run = run)
 `
 	l, _ := loadedWith(t, declared, nil)
 

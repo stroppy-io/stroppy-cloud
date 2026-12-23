@@ -143,34 +143,38 @@ describe('the choice of the builder', () => {
   it('names a measure with its test', () => {
     const options = measureOptions(
       [
-        { measure: 'tps', test: 'smoke', rows: 3, pack: 'acme/x@0.1.0' },
-        { measure: 'latency', test: 'load', rows: 1, pack: 'acme/y@0.2.0' },
+        { measure: 'tps', test: 'acme/x', rows: 3, version: '0.1.0' },
+        { measure: 'latency', test: 'acme/y', rows: 1, version: '0.2.0' },
       ],
       new Map([
         [
           'acme/x@0.1.0',
           new Map([
-            ['tests.smoke', 'Smoke check'],
+            ['title', 'Smoke check'],
             ['measures.tps', 'Rate'],
           ]),
         ],
       ])
     )
-    expect(options.map((option) => option.value)).toEqual(['tps@smoke', 'latency@load'])
+    expect(options.map((option) => option.value)).toEqual(['tps@acme/x', 'latency@acme/y'])
     // The release's words name the measure and the test; without them, the keys.
-    expect(options.map((option) => option.label)).toEqual(['Smoke check · Rate', 'load · latency'])
+    expect(options.map((option) => option.label)).toEqual([
+      'Smoke check · Rate',
+      'acme/y · latency',
+    ])
     expect(options[0]?.words).toEqual({ measure: 'Rate', test: 'Smoke check' })
-    expect(measureKey({ measure: 'tps', test: 'smoke' })).toBe('tps@smoke')
+    expect(measureKey({ measure: 'tps', test: 'acme/x' })).toBe('tps@acme/x')
   })
 
   it('offers the facts, the labels and the inputs of a measure', () => {
     expect(dimensionOptions({ inputs: ['warehouses'], labels: ['tx'] })).toEqual([
-      ...['test', 'pack', 'version', 'class', 'hardware', 'origin', 'provider', 'region'].map(
-        (value) => ({ value, group: 'platform' })
-      ),
+      ...['test', 'version', 'class', 'hardware', 'origin', 'provider', 'region'].map((value) => ({
+        value,
+        group: 'platform',
+      })),
       { value: 'label.tx', group: 'label' },
       { value: 'input.warehouses', group: 'input' },
     ])
-    expect(dimensionOptions(undefined)).toHaveLength(8)
+    expect(dimensionOptions(undefined)).toHaveLength(7)
   })
 })

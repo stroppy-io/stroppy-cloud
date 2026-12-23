@@ -1,10 +1,9 @@
 // The publish flow's arithmetic: which versions the picker offers, what a
-// publish sends (the working files with pack.star's version bumped), and
+// publish sends (the working files with the manifest's version bumped), and
 // which files differ from the base — the review before the publish.
 
-import { bumpManifest, nextRC } from '../lsp'
-
-export const MANIFEST = 'pack.star'
+import { nextRC } from '../lsp'
+import { manifestFile, setManifestField } from './manifest-file'
 
 const RC_LINE = /^(\d+\.\d+\.\d+)-rc\.(\d+)$/
 
@@ -49,12 +48,16 @@ export type PublishTexts =
   | { ok: true; texts: Record<string, string> }
   | { ok: false; reason: 'noManifest' }
 
-// publishTexts is the body's text files: the working set, pack.star's
-// version field set to the version being published.
+// publishTexts is the body's text files: the working set, the
+// manifest's version set to the one being published.
 export function publishTexts(working: Record<string, string>, version: string): PublishTexts {
-  const manifest = working[MANIFEST]
-  if (manifest === undefined) return { ok: false, reason: 'noManifest' }
-  return { ok: true, texts: { ...working, [MANIFEST]: bumpManifest(manifest, version) } }
+  const file = manifestFile(working)
+  const manifest = file && working[file]
+  if (!file || manifest === undefined) return { ok: false, reason: 'noManifest' }
+  return {
+    ok: true,
+    texts: { ...working, [file]: setManifestField(manifest, 'version', version) },
+  }
 }
 
 export type ChangeKind = 'added' | 'modified' | 'deleted'

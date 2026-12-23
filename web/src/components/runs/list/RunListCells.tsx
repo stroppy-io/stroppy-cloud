@@ -3,16 +3,20 @@ import { ProgressLine } from '@components/DataTable/cells'
 import { HEAD_LINE } from '@components/DataTable/DataTable'
 import { MetricSparkline } from '@components/metrics/MetricSparkline'
 import { StatusBadge } from '@components/StatusBadge'
+import { UserLabel } from '@components/UserAvatar'
 import { css, cx } from '@emotion/css'
 import { colorManipulator, createDataFrame, FieldType, type GrafanaTheme2 } from '@grafana/data'
 import { Icon, useStyles2, useTheme2 } from '@grafana/ui'
-import { durationSeconds, formatDuration, formatMetric, unitText } from '@helpers/format'
+import { durationSeconds, formatDuration, formatMetric } from '@helpers/format'
 import { packFailureText } from '@helpers/pack-texts'
 import { queueText } from '@helpers/queue'
-import { runCaption } from '@helpers/run-caption'
 import { machinesOf, roleShape, runStages, scoreDelta } from '@helpers/run-card'
-import { parseTestAddress } from '@helpers/test-address'
+import { packStepPercent } from '@helpers/run-progress'
+import { packWindowLabel } from '@helpers/step-window'
+import { parseTestAddress, testName } from '@helpers/test-address'
 import { calendarDays, formatClock, formatDateTime } from '@helpers/time'
+import { useMeasure } from '@hooks/useMeasure'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { Link } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
@@ -27,6 +31,9 @@ type InputChip = Schemas['PackCardChip']
 
 // The line of a run's name: the heading line without the padding of its cell.
 const NAME_LINE = HEAD_LINE - 1
+
+// The trend's height, in spacing units.
+const TREND_HEIGHT = 5
 
 // Roles named in the stand line before the rest fold into «+N roles».
 const ROLES_SHOWN = 3
@@ -202,7 +209,13 @@ const getStyles = (theme: GrafanaTheme2) => {
     better: css({ color: theme.colors.success.text }),
     worse: css({ color: theme.colors.error.text }),
     same: css({ color: theme.colors.text.secondary }),
-    trend: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(0.25) }),
+    trend: css({ height: theme.spacing(TREND_HEIGHT), minWidth: 0, overflow: 'hidden' }),
+    launcher: css({
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: theme.spacing(0.75),
+    }),
     links: css({
       display: 'flex',
       flexWrap: 'wrap',
@@ -232,6 +245,7 @@ const live = (run: Run) => run.status === 'running' || run.status === 'cancellin
 export function RunCell({ run, slug, now }: { run: Run; slug: string; now: number }) {
   const s = useStyles2(getStyles)
   const { t } = useTranslation()
+  const runTitle = useRunTitle()
   const started = run.started_at ?? undefined
   const seconds =
     live(run) && started ? (now - Date.parse(started)) / 1000 : durationSeconds(run.duration)
@@ -240,7 +254,7 @@ export function RunCell({ run, slug, now }: { run: Run; slug: string; now: numbe
   const failed: { title?: string; detail?: string } | undefined = failure
     ? packFailureText(failure, { [`failures.${failure.key}`]: card.failure_text ?? failure.key }, t)
     : run.status === 'failed'
-      ? { title: runCaption(run, t) }
+      ? { title: run.status_reason }
       : undefined
   const stepWord = (key: string) => card?.steps.find((step) => step.key === key)?.label ?? key
   return (
@@ -250,9 +264,14 @@ export function RunCell({ run, slug, now }: { run: Run; slug: string; now: numbe
           <StatusBadge status={run.status} label={t(`common.status.${run.status}`)} />
         </span>
         <Link className={s.runName} to="/t/$slug/runs/$id" params={{ slug, id: run.id }}>
-          {run.name}
+          {runTitle(run)}
         </Link>
       </dd>
+      {run.notes && (
+        <dd className={cx(s.line, s.muted, s.wide)} title={run.notes}>
+          {run.notes}
+        </dd>
+      )}
       <dt>{run.status === 'pending' ? t('runs.card.queued') : t('runs.card.started')}</dt>
       <dd className={s.line}>{startText(started ?? run.created_at, now)}</dd>
       {seconds !== undefined && (
@@ -266,9 +285,9 @@ export function RunCell({ run, slug, now }: { run: Run; slug: string; now: numbe
         </>
       )}
       <dt>{t('runs.card.launchedBy')}</dt>
-      <dd className={s.line}>
-        {run.author.display_name}
-        {' · '}
+      <dd className={s.launcher}>
+        <UserLabel user={run.author} />
+        <span aria-hidden>·</span>
         <RunSource run={run} slug={slug} />
       </dd>
       {run.queue && (
@@ -379,18 +398,17 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
           <>
             <Link
               className={s.title}
-              to="/t/$slug/packs/$owner/$name/$version"
-              params={{ slug, owner: address.owner, name: address.name, version: address.line }}
+              to="/t/$slug/tests/$owner/$name"
+              params={{ slug, owner: address.owner, name: address.name }}
+              search={{ version: address.line }}
               title={run.pack?.test}
             >
-              {card?.title ?? address.key}
+              {testName(address)}
             </Link>
-            <span className={s.muted}>
-              {address.owner}/{address.name} {address.line}
-            </span>
+            <span className={s.muted}>{address.line}</span>
           </>
         ) : (
-          <span className={s.muted}>{runCaption(run, t) ?? t('runs.card.noTest')}</span>
+          <span className={s.muted}>{t('runs.card.noTest')}</span>
         )}
       </dd>
       {card && card.system.length > 0 && (
@@ -422,7 +440,7 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
           </dd>
         </>
       )}
-      {(profile || stands.length > 0 || machines.count > 0) && (
+      {(stands.length > 0 || machines.count > 0) && (
         <>
           <dt>{t('runs.card.stand')}</dt>
           <dd className={s.stand}>
@@ -431,11 +449,6 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
                 {stand}
               </Link>
             ))}
-            {profile && stands.length === 0 && (
-              <Link className={s.link} to="/t/$slug/settings/providers" params={{ slug }}>
-                {profile.name}
-              </Link>
-            )}
             {machines.count > 0 && (
               <span className={s.numbers}>
                 {t('runs.card.machines', { count: machines.count })}
@@ -462,6 +475,16 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
           </dd>
         </>
       )}
+      {profile && stands.length === 0 && (
+        <>
+          <dt>{t('runs.columns.provider')}</dt>
+          <dd className={s.line}>
+            <Link className={s.link} to="/t/$slug/settings/providers" params={{ slug }}>
+              {profile.name}
+            </Link>
+          </dd>
+        </>
+      )}
     </dl>
   )
 }
@@ -475,6 +498,30 @@ function noScoreText(run: Run, t: TFunction): string {
   return needs ? t('runs.card.noScoreNeeds', { needs }) : t('runs.card.noScore')
 }
 
+// The current result of a live run: the last value of the measure the trend
+// draws, large and named, and the stage it was measured at.
+function LiveResult({ run }: { run: Run }) {
+  const s = useStyles2(getStyles)
+  const { t } = useTranslation()
+  const measure = run.card?.live
+  const last = run.card?.trend?.values.at(-1)
+  if (!measure || last === undefined)
+    return <span className={s.note}>{t('runs.card.loadNotStarted')}</span>
+  const step = run.summary?.pack_step
+  const pct = packStepPercent(run)
+  const word = step && run.card?.steps.find((one) => one.key === step.key)?.label
+  return (
+    <>
+      <span className={s.score}>{formatMetric(last, measure.unit)}</span>
+      <span className={s.note}>
+        {measure.label}
+        {step && ` · ${packWindowLabel(step, word)}`}
+        {pct !== undefined && ` · ${t('runs.progress', { pct: Math.round(pct) })}`}
+      </span>
+    </>
+  )
+}
+
 // What the run measured: the test's score against the previous comparable
 // run, its series, the alerts and the way to everything the run recorded.
 export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
@@ -484,7 +531,7 @@ export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
   const value = score ? run.summary?.package_measures?.[score.measure]?.value : undefined
   const measures = Object.keys(run.summary?.package_measures ?? {}).length
   const trend = run.card?.trend
-  const last = trend?.values.at(-1)
+  const measured = run.card?.live
   const previous = run.card?.previous
   const delta =
     score && value !== undefined && previous
@@ -506,9 +553,11 @@ export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
 
   return (
     <dl className={s.grid}>
-      <dt className={s.headLabel}>{t('runs.card.score')}</dt>
+      <dt className={s.headLabel}>{t(live(run) ? 'runs.card.now' : 'runs.card.score')}</dt>
       <dd className={s.head}>
-        {!score ? (
+        {live(run) ? (
+          <LiveResult run={run} />
+        ) : !score ? (
           <span className={s.note}>{t('runs.card.noScoreDeclared')}</span>
         ) : value !== undefined ? (
           <>
@@ -531,29 +580,18 @@ export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
             )}
           </>
         ) : (
-          <span className={s.note}>
-            {live(run)
-              ? last !== undefined
-                ? `${t('runs.card.whenEnds', { unit: unitText(score.unit) || score.unit })} · ${t(
-                    'runs.card.now',
-                    {
-                      value: formatMetric(last, score.unit),
-                    }
-                  )}`
-                : t('runs.card.loadNotStarted')
-              : noScoreText(run, t)}
-          </span>
+          <span className={s.note}>{noScoreText(run, t)}</span>
         )}
       </dd>
-      {trend && score && (
+      {trend && measured && (
         <>
           <dt className={s.centered}>{t('runs.card.trend')}</dt>
-          <dd className={s.trend}>
+          <dd>
             <TrendLine
               times={trend.times}
               values={trend.values}
               failed={run.status === 'failed'}
-              label={score.label}
+              label={measured.label}
             />
           </dd>
         </>
@@ -608,6 +646,7 @@ function TrendLine({
 }) {
   const s = useStyles2(getStyles)
   const theme = useTheme2()
+  const [ref, size] = useMeasure<HTMLDivElement>()
   const frame = createDataFrame({
     fields: [
       { name: 'time', type: FieldType.time, values: times },
@@ -615,15 +654,18 @@ function TrendLine({
     ],
   })
   return (
-    <>
-      <MetricSparkline
-        frame={frame}
-        width={200}
-        height={28}
-        label={label}
-        color={failed ? theme.colors.error.main : undefined}
-      />
-      <span className={s.muted}>{label}</span>
-    </>
+    <div ref={ref} className={s.trend}>
+      {size.width > 0 && (
+        <MetricSparkline
+          frame={frame}
+          width={size.width}
+          height={theme.spacing.gridSize * TREND_HEIGHT}
+          label={label}
+          lineWidth={2}
+          fillOpacity={24}
+          color={failed ? theme.colors.error.main : undefined}
+        />
+      )}
+    </div>
   )
 }

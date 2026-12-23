@@ -1,0 +1,8 @@
+{
+  "title": "Picodata",
+  "about": "A Picodata cluster over the machines of a role.",
+  "inputs.version": "Version",
+  "metrics.pico_conflicts": "Transaction conflicts per second",
+  "metrics.pico_latency": "Query latency, 95th percentile, seconds",
+  "metrics.pico_queries": "Queries per second"
+}

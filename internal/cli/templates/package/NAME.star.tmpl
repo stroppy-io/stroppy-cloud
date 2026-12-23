@@ -1,0 +1,11 @@
+# {{.Name}}: one part a test is built of. It says how the service is started
+# and what it measures of itself; the machine, the load and the steps are the
+# test's.
+load("@stand", "service")
+
+def {{.Ident}}(on, version = "1.27", key = "{{.Ident}}"):
+    """The service on every machine of the role `on`."""
+    return service(
+        key, on = on, image = "nginx:" + version, ports = [80], restart = "always",
+        ready = ["CMD", "curl", "-sf", "http://127.0.0.1/"],
+    )

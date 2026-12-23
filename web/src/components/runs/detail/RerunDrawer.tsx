@@ -3,14 +3,14 @@ import type { Run } from '@api/types'
 import { FormActions } from '@components/FormActions'
 import { Drawer, Field, Input, Stack } from '@grafana/ui'
 import { applyServerErrors, firstError } from '@helpers/form'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useForm } from '@tanstack/react-form'
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
-import { rerunBody } from './rerun-model'
+const rerunSchema = z.object({ keep: z.string().trim() })
 
-// The snapshot is the default. Package reruns only override the name and retention here.
+// The snapshot is the default: a rerun changes only how long its stand is kept.
 export function RerunDrawer({
   run,
   onClose,
@@ -21,25 +21,14 @@ export function RerunDrawer({
   onSubmit: (body: RerunBody) => Promise<unknown>
 }) {
   const { t } = useTranslation()
-  const schema = useMemo(
-    () =>
-      z.object({
-        // Package rerun name and keep in the API contract.
-        name: z.string().trim().min(1, t('common.validation.required')).max(128),
-        keep: z.string().trim(),
-      }),
-    [t]
-  )
-  const baseName = run.name.replace(/ #\d+$/, '')
   const form = useForm({
     defaultValues: {
-      name: `${baseName} #${t('runs.rerun.newSuffix')}`,
       keep: run.snapshot.keep ?? '',
     },
-    validators: { onSubmit: schema },
+    validators: { onSubmit: rerunSchema },
     onSubmit: async ({ value, formApi }) => {
       try {
-        await onSubmit(rerunBody(value))
+        await onSubmit({ keep: value.keep.trim() })
       } catch (e) {
         applyServerErrors(formApi, e, t('common.errors.generic'))
       }
@@ -48,7 +37,7 @@ export function RerunDrawer({
   return (
     <Drawer
       title={t('runs.actions.clone')}
-      subtitle={t('runs.rerun.subtitle', { name: run.name })}
+      subtitle={t('runs.rerun.subtitle', { name: useRunTitle()(run) })}
       size="sm"
       onClose={onClose}
     >
@@ -59,24 +48,6 @@ export function RerunDrawer({
         }}
       >
         <Stack direction="column" gap={0}>
-          <form.Field name="name">
-            {(field) => (
-              <Field
-                label={t('common.fields.name')}
-                htmlFor={field.name}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                  autoFocus
-                />
-              </Field>
-            )}
-          </form.Field>
           <form.Field name="keep">
             {(field) => (
               <Field

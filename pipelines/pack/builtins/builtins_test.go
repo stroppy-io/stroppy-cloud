@@ -35,6 +35,7 @@ func TestUnpack(t *testing.T) {
 	}{
 		{"positional", step, starlark.Tuple{starlark.String("load"), NewDuration(time.Minute)}, nil, map[string]string{"key": `"load"`, "expected": "1m0s"}, ""},
 		{"keyword", step, nil, []starlark.Tuple{{starlark.String("key"), starlark.String("warmup")}}, map[string]string{"key": `"warmup"`}, ""},
+		{"a quoted default is the value", abuiltin(t, abi.ModTest, "file"), starlark.Tuple{starlark.String("report")}, nil, map[string]string{"kind": `"json"`}, ""},
 		{"missing required", step, nil, nil, nil, `step: missing argument for "key"`},
 		{"too many", step, starlark.Tuple{starlark.String("a"), NewDuration(time.Second), starlark.None, starlark.None}, nil, nil, "step: got 4 arguments, want at most 3"},
 		{"required union is still required", abuiltin(t, abi.ModTest, "input.choice"), starlark.Tuple{starlark.String("v")}, nil, nil, `missing argument for "options"`},
@@ -69,7 +70,7 @@ func TestUnpackNested(t *testing.T) {
 	role := NewObject(abi.TRole, "db", nil, nil, nil, abi.Position{})
 	measure := NewObject(abi.TSource, "m", nil, nil, nil, abi.Position{})
 	test := abuiltin(t, abi.ModTest, "test")
-	_, err := Unpack(test, starlark.Tuple{starlark.String("t"), starlark.NewList([]starlark.Value{}), starlark.NewBuiltin("stand", nil), starlark.NewBuiltin("run", nil), starlark.NewList([]starlark.Value{role})}, nil)
+	_, err := Unpack(test, starlark.Tuple{starlark.String("a/t"), starlark.String("0.1.0"), starlark.NewList([]starlark.Value{}), starlark.NewBuiltin("stand", nil), starlark.NewBuiltin("run", nil), starlark.NewList([]starlark.Value{role})}, nil)
 	require.ErrorContains(t, err, "steps")
 	_, err = Unpack(abuiltin(t, abi.ModTest, "rank"), starlark.Tuple{starlark.String("r"), role}, nil)
 	require.ErrorContains(t, err, "measure: got role, want measure")

@@ -92,7 +92,7 @@ func (r *PackLibraryRepo) Presets(ctx context.Context, tenantID uuid.UUID, q pac
 	[]packlibrary.Preset, error,
 ) {
 	rows, err := r.q.ListPackPresets(ctx, db.ListPackPresetsParams{
-		TenantID: tenantID, Search: q.Search,
+		TenantID: tenantID, Search: q.Search, Test: q.Test,
 		BeforeTime: q.BeforeTime, BeforeID: q.BeforeID, PageSize: int64(q.Limit),
 	})
 	if err != nil {

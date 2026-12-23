@@ -20,7 +20,7 @@ import { LeaksBanner } from './LeaksBanner'
 import { checklistOpen, Onboarding } from './Onboarding'
 import { PipelinesBanner } from './PipelinesBanner'
 import { ProvidersHealth } from './ProvidersHealth'
-import { LiveNow, PackageLeaders, RecentMatrixRuns, RecentRuns, Upcoming } from './RunLists'
+import { LiveNow, RecentMatrixRuns, RecentRuns, TestLeaders, Upcoming } from './RunLists'
 import { StatTiles } from './StatTiles'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -130,7 +130,7 @@ export function DashboardPage() {
               )}
             </div>
             <div className={styles.col}>
-              {rankedTest && <PackageLeaders slug={slug} test={rankedTest} />}
+              {rankedTest && <TestLeaders slug={slug} test={rankedTest} />}
               {!!data.upcoming?.length && <Upcoming items={data.upcoming} slug={slug} />}
               <ProvidersHealth providers={data.providers ?? []} slug={slug} />
             </div>

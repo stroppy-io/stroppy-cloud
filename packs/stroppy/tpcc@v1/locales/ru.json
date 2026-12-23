@@ -1,0 +1,7 @@
+{
+  "title": "Нагрузка TPC-C",
+  "about": "Загружает склады и измеряет транзакции New-Order в минуту.",
+  "inputs.warehouses": "Склады",
+  "hints.warehouses": "Около 0,1 ГБ данных каждый.",
+  "measures.tpmc": "Транзакций New-Order в минуту"
+}

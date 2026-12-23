@@ -13,41 +13,34 @@ import (
 
 var _ packrating.Repository = (*ResultRepo)(nil)
 
-// Packs lists the versions of the line with the tests that recorded rows in
-// the scope.
-func (r *ResultRepo) Packs(ctx context.Context, scope packrating.Scope) ([]packrating.Pack, error) {
-	rows, err := r.q.PackRatingPacks(ctx, db.PackRatingPacksParams{
-		Line: scope.Line, TenantID: scope.TenantID, Since: scope.Since, Test: scope.Test,
+// Versions lists the versions of the scope's test that recorded rows.
+func (r *ResultRepo) Versions(ctx context.Context, scope packrating.Scope) ([]string, error) {
+	rows, err := r.q.TestRatingVersions(ctx, db.TestRatingVersionsParams{
+		Test: scope.Test, TenantID: scope.TenantID, Since: scope.Since,
 	})
 	if err != nil {
-		return nil, infraf("results: rating packs: %v", err)
+		return nil, infraf("results: rating versions: %v", err)
 	}
 
-	out := make([]packrating.Pack, 0, len(rows))
+	out := make([]string, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, packrating.Pack{Address: row.Pack, Test: row.Test})
+		out = append(out, row.Version)
 	}
 
 	return out, nil
 }
 
-// Lines lists the owner's package lines with globally published results.
-func (r *ResultRepo) Lines(ctx context.Context, owner string, since time.Time) ([]packrating.Line, error) {
-	rows, err := r.q.PackRatingLines(ctx, db.PackRatingLinesParams{Owner: owner, Since: since})
+// Rated lists the owner's tests with globally published results.
+func (r *ResultRepo) Rated(ctx context.Context, owner string, since time.Time) ([]packrating.Rated, error) {
+	rows, err := r.q.RatedTests(ctx, db.RatedTestsParams{Owner: owner, Since: since})
 	if err != nil {
-		return nil, infraf("results: rating lines: %v", err)
+		return nil, infraf("results: rated tests: %v", err)
 	}
 
-	out := make([]packrating.Line, 0, len(rows))
+	out := make([]packrating.Rated, 0, len(rows))
 	for _, row := range rows {
-		// split_part of a non-null address is never null; the generator
-		// cannot tell.
-		if row.Line == nil {
-			continue
-		}
-
-		_, name, _ := strings.Cut(*row.Line, "/")
-		out = append(out, packrating.Line{Name: name, Runs: int(row.Runs)})
+		_, name, _ := strings.Cut(row.Test, "/")
+		out = append(out, packrating.Rated{Name: name, Runs: int(row.Runs)})
 	}
 
 	return out, nil
@@ -55,8 +48,9 @@ func (r *ResultRepo) Lines(ctx context.Context, owner string, since time.Time) (
 
 // Rows reads the recorded rows of one rank declaration in the scope.
 func (r *ResultRepo) Rows(ctx context.Context, scope packrating.Scope, f packrating.Filter) ([]packrating.Row, error) {
-	rows, err := r.q.PackRatingRows(ctx, db.PackRatingRowsParams{
-		Packs: f.Packs, Test: f.Test, Measure: f.Measure, TenantID: scope.TenantID, Since: scope.Since, Origin: f.Origin,
+	rows, err := r.q.TestRatingRows(ctx, db.TestRatingRowsParams{
+		Test: scope.Test, Versions: f.Versions, Measure: f.Measure, TenantID: scope.TenantID,
+		Since: scope.Since, Origin: f.Origin,
 	})
 	if err != nil {
 		return nil, infraf("results: rating rows: %v", err)
@@ -66,11 +60,11 @@ func (r *ResultRepo) Rows(ctx context.Context, scope packrating.Scope, f packrat
 	for i := range rows {
 		row := &rows[i]
 		if row.FinishedAt == nil {
-			return nil, infraf("results: rating rows: run %s of %s is not finished", row.RunID, row.Pack)
+			return nil, infraf("results: rating rows: run %s of %s is not finished", row.RunID, scope.Test)
 		}
 
 		out = append(out, packrating.Row{
-			Pack: row.Pack, Test: row.Test, Measure: row.Measure, Unit: row.Unit, Better: row.Better, Value: row.Value,
+			Version: row.Version, Measure: row.Measure, Unit: row.Unit, Better: row.Better, Value: row.Value,
 			Labels: labelsOf(row.Labels),
 			Class:  row.Class, Hardware: row.Hardware, Origin: row.Origin, Provider: row.Provider, Region: row.Region,
 			RunID: row.RunID, RecordedAt: row.RecordedAt, FinishedAt: *row.FinishedAt, TenantName: row.TenantName,

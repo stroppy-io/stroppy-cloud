@@ -1,0 +1,20 @@
+{
+  "title": "stroppy",
+  "about": "Генератор нагрузки: запускает скрипт, читает отчёт, показывает ход.",
+  "inputs.vus": "Виртуальные пользователи",
+  "inputs.duration": "Замер",
+  "measures.errors": "Ошибки",
+  "failures.stroppy_failed": "stroppy завершился с ошибкой",
+  "failures.no_report": "stroppy не оставил отчёта",
+  "measures.tps": "Транзакций в секунду",
+  "measures.qps": "Запросов в секунду",
+  "measures.queries_per_hour": "Запросов в час",
+  "metrics.cpu": "Загрузка процессора, %",
+  "metrics.errors": "Ошибок в секунду",
+  "metrics.latency": "Задержка, мс",
+  "metrics.memory": "Память",
+  "metrics.qps": "Запросов в секунду",
+  "metrics.tps": "Транзакций в секунду",
+  "metrics.transactions": "Транзакций в секунду по типам",
+  "measures.latency_p99_ms": "Задержка, 99-й перцентиль"
+}

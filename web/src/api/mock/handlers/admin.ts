@@ -1,6 +1,7 @@
 import type { AdminStatus, Run, Schemas, SystemSettings } from '@api/types'
 import { noContent, notFound, problem, route } from '../router'
 import { sortRuns } from '../run-sort'
+import { runName } from '../seed'
 import { getSimulation } from '../simulation'
 import type { MockStore, TenantData } from '../store'
 import { daysAgo, hoursAgo, iso, minutesAgo, multi, paginate, parseListQuery } from '../util'
@@ -366,7 +367,7 @@ route('POST', '/api/v1/admin/runs/:id:cancel', ({ store, params }) => {
     if (!run) continue
     if (!isLive(run)) return problem(409, 'run_not_live', `Run is already ${run.status}`)
     getSimulation(store).cancelRun(t.tenant.slug, run)
-    store.audit(t.tenant.slug, 'admin.run.cancel', { kind: 'run', id: run.id, name: run.name })
+    store.audit(t.tenant.slug, 'admin.run.cancel', { kind: 'run', id: run.id, name: runName(run) })
     return { json: run }
   }
   return notFound('run')

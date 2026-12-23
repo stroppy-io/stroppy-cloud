@@ -3,11 +3,9 @@ package repositories
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/gopherex/pgtx/pkg/tx"
 
@@ -50,7 +48,7 @@ func (r *ResultRepo) Record(
 		err = r.q.PutRunResult(ctx, db.PutRunResultParams{
 			RunID: runID, Measure: value.Measure, Value: value.Value, Unit: value.Unit, Better: value.Better, Labels: labels,
 			Class: platform.Class, Hardware: platform.Hardware, Calib: calib, Origin: platform.Origin,
-			Provider: platform.Provider, Region: platform.Region, Pack: platform.Pack, Test: platform.Test,
+			Provider: platform.Provider, Region: platform.Region, Test: platform.Test, Version: platform.Version,
 			RecordedAt: recordedAt,
 		})
 		if err != nil {
@@ -87,76 +85,11 @@ func (r *ResultRepo) OfRun(ctx context.Context, runID uuid.UUID) ([]results.Stor
 		out = append(out, results.Stored{
 			Measure: row.Measure, Value: row.Value, Unit: row.Unit, Better: row.Better, Labels: labelsOf(row.Labels),
 			Class: row.Class, Hardware: row.Hardware, Origin: row.Origin, Provider: row.Provider, Region: row.Region,
-			Pack: row.Pack, Test: row.Test, RecordedAt: row.RecordedAt,
+			Test: row.Test, Version: row.Version, RecordedAt: row.RecordedAt,
 		})
 	}
 
 	return out, nil
-}
-
-// Median is the median of a measure over comparable runs; ok is false
-// when there is no such run.
-func (r *ResultRepo) Median(ctx context.Context, query results.Comparable) (float64, bool, error) {
-	params := db.RunResultMedianParams{
-		Measure: query.Measure, Test: query.Test, Pack: query.Pack, Labels: json.RawMessage(query.Labels),
-	}
-
-	row, err := r.q.RunResultMedian(ctx, params)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Median == nil) {
-		return 0, false, nil
-	}
-
-	if err != nil {
-		return 0, false, infraf("results: median: %v", err)
-	}
-
-	return numeric(row.Median)
-}
-
-// Best is the best value over comparable runs by the measure's direction.
-func (r *ResultRepo) Best(ctx context.Context, query results.Comparable, better string) (results.Stored, bool, error) {
-	params := db.RunResultBestParams{
-		Measure: query.Measure, Test: query.Test, Pack: query.Pack,
-		Labels: json.RawMessage(query.Labels), Better: better,
-	}
-	row, err := r.q.RunResultBest(ctx, params)
-
-	return one(err, row.Value, row.Pack, row.RecordedAt)
-}
-
-// Latest is the newest value over comparable runs.
-func (r *ResultRepo) Latest(ctx context.Context, query results.Comparable) (results.Stored, bool, error) {
-	params := db.RunResultLatestParams{
-		Measure: query.Measure, Test: query.Test, Pack: query.Pack, Labels: json.RawMessage(query.Labels),
-	}
-	row, err := r.q.RunResultLatest(ctx, params)
-
-	return one(err, row.Value, row.Pack, row.RecordedAt)
-}
-
-// one maps a single-row answer; no row is "none", not an error.
-func one(err error, value float64, pack string, recorded time.Time) (results.Stored, bool, error) {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return results.Stored{}, false, nil
-	}
-
-	if err != nil {
-		return results.Stored{}, false, infraf("results: %v", err)
-	}
-
-	return results.Stored{Value: value, Pack: pack, RecordedAt: recorded}, true, nil
-}
-
-// numeric reads a percentile as a float; SQL NULL is "none".
-func numeric(value any) (float64, bool, error) {
-	switch number := value.(type) {
-	case float64:
-		return number, true, nil
-	case nil:
-		return 0, false, nil
-	}
-
-	return 0, false, nil
 }
 
 // labelsOf decodes a row's labels; an undecodable value is an empty set

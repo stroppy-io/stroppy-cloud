@@ -1,0 +1,5 @@
+{
+  "title": "Семейство Greenplum",
+  "about": "Greenplum, Greengage, WarehousePG, OpenGPDB и Cloudberry: координатор и сегменты.",
+  "inputs.release": "База данных"
+}

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 // into the tenant's Graphene namespace, the real client starts the run at
 // the fake door, the real interpreter fetches the closure from the real
 // registry door with that token, and the run comes back with its step.
-// publishedPackFixture is a tenant with stroppy/std and a package x
+// publishedPackFixture is a tenant with stroppy/stroppy and a package x
 // published: x records tps and draws its result and row pages. A simulated
 // pack run of it fetches its closure from the real server.
 func publishedPackFixture(t *testing.T) (e *e2e, tok, slug string, release packRelease) {
@@ -35,7 +36,7 @@ func publishedPackFixture(t *testing.T) (e *e2e, tok, slug string, release packR
 
 	root := e.person("root@example.com", "Root")
 	e.member(ten, root, "admin")
-	publishSharedStd(t, e, e.token(root, ten))
+	publishSharedPart(t, e, e.token(root, ten))
 
 	return e, tok, slug, publishFixturePack(t, e, tok, slug)
 }
@@ -49,28 +50,28 @@ func publishFixturePack(t *testing.T, e *e2e, tok, slug string) packRelease {
 	e.graphene.mu.Unlock()
 
 	files := xFiles(t)
-	files["x.star"] = bytes.Replace(files["x.star"], []byte(`role("db", count = 1)`),
+	files["test.star"] = bytes.Replace(files["test.star"], []byte(`role("db", count = 1)`),
 		[]byte(`role("db", count = 3, zone_spread = 3)`), 1)
-	files["x.star"] = bytes.Replace(files["x.star"], []byte("def stand(i, env):"),
+	files["test.star"] = bytes.Replace(files["test.star"], []byte("def stand(i, env):"),
 		[]byte("report = file(\"report\", kind = \"json\", schema = {\"type\": \"object\"})\ndef stand(i, env):"), 1)
-	files["x.star"] = bytes.Replace(files["x.star"], []byte("    ctx.sleep(seconds(0), step = s_run)"),
+	files["test.star"] = bytes.Replace(files["test.star"], []byte("    ctx.sleep(seconds(0), step = s_run)"),
 		[]byte(`    ctx.sleep(seconds(1), step = s_run)
     ctx.record({tps: 42})
     ctx.save(report, {"rows": 42})`), 1)
-	files["x.star"] = bytes.Replace(files["x.star"], []byte("measures = [tps], run = run"),
+	files["test.star"] = bytes.Replace(files["test.star"], []byte("measures = [tps], run = run"),
 		[]byte(`measures = [tps], files = [report], run = run, pages = pages(results = stat(tps.value()), row = grid(
             stat(tps.value()), fmt("stand", subject = cel("'warehouses ' + string(inputs.warehouses)"))))`), 1)
 	// The row of the run table: the result and the stand the engine names
 	// with a CEL expression over the run's inputs.
-	files["x.star"] = bytes.Replace(files["x.star"], []byte("load(\"stroppy/std@v0/stroppy.star\", \"stroppy\")"),
-		[]byte("load(\"stroppy/std@v0/stroppy.star\", \"stroppy\")\nload(\"@source\", \"cel\")\nload(\"@ui\", \"fmt\", \"grid\")\n"), 1)
-	require.True(t, bytes.Contains(files["x.star"], []byte("fmt(\"stand\"")), "the row carries the stand's name")
+	files["test.star"] = bytes.Replace(files["test.star"], []byte("load(\"stroppy/stroppy@v1\", \"progress_of\")"),
+		[]byte("load(\"stroppy/stroppy@v1\", \"progress_of\")\nload(\"@source\", \"cel\")\nload(\"@ui\", \"fmt\", \"grid\")\n"), 1)
+	require.True(t, bytes.Contains(files["test.star"], []byte("fmt(\"stand\"")), "the row carries the stand's name")
 	files["locales/en.json"] = bytes.Replace(files["locales/en.json"], []byte(`"measures.tps":"t"`),
 		[]byte(`"measures.tps":"t","texts.stand":"{subject}","files.report":"Run report"`), 1)
 	files["locales/ru.json"] = bytes.Replace(files["locales/ru.json"], []byte(`"measures.tps":"t"`),
 		[]byte(`"measures.tps":"Измерение","texts.stand":"{subject}","files.report":"Отчёт прогона"`), 1)
 
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
+	files["test.star"] = bytes.ReplaceAll(files["test.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
 	var published, release packRelease
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &published)
 	require.True(t, published.OK, "%+v", published)
@@ -84,20 +85,21 @@ func TestIntegrationPackRunMetadata(t *testing.T) {
 	t.Parallel()
 
 	e, base, tok, payload := packageFaultFixture(t)
+	payload["note"] = "after the kernel update"
 	var receipt runView
 	e.want(e.req(http.MethodPost, base+"/runs", payload, tok), http.StatusCreated, &receipt)
 	requireRecoveredPackage(t, e, base, tok, receipt.ID)
 	path := base + "/runs/" + receipt.ID
 
 	var patched struct {
-		Name   string
 		Notes  string
 		Labels map[string]string
 	}
+	e.want(e.req(http.MethodGet, path, nil, tok), http.StatusOK, &patched)
+	require.Equal(t, "after the kernel update", patched.Notes)
 	e.want(e.req(http.MethodPatch, path, map[string]any{
-		"name": "renamed", "notes": "# hi", "labels": map[string]string{"ci": "1"},
+		"notes": "# hi", "labels": map[string]string{"ci": "1"},
 	}, tok), http.StatusOK, &patched)
-	require.Equal(t, "renamed", patched.Name)
 	require.Equal(t, "# hi", patched.Notes)
 	require.Equal(t, "1", patched.Labels["ci"])
 
@@ -114,7 +116,7 @@ func TestIntegrationPackRunMetadata(t *testing.T) {
 	require.NotEmpty(t, facets.Data)
 	out := e.req(http.MethodGet, path+"/export?format=md", nil, tok)
 	e.want(out, http.StatusOK, nil)
-	require.Contains(t, string(out.Body), "# renamed")
+	require.Contains(t, string(out.Body), "# x")
 
 	e.want(e.req(http.MethodDelete, base+"/favorites/run/"+receipt.ID, nil, tok), http.StatusNoContent, nil)
 	e.want(e.req(http.MethodGet, filtered, nil, tok), http.StatusOK, &list)
@@ -134,7 +136,7 @@ func TestIntegrationPackRun(t *testing.T) {
 		ClosureSHA256 string `json:"closure_sha256"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, release.ClosureSHA256, receipt.ClosureSHA256)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
@@ -151,7 +153,7 @@ func TestIntegrationPackRun(t *testing.T) {
 
 	var result spec.PackResult
 	require.NoError(t, json.Unmarshal(stored.Result, &result))
-	require.Equal(t, slug+"/x@v0/0.1.0/x", result.Test)
+	require.Equal(t, slug+"/x@0.1.0", result.Test)
 	require.Len(t, result.Steps, 1)
 	require.Equal(t, "run", result.Steps[0].Key)
 	require.Nil(t, result.Failure)
@@ -214,10 +216,42 @@ func TestIntegrationPackRun(t *testing.T) {
 	e.want(e.req(http.MethodGet, base+"/runs?sort=measure&measure=unrecorded", nil, tok), http.StatusOK, nil)
 	e.problem(e.req(http.MethodGet, base+"/runs?sort=measure&measure=Bad-Key", nil, tok), http.StatusUnprocessableEntity, "invalid")
 
+	// The test knows the run it had, and the run list narrows to a test.
+	var used struct {
+		Usage struct {
+			Runs    int `json:"runs"`
+			LastRun *struct {
+				ID     string `json:"id"`
+				Status string `json:"status"`
+			} `json:"last_run"`
+		} `json:"usage"`
+	}
+	e.want(e.req(http.MethodGet, base+"/tests/"+slug+"/x", nil, tok), http.StatusOK, &used)
+	require.Equal(t, 1, used.Usage.Runs)
+	require.NotNil(t, used.Usage.LastRun)
+	require.Equal(t, receipt.ID.String(), used.Usage.LastRun.ID)
+	require.Equal(t, "completed", used.Usage.LastRun.Status)
+
+	for query, want := range map[string]int{slug + "/x": 1, slug + "/other": 0} {
+		e.want(e.req(http.MethodGet, base+"/runs?test="+url.QueryEscape(query), nil, tok), http.StatusOK, &byMeasure)
+		require.Len(t, byMeasure.Data, want, query)
+	}
+
+	// A renamed profile is renamed in the runs it launched.
+	var renamed struct{ Name string }
+	e.want(e.req(http.MethodPatch, base+"/providers/"+profileID, map[string]any{"name": "yc-renamed"}, tok), http.StatusOK, &renamed)
+	var named struct {
+		Summary struct {
+			Profile struct{ Name string } `json:"provider_profile"`
+		} `json:"summary"`
+	}
+	e.want(e.req(http.MethodGet, path, nil, tok), http.StatusOK, &named)
+	require.Equal(t, "yc-renamed", named.Summary.Profile.Name)
+
 	// The run table: one surface of many runs in one call — the page once
 	// per pinned test, the frames per run; an id that is no run of this
 	// tenant is unavailable, and the rest of the set stands.
-	address := slug + "/x@v0/0.1.0/x"
+	address := slug + "/x@0.1.0"
 	missing := uuid.NewString()
 	type setRun struct {
 		Frames []struct {
@@ -294,17 +328,10 @@ func TestIntegrationPackRunSavesFile(t *testing.T) {
 	slug := ten.Slug
 	root := e.person("root@example.com", "Root")
 	e.member(ten, root, "admin")
-	std := treeFiles(t, "../../../packs/stroppy/std@v0")
-	first := e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), e.token(root, ten))
-	if first.Status == 200 {
-		var shared packRelease
-		e.want(first, 200, &shared)
-	} else {
-		e.problem(first, 409, "conflict", "pack_already_published")
-	}
+	publishSharedPart(t, e, e.token(root, ten))
 
 	files := xFiles(t)
-	files["x.star"] = []byte(`
+	files["test.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "file")
 load("@source", "cel")
 load("@ui", "pages", "section", "kv", "file_link", "checks", "code")
@@ -318,14 +345,14 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"name": "main", "tps": 42, "warehouses": i.warehouses})
     ctx.record({tps: 42})
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
+x = test("acropack/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
          files = [report], run = run,
          pages = pages(results = section("results", kv(fields = {"tps": report.at("$.tps")}), file_link(file = report),
                                            checks(report.at("$"), ok = cel("tps == 42"), label = "name"), code(report.at("$.name")))))
 `)
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/x\""))
-	files["locales/en.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"report","sections.results":"results"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"отчёт","sections.results":"результаты"}`)
+	files["test.star"] = bytes.ReplaceAll(files["test.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/x\""))
+	files["locales/en.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"report","sections.results":"results"}`)
+	files["locales/ru.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"отчёт","sections.results":"результаты"}`)
 	var res packRelease
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
@@ -336,7 +363,7 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 		ID uuid.UUID `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
 
@@ -417,17 +444,10 @@ func failingPackFixture(t *testing.T) (e *e2e, base, tok, slug, profileID string
 	slug = ten.Slug
 	root := e.person("root@example.com", "Root")
 	e.member(ten, root, "admin")
-	std := treeFiles(t, "../../../packs/stroppy/std@v0")
-	first := e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), e.token(root, ten))
-	if first.Status == 200 {
-		var shared packRelease
-		e.want(first, 200, &shared)
-	} else {
-		e.problem(first, 409, "conflict", "pack_already_published")
-	}
+	publishSharedPart(t, e, e.token(root, ten))
 
 	files := xFiles(t)
-	files["x.star"] = []byte(`
+	files["test.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "file", "failure")
 load("@ui", "pages", "section", "kv")
 warehouses = input.int("warehouses", min = 1, default = 10)
@@ -441,13 +461,13 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"tps": 7, "warehouses": i.warehouses})
     ctx.fail(broken)
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
+x = test("acropack/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
          files = [report], failures = [broken], run = run,
          pages = pages(results = section("results", kv(fields = {"tps": report.at("$.tps")}))))
 `)
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/x\""))
-	files["locales/en.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"report","failures.broken":"broken","sections.results":"results"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"отчёт","failures.broken":"сломан","sections.results":"результаты"}`)
+	files["test.star"] = bytes.ReplaceAll(files["test.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/x\""))
+	files["locales/en.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"report","failures.broken":"broken","sections.results":"results"}`)
+	files["locales/ru.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"отчёт","failures.broken":"сломан","sections.results":"результаты"}`)
 	var res packRelease
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
@@ -466,7 +486,7 @@ func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
 		ID uuid.UUID `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "failed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
 
@@ -537,7 +557,7 @@ func TestIntegrationPackRunBesideWorkers(t *testing.T) {
 			ClosureSHA256 string `json:"closure_sha256"`
 		}
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": warehouses}, "provider_profile_id": profileID, "bind": fixtureBind(),
+			"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": warehouses}, "provider_profile_id": profileID, "bind": fixtureBind(),
 		}, tok), http.StatusCreated, &receipt)
 		require.Equal(t, release.ClosureSHA256, receipt.ClosureSHA256)
 

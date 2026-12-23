@@ -16,7 +16,7 @@ import { getAppTheme } from '@/styles/theme'
 import { boardState } from './board-state'
 
 // The rating for an <iframe> elsewhere (stroppy.io): no chrome, the host
-// picks the theme, the package line and how many rows; every row and the
+// picks the theme, the test and how many rows; every row and the
 // footer open Stroppy Cloud in a new tab. With filters=1 it is the whole
 // public leaderboard with its filters in the frame's URL. The frame tells
 // its page its height and takes theme changes by postMessage
@@ -89,21 +89,19 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
 })
 
-// The compact widget: one package line, `limit` rows, the measure the line's
-// rank compares. The line is `pack` (stroppy/<name>) or the first one rated.
+// The compact widget: one test, `limit` rows, the measure its
+// rank compares. The test is `test` or the first one rated.
 function Rows({ search, onReady }: { search: EmbedSearch; onReady: () => void }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const rated = useQuery(ratingQueries.publicRated(search.period))
   const off = rated.isError && isApiError(rated.error) && rated.error.status === 404
-  const lines = rated.data?.data ?? []
-  const name = search.pack ? search.pack.replace(/^stroppy\//, '') : lines[0]?.name
+  const name = search.test ?? rated.data?.data[0]?.name
   const rating = useInfiniteQuery({
     ...ratingQueries.public({
       name: name ?? '',
       period: search.period,
       origin: search.origin,
-      test: search.test,
       rank: search.rank,
     }),
     enabled: !off && !!name,
@@ -114,10 +112,10 @@ function Rows({ search, onReady }: { search: EmbedSearch; onReady: () => void })
     if (settled) onReady()
   }, [settled, onReady])
   const rows = (rating.data?.pages.flatMap((page) => page.data) ?? []).slice(0, search.limit)
-  const texts = usePublicPackTexts(rows.map((row) => row.pack))
+  const texts = usePublicPackTexts(rows.map((row) => row.test))
   const origin = window.location.origin
   const full = new URL('/leaderboard', origin)
-  if (name) full.searchParams.set('pack', `stroppy/${name}`)
+  if (name) full.searchParams.set('test', name)
   if (search.period !== '30d') full.searchParams.set('period', search.period)
 
   if (off) return <EmptyState variant="not-found" message={t('landing.rating.off')} />
@@ -126,14 +124,14 @@ function Rows({ search, onReady }: { search: EmbedSearch; onReady: () => void })
     return <EmptyState variant="not-found" message={t('landing.rating.unavailable')} />
   if (rows.length === 0)
     return <EmptyState variant="not-found" message={t('landing.rating.noEntries')} />
-  const measure = texts.get(rows[0]?.pack ?? '')?.get(`measures.${rows[0].measure}`)
+  const measure = texts.get(rows[0]?.test ?? '')?.get(`measures.${rows[0].measure}`)
   return (
     <>
       <div className={styles.head}>{measure ?? t('landing.rating.metric')}</div>
       <div className={styles.rows}>
         {rows.map((row) => (
           <a
-            key={row.pack}
+            key={row.test}
             className={styles.row}
             href={full.toString()}
             target="_blank"

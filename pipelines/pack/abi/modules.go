@@ -168,7 +168,8 @@ func Modules() []*Module {
 	return []*Module{
 		{
 			Name: ModPack,
-			Doc:  "The package manifest: pack.star calls pack(...) once.",
+			Doc: "The package manifest: pack.star calls pack(...) once. A package is one part a test is built of; it " +
+				"declares no test, and a load by its name opens the file named after it.",
 			Builtins: []*Builtin{
 				{
 					Name: "pack", Module: ModPack,
@@ -178,9 +179,7 @@ func Modules() []*Module {
 						req("abi", typ.int, "Minimal core ABI the package needs; the core only adds, so older runs."),
 						opt("deps", Dict(typ.str, typ.str), "{}",
 							"Minimal versions of dependencies, owner/name@vN -> X.Y.Z (an rc only when named)."),
-						req("exports", typ.strL, "Files that may export a test(...); other files are loaded by path."),
 						opt("locales", typ.str, "None", "Directory with en.json and ru.json; required when the package has texts."),
-						opt("description", typ.str, "None", "Package description key or text for the registry."),
 					},
 					Result: Ref(TManifest),
 					Doc:    "Declares the package; exactly one call per pack.star.",
@@ -197,7 +196,8 @@ func Modules() []*Module {
 				{
 					Name: "test", Module: ModTest,
 					Params: []Param{
-						req("key", typ.str, "Test key: the address owner/name@vN/<key>; texts tests.<key>."),
+						req("name", typ.str, "Test address owner/name, a literal: stroppy/tpcc, acme/checkout. Texts: title, about."),
+						req("version", typ.str, "Semver X.Y.Z, a literal; work in progress is X.Y.Z-rc.N."),
 						req("inputs", List(typ.input()), "The launch form; in code i.<key>."),
 						req("stand", fnT([]*Type{typ.i, typ.env}, typ.decl),
 							"Declares machines, services and resources: stand(i, env) -> list."),
@@ -224,7 +224,8 @@ func Modules() []*Module {
 								"the inputs that answers one. A plain name goes over the value of the first system input. "+
 								"None: that input names the system itself."),
 					},
-					Result: Ref(TTest), Doc: "The only export the core reads; the key is unique in the package.",
+					Result: Ref(TTest), Doc: "The test: test.star calls it once. The packages it loads are its parts, " +
+						"pinned to exact versions when the test is published.",
 				},
 				{
 					Name: "step", Module: ModTest,

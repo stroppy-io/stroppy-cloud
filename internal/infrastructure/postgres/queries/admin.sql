@@ -74,7 +74,7 @@ LIMIT @lim OFFSET @off;
 UPDATE profiles SET is_platform_admin = @is_platform_admin, updated_at = now() WHERE id = @id;
 
 -- name: AdminRuns :many
-SELECT r.id, r.tenant_id, r.name, r.status, r.phase, r.status_reason, r.trigger, r.suite_run_id, r.cell_id, r.schedule_id, r.parent_run_id, r.test_id, r.test_name, r.author_id,
+SELECT r.id, r.tenant_id, r.status, r.phase, r.status_reason, r.trigger, r.suite_run_id, r.cell_id, r.schedule_id, r.parent_run_id, r.test_id, r.test_name, r.author_id,
        r.snapshot, r.run_spec, r.summary, r.result, r.runtime_state, r.last_event_id, r.rating_tenant, r.rating_global, r.keep, r.keep_until, r.stand_kept, r.notes, r.labels,
        r.graphene_namespace, r.graphene_run_id, r.pipeline_revision, r.tps, r.duration_seconds, r.created_at, r.started_at, r.finished_at, r.updated_at, r.deleted_at, r.admitted_at, r.queue,
        t.slug AS tenant_slug, t.name AS tenant_name
@@ -87,8 +87,8 @@ ORDER BY
   CASE WHEN @sort_key::text = 'default' THEN r.status IN ('pending', 'running', 'cancelling') END DESC,
   CASE WHEN @sort_key::text = 'tenant' AND NOT @desc::boolean THEN t.slug END ASC,
   CASE WHEN @sort_key::text = 'tenant' AND @desc::boolean THEN t.slug END DESC,
-  CASE WHEN @sort_key::text = 'name' AND NOT @desc::boolean THEN r.name END ASC,
-  CASE WHEN @sort_key::text = 'name' AND @desc::boolean THEN r.name END DESC,
+  CASE WHEN @sort_key::text = 'test' AND NOT @desc::boolean THEN r.test_name END ASC,
+  CASE WHEN @sort_key::text = 'test' AND @desc::boolean THEN r.test_name END DESC,
   CASE WHEN @sort_key::text = 'status' AND NOT @desc::boolean THEN r.status END ASC,
   CASE WHEN @sort_key::text = 'status' AND @desc::boolean THEN r.status END DESC,
   CASE WHEN @sort_key::text = 'trigger' AND NOT @desc::boolean THEN r.trigger END ASC,

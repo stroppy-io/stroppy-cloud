@@ -6,6 +6,7 @@ import { PageHeader, type TabDef } from '@app/PageHeader'
 import { RelativeTime } from '@components/RelativeTime'
 import { RunProgress } from '@components/runs/RunProgress'
 import { StatusBadge } from '@components/StatusBadge'
+import { UserLabel } from '@components/UserAvatar'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Alert, Icon, LoadingPlaceholder, Stack, Text, Tooltip, useStyles2 } from '@grafana/ui'
@@ -14,6 +15,7 @@ import { queueText } from '@helpers/queue'
 import { isTerminal } from '@helpers/run-status'
 import { formatDateTime } from '@helpers/time'
 import { useRun } from '@hooks/useRun'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useTenant } from '@hooks/useTenant'
 import { useSearch } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -56,6 +58,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const { slug } = useTenant()
+  const runTitle = useRunTitle()
   const q = useRun(slug, id)
   const run = q.data
   const params = { slug, id }
@@ -160,9 +163,9 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       <PageHeader
         breadcrumbs={[
           { label: t('runs.title'), to: '/t/$slug/runs', params: { slug } },
-          { label: run.name },
+          { label: runTitle(run) },
         ]}
-        title={run.name}
+        title={runTitle(run)}
         badge={
           <Stack gap={1} alignItems="center">
             <StatusBadge status={run.status} />
@@ -212,8 +215,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
                 </span>
               )}
               <span className={styles.metaItem}>
-                <Icon name="user" size="sm" />
-                {run.author.display_name}
+                <UserLabel user={run.author} />
               </span>
               <span className={styles.metaItem}>
                 <Icon name="clock-nine" size="sm" />
@@ -246,7 +248,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
             {/* A stand operation reports no phases: its overview says how far it got. */}
             {!isTerminal(run.status) && !run.queue && !run.stand_op && (
               <div className={styles.progress}>
-                <RunProgress run={run} />
+                <RunProgress slug={slug} run={run} />
               </div>
             )}
             {run.status_reason && (run.status === 'failed' || run.status === 'cancelled') && (

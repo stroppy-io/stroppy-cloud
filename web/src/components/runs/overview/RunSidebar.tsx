@@ -8,6 +8,7 @@ import { KeyValueList } from '@components/KeyValueList'
 import type { PageTabs } from '@components/pack-pages/layout'
 import { PackRunPage } from '@components/runs/detail/PackRunPage'
 import { TagsEditor } from '@components/TagsEditor'
+import { TestLink } from '@components/tests/TestLink'
 import { UserLabel } from '@components/UserAvatar'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -64,8 +65,8 @@ export function RunSidebar({
   const rankedTest = rankedPackageTest(run)
   // A run launched without a profile carries the nil id: no provider.
   const providerName =
-    snap.provider_profile.name ||
     s?.provider_profile?.name ||
+    snap.provider_profile.name ||
     (snap.provider_profile.id === nilId ? undefined : snap.provider_profile.id)
   // A stand operation works on machines the stand already has: no provider
   // stands behind it, no stand is kept after it, and it measures nothing to
@@ -102,7 +103,9 @@ export function RunSidebar({
       <KeyValueList
         title={t('runs.overview.snapshot.title')}
         items={[
-          ...(run.pack ? [{ label: t('runs.packTest'), value: run.pack.test }] : []),
+          ...(run.pack
+            ? [{ label: t('runs.card.test'), value: <TestLink slug={slug} test={run.pack.test} /> }]
+            : []),
           ...provider,
           ...(run.stand_op
             ? []

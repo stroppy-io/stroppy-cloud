@@ -217,9 +217,9 @@ components:
     SharedRun:
       type: object
       description: Allowlisted projection of a run — never carries secrets.
-      required: [name, status, summary, timeline]
+      required: [title, status, summary, timeline]
       properties:
-        name: { type: string }
+        title: { $ref: '#/components/schemas/PackWords' }
         status: { $ref: '#/components/schemas/RunStatus' }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }

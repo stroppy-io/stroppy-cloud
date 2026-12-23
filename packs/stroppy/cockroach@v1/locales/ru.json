@@ -1,0 +1,9 @@
+{
+  "title": "CockroachDB",
+  "about": "Один узел или кластер.",
+  "inputs.version": "Версия",
+  "metrics.crdb_cpu": "Загрузка процессора, %",
+  "metrics.crdb_latency": "Задержка операторов, 95-й перцентиль, секунды",
+  "metrics.crdb_statements": "Операторов в секунду по видам",
+  "metrics.crdb_transactions": "Транзакций в секунду по исходам"
+}

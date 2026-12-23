@@ -237,7 +237,7 @@ func (s *Service) RunNow(ctx context.Context, actor auth.Actor, tenantID, id uui
 // fire launches the target and records the outcome (history + last run).
 func (s *Service) fire(ctx context.Context, actor auth.Actor, entry *Schedule, key string) RunRef {
 	opts := run.PackLaunchOptions{
-		Name: entry.Overrides.Name, ProfileID: entry.Overrides.ProviderProfileID, Keep: entry.Overrides.Keep,
+		Note: entry.Overrides.Note, ProfileID: entry.Overrides.ProviderProfileID, Keep: entry.Overrides.Keep,
 		Trigger: run.TriggerSchedule, ScheduleID: &entry.ID,
 	}
 	ref, err := s.launcher.LaunchPackTarget(ctx, actor, entry.TenantID, entry.TargetKind, entry.TargetID, opts, key)

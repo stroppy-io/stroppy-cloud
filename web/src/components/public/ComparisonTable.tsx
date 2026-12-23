@@ -1,4 +1,5 @@
 import type { Comparison } from '@api/types'
+import { compareLabels } from '@components/pack-pages/compare-model'
 import {
   ReportSection,
   SimpleTable,
@@ -13,6 +14,7 @@ import { Badge, Text, useStyles2 } from '@grafana/ui'
 import { formatComparisonDelta } from '@helpers/comparison'
 import { formatDuration, formatMetric, unitText } from '@helpers/format'
 import { formatDate } from '@helpers/time'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useTranslation } from 'react-i18next'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -44,6 +46,14 @@ export function ComparisonTable({
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const rs = useReportStyles()
+  const runTitle = useRunTitle()
+  // Two runs of one test are told apart by a number.
+  const titles = compareLabels(
+    comparison.columns.map((c) => ({
+      run_id: c.run_id,
+      name: runTitle({ id: c.run_id, pack: c.pack }),
+    }))
+  )
   const baseId = comparison.baseline_run_id ?? comparison.columns[0]?.run_id
   return (
     <ReportSection
@@ -59,7 +69,7 @@ export function ComparisonTable({
             {comparison.columns.map((c) => (
               <th key={c.run_id} className={cx('num', styles.col)}>
                 <div className={styles.colName}>
-                  {c.name ?? c.run_id}{' '}
+                  {titles.get(c.run_id)}{' '}
                   {c.run_id === baseId && (
                     <Badge text={t('public.comparison.baseline')} color="blue" />
                   )}
@@ -99,7 +109,7 @@ export function ComparisonTable({
               {comparison.columns
                 .filter((c) => c.run_id !== baseId)
                 .map((c) => (
-                  <th key={c.run_id}>{c.name ?? c.run_id}</th>
+                  <th key={c.run_id}>{titles.get(c.run_id)}</th>
                 ))}
             </tr>
           </thead>

@@ -112,7 +112,6 @@ func (s *AdminListRunsOK) SetMeta(val PageMeta) {
 // Merged schema.
 type AdminListRunsOKDataItem struct {
 	ID     uuid.UUID `json:"id"`
-	Name   string    `json:"name"`
 	Status RunStatus `json:"status"`
 	Phase  RunPhase  `json:"phase"`
 	// Failure/cancel reason.
@@ -147,11 +146,6 @@ type AdminListRunsOKDataItem struct {
 // GetID returns the value of ID.
 func (s *AdminListRunsOKDataItem) GetID() uuid.UUID {
 	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *AdminListRunsOKDataItem) GetName() string {
-	return s.Name
 }
 
 // GetStatus returns the value of Status.
@@ -287,11 +281,6 @@ func (s *AdminListRunsOKDataItem) GetTenant() OptRef {
 // SetID sets the value of ID.
 func (s *AdminListRunsOKDataItem) SetID(val uuid.UUID) {
 	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *AdminListRunsOKDataItem) SetName(val string) {
-	s.Name = val
 }
 
 // SetStatus sets the value of Status.
@@ -527,7 +516,7 @@ const (
 	AdminListRunsSortFinishedAt AdminListRunsSort = "finished_at"
 	AdminListRunsSortDuration   AdminListRunsSort = "duration"
 	AdminListRunsSortStatus     AdminListRunsSort = "status"
-	AdminListRunsSortName       AdminListRunsSort = "name"
+	AdminListRunsSortTest       AdminListRunsSort = "test"
 	AdminListRunsSortProvider   AdminListRunsSort = "provider"
 	AdminListRunsSortTrigger    AdminListRunsSort = "trigger"
 	AdminListRunsSortAuthor     AdminListRunsSort = "author"
@@ -544,7 +533,7 @@ func (AdminListRunsSort) AllValues() []AdminListRunsSort {
 		AdminListRunsSortFinishedAt,
 		AdminListRunsSortDuration,
 		AdminListRunsSortStatus,
-		AdminListRunsSortName,
+		AdminListRunsSortTest,
 		AdminListRunsSortProvider,
 		AdminListRunsSortTrigger,
 		AdminListRunsSortAuthor,
@@ -567,7 +556,7 @@ func (s AdminListRunsSort) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case AdminListRunsSortStatus:
 		return []byte(s), nil
-	case AdminListRunsSortName:
+	case AdminListRunsSortTest:
 		return []byte(s), nil
 	case AdminListRunsSortProvider:
 		return []byte(s), nil
@@ -604,8 +593,8 @@ func (s *AdminListRunsSort) UnmarshalText(data []byte) error {
 	case AdminListRunsSortStatus:
 		*s = AdminListRunsSortStatus
 		return nil
-	case AdminListRunsSortName:
-		*s = AdminListRunsSortName
+	case AdminListRunsSortTest:
+		*s = AdminListRunsSortTest
 		return nil
 	case AdminListRunsSortProvider:
 		*s = AdminListRunsSortProvider
@@ -3456,7 +3445,6 @@ func (s *Comparison) SetSpecDiff(val ComparisonSpecDiff) {
 
 type ComparisonColumnsItem struct {
 	RunID     uuid.UUID                       `json:"run_id"`
-	Name      OptString                       `json:"name"`
 	Status    OptRunStatus                    `json:"status"`
 	Summary   OptRunSummary                   `json:"summary"`
 	Pack      OptPackRunPin                   `json:"pack"`
@@ -3468,11 +3456,6 @@ type ComparisonColumnsItem struct {
 // GetRunID returns the value of RunID.
 func (s *ComparisonColumnsItem) GetRunID() uuid.UUID {
 	return s.RunID
-}
-
-// GetName returns the value of Name.
-func (s *ComparisonColumnsItem) GetName() OptString {
-	return s.Name
 }
 
 // GetStatus returns the value of Status.
@@ -3508,11 +3491,6 @@ func (s *ComparisonColumnsItem) GetVerdict() OptComparisonColumnsItemVerdict {
 // SetRunID sets the value of RunID.
 func (s *ComparisonColumnsItem) SetRunID(val uuid.UUID) {
 	s.RunID = val
-}
-
-// SetName sets the value of Name.
-func (s *ComparisonColumnsItem) SetName(val OptString) {
-	s.Name = val
 }
 
 // SetStatus sets the value of Status.
@@ -4189,6 +4167,7 @@ const (
 	ErrorReasonOwnerRoleByTransferOnly             ErrorReason = "owner_role_by_transfer_only"
 	ErrorReasonPackAbiUnsupported                  ErrorReason = "pack_abi_unsupported"
 	ErrorReasonPackAlreadyPublished                ErrorReason = "pack_already_published"
+	ErrorReasonPackKindChanged                     ErrorReason = "pack_kind_changed"
 	ErrorReasonPackNotFound                        ErrorReason = "pack_not_found"
 	ErrorReasonPackNotResolvable                   ErrorReason = "pack_not_resolvable"
 	ErrorReasonIdempotencyKeyRequired              ErrorReason = "idempotency_key_required"
@@ -4429,6 +4408,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonOwnerRoleByTransferOnly,
 		ErrorReasonPackAbiUnsupported,
 		ErrorReasonPackAlreadyPublished,
+		ErrorReasonPackKindChanged,
 		ErrorReasonPackNotFound,
 		ErrorReasonPackNotResolvable,
 		ErrorReasonIdempotencyKeyRequired,
@@ -4741,6 +4721,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackAbiUnsupported:
 		return []byte(s), nil
 	case ErrorReasonPackAlreadyPublished:
+		return []byte(s), nil
+	case ErrorReasonPackKindChanged:
 		return []byte(s), nil
 	case ErrorReasonPackNotFound:
 		return []byte(s), nil
@@ -5292,6 +5274,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonPackAlreadyPublished:
 		*s = ErrorReasonPackAlreadyPublished
 		return nil
+	case ErrorReasonPackKindChanged:
+		*s = ErrorReasonPackKindChanged
+		return nil
 	case ErrorReasonPackNotFound:
 		*s = ErrorReasonPackNotFound
 		return nil
@@ -5790,9 +5775,7 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 type Example struct {
 	ID  ExampleId  `json:"id"`
 	Use ExampleUse `json:"use"`
-	// Owner/name: the package the example runs a test of.
-	Pack string `json:"pack"`
-	// Owner/name@vN/key: the major line tracks the stable releases of the package.
+	// Owner/name@vN: the major line tracks the stable releases of the test.
 	Test string `json:"test"`
 	// What the example launches the test with; an input left out takes its default.
 	Inputs OptExampleInputs `json:"inputs"`
@@ -5806,11 +5789,6 @@ func (s *Example) GetID() ExampleId {
 // GetUse returns the value of Use.
 func (s *Example) GetUse() ExampleUse {
 	return s.Use
-}
-
-// GetPack returns the value of Pack.
-func (s *Example) GetPack() string {
-	return s.Pack
 }
 
 // GetTest returns the value of Test.
@@ -5831,11 +5809,6 @@ func (s *Example) SetID(val ExampleId) {
 // SetUse sets the value of Use.
 func (s *Example) SetUse(val ExampleUse) {
 	s.Use = val
-}
-
-// SetPack sets the value of Pack.
-func (s *Example) SetPack(val string) {
-	s.Pack = val
 }
 
 // SetTest sets the value of Test.
@@ -6565,34 +6538,34 @@ func (s *GetPackTextsLang) UnmarshalText(data []byte) error {
 	}
 }
 
-type GetPublicPackTextsOK struct {
-	Texts GetPublicPackTextsOKTexts `json:"texts"`
+type GetPublicTestTextsOK struct {
+	Texts GetPublicTestTextsOKTexts `json:"texts"`
 }
 
 // GetTexts returns the value of Texts.
-func (s *GetPublicPackTextsOK) GetTexts() GetPublicPackTextsOKTexts {
+func (s *GetPublicTestTextsOK) GetTexts() GetPublicTestTextsOKTexts {
 	return s.Texts
 }
 
 // SetTexts sets the value of Texts.
-func (s *GetPublicPackTextsOK) SetTexts(val GetPublicPackTextsOKTexts) {
+func (s *GetPublicTestTextsOK) SetTexts(val GetPublicTestTextsOKTexts) {
 	s.Texts = val
 }
 
-type GetPublicPackTextsOKTexts map[string]GetPublicPackTextsOKTextsItem
+type GetPublicTestTextsOKTexts map[string]GetPublicTestTextsOKTextsItem
 
-func (s *GetPublicPackTextsOKTexts) init() GetPublicPackTextsOKTexts {
+func (s *GetPublicTestTextsOKTexts) init() GetPublicTestTextsOKTexts {
 	m := *s
 	if m == nil {
-		m = map[string]GetPublicPackTextsOKTextsItem{}
+		m = map[string]GetPublicTestTextsOKTextsItem{}
 		*s = m
 	}
 	return m
 }
 
-type GetPublicPackTextsOKTextsItem map[string]string
+type GetPublicTestTextsOKTextsItem map[string]string
 
-func (s *GetPublicPackTextsOKTextsItem) init() GetPublicPackTextsOKTextsItem {
+func (s *GetPublicTestTextsOKTextsItem) init() GetPublicTestTextsOKTextsItem {
 	m := *s
 	if m == nil {
 		m = map[string]string{}
@@ -7338,17 +7311,17 @@ func (s *ListProviderProfilesOK) SetData(val []ProviderProfile) {
 	s.Data = val
 }
 
-type ListPublicRatedPacksOK struct {
-	Data []PublicRatedPack `json:"data"`
+type ListPublicRatedTestsOK struct {
+	Data []PublicRatedTest `json:"data"`
 }
 
 // GetData returns the value of Data.
-func (s *ListPublicRatedPacksOK) GetData() []PublicRatedPack {
+func (s *ListPublicRatedTestsOK) GetData() []PublicRatedTest {
 	return s.Data
 }
 
 // SetData sets the value of Data.
-func (s *ListPublicRatedPacksOK) SetData(val []PublicRatedPack) {
+func (s *ListPublicRatedTestsOK) SetData(val []PublicRatedTest) {
 	s.Data = val
 }
 
@@ -7520,7 +7493,7 @@ const (
 	ListRunsSortFinishedAt ListRunsSort = "finished_at"
 	ListRunsSortDuration   ListRunsSort = "duration"
 	ListRunsSortStatus     ListRunsSort = "status"
-	ListRunsSortName       ListRunsSort = "name"
+	ListRunsSortTest       ListRunsSort = "test"
 	ListRunsSortProvider   ListRunsSort = "provider"
 	ListRunsSortTrigger    ListRunsSort = "trigger"
 	ListRunsSortAuthor     ListRunsSort = "author"
@@ -7537,7 +7510,7 @@ func (ListRunsSort) AllValues() []ListRunsSort {
 		ListRunsSortFinishedAt,
 		ListRunsSortDuration,
 		ListRunsSortStatus,
-		ListRunsSortName,
+		ListRunsSortTest,
 		ListRunsSortProvider,
 		ListRunsSortTrigger,
 		ListRunsSortAuthor,
@@ -7560,7 +7533,7 @@ func (s ListRunsSort) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ListRunsSortStatus:
 		return []byte(s), nil
-	case ListRunsSortName:
+	case ListRunsSortTest:
 		return []byte(s), nil
 	case ListRunsSortProvider:
 		return []byte(s), nil
@@ -7597,8 +7570,8 @@ func (s *ListRunsSort) UnmarshalText(data []byte) error {
 	case ListRunsSortStatus:
 		*s = ListRunsSortStatus
 		return nil
-	case ListRunsSortName:
-		*s = ListRunsSortName
+	case ListRunsSortTest:
+		*s = ListRunsSortTest
 		return nil
 	case ListRunsSortProvider:
 		*s = ListRunsSortProvider
@@ -7969,6 +7942,20 @@ func (s *ListTenantTokensOK) GetData() []ApiToken {
 
 // SetData sets the value of Data.
 func (s *ListTenantTokensOK) SetData(val []ApiToken) {
+	s.Data = val
+}
+
+type ListTestsOK struct {
+	Data []TestEntry `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ListTestsOK) GetData() []TestEntry {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ListTestsOK) SetData(val []TestEntry) {
 	s.Data = val
 }
 
@@ -11253,6 +11240,52 @@ func (o OptPackFrameBatchStatus) Or(d PackFrameBatchStatus) PackFrameBatchStatus
 	return d
 }
 
+// NewOptPackKind returns new OptPackKind with value set to v.
+func NewOptPackKind(v PackKind) OptPackKind {
+	return OptPackKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackKind is optional PackKind.
+type OptPackKind struct {
+	Value PackKind
+	Set   bool
+}
+
+// IsSet returns true if OptPackKind was set.
+func (o OptPackKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackKind) Reset() {
+	var v PackKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackKind) SetTo(v PackKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackKind) Get() (v PackKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackKind) Or(d PackKind) PackKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackMachineFacts returns new OptPackMachineFacts with value set to v.
 func NewOptPackMachineFacts(v PackMachineFacts) OptPackMachineFacts {
 	return OptPackMachineFacts{
@@ -12403,6 +12436,52 @@ func (o OptPackRunCard) Or(d PackRunCard) PackRunCard {
 	return d
 }
 
+// NewOptPackRunCardLive returns new OptPackRunCardLive with value set to v.
+func NewOptPackRunCardLive(v PackRunCardLive) OptPackRunCardLive {
+	return OptPackRunCardLive{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunCardLive is optional PackRunCardLive.
+type OptPackRunCardLive struct {
+	Value PackRunCardLive
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunCardLive was set.
+func (o OptPackRunCardLive) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunCardLive) Reset() {
+	var v PackRunCardLive
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunCardLive) SetTo(v PackRunCardLive) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunCardLive) Get() (v PackRunCardLive, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunCardLive) Or(d PackRunCardLive) PackRunCardLive {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackRunCardPrevious returns new OptPackRunCardPrevious with value set to v.
 func NewOptPackRunCardPrevious(v PackRunCardPrevious) OptPackRunCardPrevious {
 	return OptPackRunCardPrevious{
@@ -13133,6 +13212,52 @@ func (o OptPackSourceLabels) Get() (v PackSourceLabels, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackSourceLabels) Or(d PackSourceLabels) PackSourceLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackTestManifest returns new OptPackTestManifest with value set to v.
+func NewOptPackTestManifest(v PackTestManifest) OptPackTestManifest {
+	return OptPackTestManifest{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackTestManifest is optional PackTestManifest.
+type OptPackTestManifest struct {
+	Value PackTestManifest
+	Set   bool
+}
+
+// IsSet returns true if OptPackTestManifest was set.
+func (o OptPackTestManifest) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackTestManifest) Reset() {
+	var v PackTestManifest
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackTestManifest) SetTo(v PackTestManifest) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackTestManifest) Get() (v PackTestManifest, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackTestManifest) Or(d PackTestManifest) PackTestManifest {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15577,6 +15702,52 @@ func (o OptTenantRole) Or(d TenantRole) TenantRole {
 	return d
 }
 
+// NewOptTestUsageLastRun returns new OptTestUsageLastRun with value set to v.
+func NewOptTestUsageLastRun(v TestUsageLastRun) OptTestUsageLastRun {
+	return OptTestUsageLastRun{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTestUsageLastRun is optional TestUsageLastRun.
+type OptTestUsageLastRun struct {
+	Value TestUsageLastRun
+	Set   bool
+}
+
+// IsSet returns true if OptTestUsageLastRun was set.
+func (o OptTestUsageLastRun) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTestUsageLastRun) Reset() {
+	var v TestUsageLastRun
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTestUsageLastRun) SetTo(v TestUsageLastRun) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTestUsageLastRun) Get() (v TestUsageLastRun, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTestUsageLastRun) Or(d TestUsageLastRun) TestUsageLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTraceSourcePosition returns new OptTraceSourcePosition with value set to v.
 func NewOptTraceSourcePosition(v TraceSourcePosition) OptTraceSourcePosition {
 	return OptTraceSourcePosition{
@@ -16465,7 +16636,6 @@ const (
 	PackCheckCodeFieldUnknown        PackCheckCode = "field_unknown"
 	PackCheckCodeEvaluationFailed    PackCheckCode = "evaluation_failed"
 	PackCheckCodeTestFailed          PackCheckCode = "test_failed"
-	PackCheckCodeNoTest              PackCheckCode = "no_test"
 	PackCheckCodeLocaleInvalid       PackCheckCode = "locale_invalid"
 	PackCheckCodeLocaleKeyUnused     PackCheckCode = "locale_key_unused"
 	PackCheckCodeTLSGroupWithoutNode PackCheckCode = "tls_group_without_node"
@@ -16487,7 +16657,6 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeFieldUnknown,
 		PackCheckCodeEvaluationFailed,
 		PackCheckCodeTestFailed,
-		PackCheckCodeNoTest,
 		PackCheckCodeLocaleInvalid,
 		PackCheckCodeLocaleKeyUnused,
 		PackCheckCodeTLSGroupWithoutNode,
@@ -16521,8 +16690,6 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeEvaluationFailed:
 		return []byte(s), nil
 	case PackCheckCodeTestFailed:
-		return []byte(s), nil
-	case PackCheckCodeNoTest:
 		return []byte(s), nil
 	case PackCheckCodeLocaleInvalid:
 		return []byte(s), nil
@@ -16576,9 +16743,6 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 	case PackCheckCodeTestFailed:
 		*s = PackCheckCodeTestFailed
 		return nil
-	case PackCheckCodeNoTest:
-		*s = PackCheckCodeNoTest
-		return nil
 	case PackCheckCodeLocaleInvalid:
 		*s = PackCheckCodeLocaleInvalid
 		return nil
@@ -16625,7 +16789,7 @@ func (s *PackCheckOutcome) SetOk(val OptBool) {
 
 // Ref: #/components/schemas/PackCheckRequest
 type PackCheckRequest struct {
-	// Every file of the package by path, pack.star included, as the editor holds them.
+	// Every file by path, pack.star or test.star included, as the editor holds them.
 	Files PackCheckRequestFiles `json:"files"`
 	// Also run the *_test.star; slower.
 	RunTests OptBool `json:"run_tests"`
@@ -16664,7 +16828,7 @@ func (s *PackCheckRequest) SetTests(val []string) {
 	s.Tests = val
 }
 
-// Every file of the package by path, pack.star included, as the editor holds them.
+// Every file by path, pack.star or test.star included, as the editor holds them.
 type PackCheckRequestFiles map[string]PackPublishFile
 
 func (s *PackCheckRequestFiles) init() PackCheckRequestFiles {
@@ -17521,6 +17685,50 @@ func (s *PackKeyed) SetParams(val []string) {
 	s.Params = val
 }
 
+// What a published name is — a package, the part tests are assembled from, or a test, what a run
+// runs.
+// Ref: #/components/schemas/PackKind
+type PackKind string
+
+const (
+	PackKindPackage PackKind = "package"
+	PackKindTest    PackKind = "test"
+)
+
+// AllValues returns all PackKind values.
+func (PackKind) AllValues() []PackKind {
+	return []PackKind{
+		PackKindPackage,
+		PackKindTest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PackKindPackage:
+		return []byte(s), nil
+	case PackKindTest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackKind) UnmarshalText(data []byte) error {
+	switch PackKind(data) {
+	case PackKindPackage:
+		*s = PackKindPackage
+		return nil
+	case PackKindTest:
+		*s = PackKindTest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // A machine's identity as its agent reports it (design §10.4): what the stand's fingerprint is
 // built of.
 // Ref: #/components/schemas/PackMachineFacts
@@ -17713,15 +17921,19 @@ func (s *PackMachineOrderDisks) init() PackMachineOrderDisks {
 
 // Ref: #/components/schemas/PackManifest
 type PackManifest struct {
+	Kind PackKind `json:"kind"`
 	// Owner/name.
 	Name    string `json:"name"`
 	Version string `json:"version"`
 	Abi     int    `json:"abi"`
-	// Owner/name@vN -> minimal version.
-	Deps        PackManifestDeps `json:"deps"`
-	Exports     []string         `json:"exports"`
-	Locales     OptString        `json:"locales"`
-	Description OptString        `json:"description"`
+	// Owner/name@vN -> the minimal version of a package; the version a test pinned.
+	Deps    PackManifestDeps `json:"deps"`
+	Locales OptString        `json:"locales"`
+}
+
+// GetKind returns the value of Kind.
+func (s *PackManifest) GetKind() PackKind {
+	return s.Kind
 }
 
 // GetName returns the value of Name.
@@ -17744,19 +17956,14 @@ func (s *PackManifest) GetDeps() PackManifestDeps {
 	return s.Deps
 }
 
-// GetExports returns the value of Exports.
-func (s *PackManifest) GetExports() []string {
-	return s.Exports
-}
-
 // GetLocales returns the value of Locales.
 func (s *PackManifest) GetLocales() OptString {
 	return s.Locales
 }
 
-// GetDescription returns the value of Description.
-func (s *PackManifest) GetDescription() OptString {
-	return s.Description
+// SetKind sets the value of Kind.
+func (s *PackManifest) SetKind(val PackKind) {
+	s.Kind = val
 }
 
 // SetName sets the value of Name.
@@ -17779,22 +17986,12 @@ func (s *PackManifest) SetDeps(val PackManifestDeps) {
 	s.Deps = val
 }
 
-// SetExports sets the value of Exports.
-func (s *PackManifest) SetExports(val []string) {
-	s.Exports = val
-}
-
 // SetLocales sets the value of Locales.
 func (s *PackManifest) SetLocales(val OptString) {
 	s.Locales = val
 }
 
-// SetDescription sets the value of Description.
-func (s *PackManifest) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// Owner/name@vN -> minimal version.
+// Owner/name@vN -> the minimal version of a package; the version a test pinned.
 type PackManifestDeps map[string]string
 
 func (s *PackManifestDeps) init() PackManifestDeps {
@@ -18511,12 +18708,13 @@ type PackPackage struct {
 	// Stroppy or a tenant slug.
 	Owner string    `json:"owner"`
 	Name  string    `json:"name"`
+	Kind  PackKind  `json:"kind"`
 	Scope PackScope `json:"scope"`
 	// The newest release (never a pre-release); empty when there is none.
-	Latest string `json:"latest"`
-	// The latest release's description (pack.star description=); empty when none.
-	Description OptString            `json:"description"`
-	Versions    []PackVersionSummary `json:"versions"`
+	Latest   string               `json:"latest"`
+	Title    PackWords            `json:"title"`
+	About    PackWords            `json:"about"`
+	Versions []PackVersionSummary `json:"versions"`
 }
 
 // GetOwner returns the value of Owner.
@@ -18529,6 +18727,11 @@ func (s *PackPackage) GetName() string {
 	return s.Name
 }
 
+// GetKind returns the value of Kind.
+func (s *PackPackage) GetKind() PackKind {
+	return s.Kind
+}
+
 // GetScope returns the value of Scope.
 func (s *PackPackage) GetScope() PackScope {
 	return s.Scope
@@ -18539,9 +18742,14 @@ func (s *PackPackage) GetLatest() string {
 	return s.Latest
 }
 
-// GetDescription returns the value of Description.
-func (s *PackPackage) GetDescription() OptString {
-	return s.Description
+// GetTitle returns the value of Title.
+func (s *PackPackage) GetTitle() PackWords {
+	return s.Title
+}
+
+// GetAbout returns the value of About.
+func (s *PackPackage) GetAbout() PackWords {
+	return s.About
 }
 
 // GetVersions returns the value of Versions.
@@ -18559,6 +18767,11 @@ func (s *PackPackage) SetName(val string) {
 	s.Name = val
 }
 
+// SetKind sets the value of Kind.
+func (s *PackPackage) SetKind(val PackKind) {
+	s.Kind = val
+}
+
 // SetScope sets the value of Scope.
 func (s *PackPackage) SetScope(val PackScope) {
 	s.Scope = val
@@ -18569,9 +18782,14 @@ func (s *PackPackage) SetLatest(val string) {
 	s.Latest = val
 }
 
-// SetDescription sets the value of Description.
-func (s *PackPackage) SetDescription(val OptString) {
-	s.Description = val
+// SetTitle sets the value of Title.
+func (s *PackPackage) SetTitle(val PackWords) {
+	s.Title = val
+}
+
+// SetAbout sets the value of About.
+func (s *PackPackage) SetAbout(val PackWords) {
+	s.About = val
 }
 
 // SetVersions sets the value of Versions.
@@ -18899,7 +19117,7 @@ func (s *PackPublishFile) SetContent(val []byte) {
 type PackPublishRequest struct {
 	// Owner/name; stroppy/* through the admin door only.
 	Name string `json:"name"`
-	// Every file of the package by path, pack.star included.
+	// Every file by path, pack.star or test.star included.
 	Files PackPublishRequestFiles `json:"files"`
 }
 
@@ -18923,7 +19141,7 @@ func (s *PackPublishRequest) SetFiles(val PackPublishRequestFiles) {
 	s.Files = val
 }
 
-// Every file of the package by path, pack.star included.
+// Every file by path, pack.star or test.star included.
 type PackPublishRequestFiles map[string]PackPublishFile
 
 func (s *PackPublishRequestFiles) init() PackPublishRequestFiles {
@@ -19353,12 +19571,12 @@ func (s *PackQueryLookWindow) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/PackQueryMeasure
 type PackQueryMeasure struct {
 	Measure string `json:"measure"`
-	// A test that recorded the measure.
+	// A test that recorded the measure, owner/name.
 	Test string `json:"test"`
-	// Owner/name@version of the release behind the latest row; its words name the measure and the test.
-	Pack   string                    `json:"pack"`
-	Unit   OptString                 `json:"unit"`
-	Better OptPackQueryMeasureBetter `json:"better"`
+	// The test's release behind the latest row; its words name the measure and the test.
+	Version string                    `json:"version"`
+	Unit    OptString                 `json:"unit"`
+	Better  OptPackQueryMeasureBetter `json:"better"`
 	// The recorded rows behind the measure.
 	Rows int `json:"rows"`
 }
@@ -19373,9 +19591,9 @@ func (s *PackQueryMeasure) GetTest() string {
 	return s.Test
 }
 
-// GetPack returns the value of Pack.
-func (s *PackQueryMeasure) GetPack() string {
-	return s.Pack
+// GetVersion returns the value of Version.
+func (s *PackQueryMeasure) GetVersion() string {
+	return s.Version
 }
 
 // GetUnit returns the value of Unit.
@@ -19403,9 +19621,9 @@ func (s *PackQueryMeasure) SetTest(val string) {
 	s.Test = val
 }
 
-// SetPack sets the value of Pack.
-func (s *PackQueryMeasure) SetPack(val string) {
-	s.Pack = val
+// SetVersion sets the value of Version.
+func (s *PackQueryMeasure) SetVersion(val string) {
+	s.Version = val
 }
 
 // SetUnit sets the value of Unit.
@@ -19638,15 +19856,15 @@ func (s *PackQueryResultBetter) UnmarshalText(data []byte) error {
 type PackQuerySpec struct {
 	// The measure the answer is built of.
 	Measure string `json:"measure"`
-	// Only the runs of this test.
+	// Only the runs of this test, owner/name.
 	Test      OptString              `json:"test"`
 	Aggregate PackQuerySpecAggregate `json:"aggregate"`
 	// The runs recorded inside the window.
 	Window PackQuerySpecWindow `json:"window"`
 	// The dimensions each answer row is one combination of, in the order the columns show them. A
-	// dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`, `origin`,
-	// `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that is
-	// no secret (`input.<key>`).
+	// dimension is a fact of the run — `test`, `version`, `class`, `hardware`, `origin`, `provider`,
+	// `region` —, a label the measure recorded (`label.<key>`) or a launch input that is no secret
+	// (`input.<key>`).
 	Rows []string `json:"rows"`
 	// The filters: a dimension and the values it may take. A run without the fact is left out.
 	Where OptPackQuerySpecWhere `json:"where"`
@@ -20013,8 +20231,7 @@ type PackRatingEntry struct {
 	TableID string `json:"table_id"`
 	// Values of the declared hardware partitions.
 	Partition PackRatingEntryPartition `json:"partition"`
-	// Owner/name@version of the release the run pinned.
-	Pack string `json:"pack"`
+	// Owner/name@version of the test's release the run pinned.
 	Test string `json:"test"`
 	// The rank declaration's key.
 	Key       string                   `json:"key"`
@@ -20069,11 +20286,6 @@ func (s *PackRatingEntry) GetTableID() string {
 // GetPartition returns the value of Partition.
 func (s *PackRatingEntry) GetPartition() PackRatingEntryPartition {
 	return s.Partition
-}
-
-// GetPack returns the value of Pack.
-func (s *PackRatingEntry) GetPack() string {
-	return s.Pack
 }
 
 // GetTest returns the value of Test.
@@ -20199,11 +20411,6 @@ func (s *PackRatingEntry) SetTableID(val string) {
 // SetPartition sets the value of Partition.
 func (s *PackRatingEntry) SetPartition(val PackRatingEntryPartition) {
 	s.Partition = val
-}
-
-// SetPack sets the value of Pack.
-func (s *PackRatingEntry) SetPack(val string) {
-	s.Pack = val
 }
 
 // SetTest sets the value of Test.
@@ -20549,15 +20756,17 @@ func (s *PackRefusal) SetField(val OptString) {
 
 // Ref: #/components/schemas/PackRelease
 type PackRelease struct {
-	Owner      string             `json:"owner"`
-	Name       string             `json:"name"`
-	Version    string             `json:"version"`
-	Prerelease bool               `json:"prerelease"`
-	Abi        int                `json:"abi"`
-	Manifest   PackManifest       `json:"manifest"`
-	Tests      []PackTestManifest `json:"tests"`
-	Files      PackReleaseFiles   `json:"files"`
-	Closure    PackReleaseClosure `json:"closure"`
+	Owner      string              `json:"owner"`
+	Name       string              `json:"name"`
+	Version    string              `json:"version"`
+	Prerelease bool                `json:"prerelease"`
+	Abi        int                 `json:"abi"`
+	Manifest   PackManifest        `json:"manifest"`
+	Test       OptPackTestManifest `json:"test"`
+	Title      PackWords           `json:"title"`
+	About      PackWords           `json:"about"`
+	Files      PackReleaseFiles    `json:"files"`
+	Closure    PackReleaseClosure  `json:"closure"`
 	// The digest of the release's closure document (sha256:<hex>), what a run pins. Empty on a release
 	// stored before the digest existed: such a release cannot run until it is republished.
 	ClosureSHA256 string      `json:"closure_sha256"`
@@ -20598,9 +20807,19 @@ func (s *PackRelease) GetManifest() PackManifest {
 	return s.Manifest
 }
 
-// GetTests returns the value of Tests.
-func (s *PackRelease) GetTests() []PackTestManifest {
-	return s.Tests
+// GetTest returns the value of Test.
+func (s *PackRelease) GetTest() OptPackTestManifest {
+	return s.Test
+}
+
+// GetTitle returns the value of Title.
+func (s *PackRelease) GetTitle() PackWords {
+	return s.Title
+}
+
+// GetAbout returns the value of About.
+func (s *PackRelease) GetAbout() PackWords {
+	return s.About
 }
 
 // GetFiles returns the value of Files.
@@ -20673,9 +20892,19 @@ func (s *PackRelease) SetManifest(val PackManifest) {
 	s.Manifest = val
 }
 
-// SetTests sets the value of Tests.
-func (s *PackRelease) SetTests(val []PackTestManifest) {
-	s.Tests = val
+// SetTest sets the value of Test.
+func (s *PackRelease) SetTest(val OptPackTestManifest) {
+	s.Test = val
+}
+
+// SetTitle sets the value of Title.
+func (s *PackRelease) SetTitle(val PackWords) {
+	s.Title = val
+}
+
+// SetAbout sets the value of About.
+func (s *PackRelease) SetAbout(val PackWords) {
+	s.About = val
 }
 
 // SetFiles sets the value of Files.
@@ -21272,7 +21501,7 @@ func (s *PackResolveRequestDeps) init() PackResolveRequestDeps {
 
 // Ref: #/components/schemas/PackResolvedTest
 type PackResolvedTest struct {
-	// The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.
+	// The exact release: owner/name@X.Y.Z[-rc.N].
 	Test          string           `json:"test"`
 	ClosureSHA256 string           `json:"closure_sha256"`
 	Manifest      PackTestManifest `json:"manifest"`
@@ -21659,8 +21888,8 @@ func (s *PackRunBindingStandsItemSelect) init() PackRunBindingStandsItemSelect {
 	return m
 }
 
-// What the run list shows of a package run, in the words of the newest stable release of its test's
-// line. Set only when the list was asked for cards.
+// What the run list shows of a run, in the words of the newest stable release of its test. Set only
+// when the list was asked for cards.
 // Ref: #/components/schemas/PackRunCard
 type PackRunCard struct {
 	// The test.
@@ -21673,9 +21902,12 @@ type PackRunCard struct {
 	Steps []PackRunCardStepsItem `json:"steps"`
 	// The measure that is the test's score; missing when the test names none.
 	Score OptPackRunCardScore `json:"score"`
-	// The score's series over the run, thinned for a small chart; missing when there is no line.
+	// The measure the trend shows, and the current result while the run goes: the score when it is
+	// measured over time, otherwise the first measure of the test that is; missing when none is.
+	Live OptPackRunCardLive `json:"live"`
+	// The live measure's series over the run, thinned for a small chart; missing when there is no line.
 	Trend OptPackRunCardTrend `json:"trend"`
-	// The newest earlier completed run of the same test line, system and scale, with its score.
+	// The newest earlier completed run of the same test, system and scale, with its score.
 	Previous OptPackRunCardPrevious    `json:"previous"`
 	Failure  OptPackRunTimelineFailure `json:"failure"`
 	// The text of a failure the package declares, with its {placeholders}.
@@ -21710,6 +21942,11 @@ func (s *PackRunCard) GetSteps() []PackRunCardStepsItem {
 // GetScore returns the value of Score.
 func (s *PackRunCard) GetScore() OptPackRunCardScore {
 	return s.Score
+}
+
+// GetLive returns the value of Live.
+func (s *PackRunCard) GetLive() OptPackRunCardLive {
+	return s.Live
 }
 
 // GetTrend returns the value of Trend.
@@ -21762,6 +21999,11 @@ func (s *PackRunCard) SetScore(val OptPackRunCardScore) {
 	s.Score = val
 }
 
+// SetLive sets the value of Live.
+func (s *PackRunCard) SetLive(val OptPackRunCardLive) {
+	s.Live = val
+}
+
 // SetTrend sets the value of Trend.
 func (s *PackRunCard) SetTrend(val OptPackRunCardTrend) {
 	s.Trend = val
@@ -21782,7 +22024,97 @@ func (s *PackRunCard) SetFailureText(val OptString) {
 	s.FailureText = val
 }
 
-// The newest earlier completed run of the same test line, system and scale, with its score.
+// The measure the trend shows, and the current result while the run goes: the score when it is
+// measured over time, otherwise the first measure of the test that is; missing when none is.
+type PackRunCardLive struct {
+	Measure string                `json:"measure"`
+	Label   string                `json:"label"`
+	Unit    string                `json:"unit"`
+	Better  PackRunCardLiveBetter `json:"better"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackRunCardLive) GetMeasure() string {
+	return s.Measure
+}
+
+// GetLabel returns the value of Label.
+func (s *PackRunCardLive) GetLabel() string {
+	return s.Label
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackRunCardLive) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackRunCardLive) GetBetter() PackRunCardLiveBetter {
+	return s.Better
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackRunCardLive) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetLabel sets the value of Label.
+func (s *PackRunCardLive) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackRunCardLive) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackRunCardLive) SetBetter(val PackRunCardLiveBetter) {
+	s.Better = val
+}
+
+type PackRunCardLiveBetter string
+
+const (
+	PackRunCardLiveBetterHigher PackRunCardLiveBetter = "higher"
+	PackRunCardLiveBetterLower  PackRunCardLiveBetter = "lower"
+)
+
+// AllValues returns all PackRunCardLiveBetter values.
+func (PackRunCardLiveBetter) AllValues() []PackRunCardLiveBetter {
+	return []PackRunCardLiveBetter{
+		PackRunCardLiveBetterHigher,
+		PackRunCardLiveBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRunCardLiveBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRunCardLiveBetterHigher:
+		return []byte(s), nil
+	case PackRunCardLiveBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRunCardLiveBetter) UnmarshalText(data []byte) error {
+	switch PackRunCardLiveBetter(data) {
+	case PackRunCardLiveBetterHigher:
+		*s = PackRunCardLiveBetterHigher
+		return nil
+	case PackRunCardLiveBetterLower:
+		*s = PackRunCardLiveBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The newest earlier completed run of the same test, system and scale, with its score.
 type PackRunCardPrevious struct {
 	RunID uuid.UUID `json:"run_id"`
 	Value float64   `json:"value"`
@@ -21934,7 +22266,7 @@ func (s *PackRunCardStepsItem) SetLabel(val string) {
 	s.Label = val
 }
 
-// The score's series over the run, thinned for a small chart; missing when there is no line.
+// The live measure's series over the run, thinned for a small chart; missing when there is no line.
 type PackRunCardTrend struct {
 	// Unix milliseconds.
 	Times  []int64   `json:"times"`
@@ -21963,8 +22295,10 @@ func (s *PackRunCardTrend) SetValues(val []float64) {
 
 // Ref: #/components/schemas/PackRunInput
 type PackRunInput struct {
-	// Owner/name@version/key or owner/name@vN/key (latest stable release in the major line).
-	Test              string                `json:"test"`
+	// Owner/name@X.Y.Z, or owner/name@vN: the newest stable release of the major line.
+	Test string `json:"test"`
+	// What the launcher says about the run; Markdown.
+	Note              OptString             `json:"note"`
 	Inputs            OptPackRunInputInputs `json:"inputs"`
 	Bind              OptPackRunBinding     `json:"bind"`
 	ProviderProfileID OptUUID               `json:"provider_profile_id"`
@@ -21976,6 +22310,11 @@ type PackRunInput struct {
 // GetTest returns the value of Test.
 func (s *PackRunInput) GetTest() string {
 	return s.Test
+}
+
+// GetNote returns the value of Note.
+func (s *PackRunInput) GetNote() OptString {
+	return s.Note
 }
 
 // GetInputs returns the value of Inputs.
@@ -22001,6 +22340,11 @@ func (s *PackRunInput) GetRunTimeout() OptString {
 // SetTest sets the value of Test.
 func (s *PackRunInput) SetTest(val string) {
 	s.Test = val
+}
+
+// SetNote sets the value of Note.
+func (s *PackRunInput) SetNote(val OptString) {
+	s.Note = val
 }
 
 // SetInputs sets the value of Inputs.
@@ -22164,15 +22508,21 @@ func (s *PackRunPhaseWindowStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/PackRunPin
 type PackRunPin struct {
-	// The test address with its exact published version.
-	Test string `json:"test"`
-	// Digest of the pinned package closure, including the sha256 prefix.
+	// Owner/name@X.Y.Z: the test with its exact published version.
+	Test  string    `json:"test"`
+	Title PackWords `json:"title"`
+	// Digest of the pinned closure, including the sha256 prefix.
 	ClosureSHA256 string `json:"closure_sha256"`
 }
 
 // GetTest returns the value of Test.
 func (s *PackRunPin) GetTest() string {
 	return s.Test
+}
+
+// GetTitle returns the value of Title.
+func (s *PackRunPin) GetTitle() PackWords {
+	return s.Title
 }
 
 // GetClosureSHA256 returns the value of ClosureSHA256.
@@ -22183,6 +22533,11 @@ func (s *PackRunPin) GetClosureSHA256() string {
 // SetTest sets the value of Test.
 func (s *PackRunPin) SetTest(val string) {
 	s.Test = val
+}
+
+// SetTitle sets the value of Title.
+func (s *PackRunPin) SetTitle(val PackWords) {
+	s.Title = val
 }
 
 // SetClosureSHA256 sets the value of ClosureSHA256.
@@ -23707,9 +24062,6 @@ func (s *PackTestCase) SetDurationMs(val int64) {
 
 // Ref: #/components/schemas/PackTestManifest
 type PackTestManifest struct {
-	Key string `json:"key"`
-	// Owner/name@version/file.star of the export.
-	Module   string                `json:"module"`
 	Pack     PackManifest          `json:"pack"`
 	Schema   OptSchemaValue        `json:"schema"`
 	Inputs   []PackInput           `json:"inputs"`
@@ -23724,16 +24076,6 @@ type PackTestManifest struct {
 	Rules    []PackRule            `json:"rules"`
 	Pages    PackTestManifestPages `json:"pages"`
 	HasRun   bool                  `json:"has_run"`
-}
-
-// GetKey returns the value of Key.
-func (s *PackTestManifest) GetKey() string {
-	return s.Key
-}
-
-// GetModule returns the value of Module.
-func (s *PackTestManifest) GetModule() string {
-	return s.Module
 }
 
 // GetPack returns the value of Pack.
@@ -23804,16 +24146,6 @@ func (s *PackTestManifest) GetPages() PackTestManifestPages {
 // GetHasRun returns the value of HasRun.
 func (s *PackTestManifest) GetHasRun() bool {
 	return s.HasRun
-}
-
-// SetKey sets the value of Key.
-func (s *PackTestManifest) SetKey(val string) {
-	s.Key = val
-}
-
-// SetModule sets the value of Module.
-func (s *PackTestManifest) SetModule(val string) {
-	s.Module = val
 }
 
 // SetPack sets the value of Pack.
@@ -24080,6 +24412,19 @@ func (s *PackWidgetChecks) SetItems(val []PackCheckOutcome) {
 	s.Items = val
 }
 
+// A text by language.
+// Ref: #/components/schemas/PackWords
+type PackWords map[string]string
+
+func (s *PackWords) init() PackWords {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/PackYankRequest
 type PackYankRequest struct {
 	Reason string `json:"reason"`
@@ -24264,7 +24609,7 @@ func (s *PreferencesTheme) UnmarshalText(data []byte) error {
 type Preset struct {
 	Name        string    `json:"name"`
 	Description OptString `json:"description"`
-	// Owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+	// Owner/name@vN tracks stable releases; owner/name@X.Y.Z[-rc.N] pins a version.
 	Test              string            `json:"test"`
 	Inputs            OptPresetInputs   `json:"inputs"`
 	Bind              OptPackRunBinding `json:"bind"`
@@ -24418,7 +24763,7 @@ func (s *PresetPage) SetNextCursor(val NilString) {
 type PresetWrite struct {
 	Name        string    `json:"name"`
 	Description OptString `json:"description"`
-	// Owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+	// Owner/name@vN tracks stable releases; owner/name@X.Y.Z[-rc.N] pins a version.
 	Test              string               `json:"test"`
 	Inputs            OptPresetWriteInputs `json:"inputs"`
 	Bind              OptPackRunBinding    `json:"bind"`
@@ -25291,31 +25636,31 @@ func (s *PublicConfigTenantCreation) UnmarshalText(data []byte) error {
 	}
 }
 
-// Ref: #/components/schemas/PublicRatedPack
-type PublicRatedPack struct {
-	// The line under `stroppy/`.
+// Ref: #/components/schemas/PublicRatedTest
+type PublicRatedTest struct {
+	// The test under `stroppy/`.
 	Name string `json:"name"`
 	// Runs published to the global rating in the period.
 	Runs int `json:"runs"`
 }
 
 // GetName returns the value of Name.
-func (s *PublicRatedPack) GetName() string {
+func (s *PublicRatedTest) GetName() string {
 	return s.Name
 }
 
 // GetRuns returns the value of Runs.
-func (s *PublicRatedPack) GetRuns() int {
+func (s *PublicRatedTest) GetRuns() int {
 	return s.Runs
 }
 
 // SetName sets the value of Name.
-func (s *PublicRatedPack) SetName(val string) {
+func (s *PublicRatedTest) SetName(val string) {
 	s.Name = val
 }
 
 // SetRuns sets the value of Runs.
-func (s *PublicRatedPack) SetRuns(val int) {
+func (s *PublicRatedTest) SetRuns(val int) {
 	s.Runs = val
 }
 
@@ -26109,24 +26454,13 @@ func (s *RenderRunPageSurface) UnmarshalText(data []byte) error {
 }
 
 type RerunRunReq struct {
-	Name OptString `json:"name"`
 	// Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand.
 	Keep OptString `json:"keep"`
-}
-
-// GetName returns the value of Name.
-func (s *RerunRunReq) GetName() OptString {
-	return s.Name
 }
 
 // GetKeep returns the value of Keep.
 func (s *RerunRunReq) GetKeep() OptString {
 	return s.Keep
-}
-
-// SetName sets the value of Name.
-func (s *RerunRunReq) SetName(val OptString) {
-	s.Name = val
 }
 
 // SetKeep sets the value of Keep.
@@ -26368,7 +26702,6 @@ func (s *ResyncPipelinesReq) SetTenantSlug(val OptString) {
 // Ref: #/components/schemas/Run
 type Run struct {
 	ID     uuid.UUID `json:"id"`
-	Name   string    `json:"name"`
 	Status RunStatus `json:"status"`
 	Phase  RunPhase  `json:"phase"`
 	// Failure/cancel reason.
@@ -26402,11 +26735,6 @@ type Run struct {
 // GetID returns the value of ID.
 func (s *Run) GetID() uuid.UUID {
 	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Run) GetName() string {
-	return s.Name
 }
 
 // GetStatus returns the value of Status.
@@ -26537,11 +26865,6 @@ func (s *Run) GetCard() OptPackRunCard {
 // SetID sets the value of ID.
 func (s *Run) SetID(val uuid.UUID) {
 	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Run) SetName(val string) {
-	s.Name = val
 }
 
 // SetStatus sets the value of Status.
@@ -28550,15 +28873,9 @@ func (s *RunOverviewSource) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/RunPatch
 type RunPatch struct {
-	Name   OptString         `json:"name"`
 	Notes  OptString         `json:"notes"`
 	Labels OptRunPatchLabels `json:"labels"`
 	Rating OptRatingFlags    `json:"rating"`
-}
-
-// GetName returns the value of Name.
-func (s *RunPatch) GetName() OptString {
-	return s.Name
 }
 
 // GetNotes returns the value of Notes.
@@ -28574,11 +28891,6 @@ func (s *RunPatch) GetLabels() OptRunPatchLabels {
 // GetRating returns the value of Rating.
 func (s *RunPatch) GetRating() OptRatingFlags {
 	return s.Rating
-}
-
-// SetName sets the value of Name.
-func (s *RunPatch) SetName(val OptString) {
-	s.Name = val
 }
 
 // SetNotes sets the value of Notes.
@@ -29569,14 +29881,14 @@ func (s *Schedule) SetUpdatedAt(val OptDateTime) {
 
 // Ref: #/components/schemas/ScheduleOverrides
 type ScheduleOverrides struct {
-	Name              OptString `json:"name"`
+	Note              OptString `json:"note"`
 	ProviderProfileID OptUUID   `json:"provider_profile_id"`
 	Keep              OptString `json:"keep"`
 }
 
-// GetName returns the value of Name.
-func (s *ScheduleOverrides) GetName() OptString {
-	return s.Name
+// GetNote returns the value of Note.
+func (s *ScheduleOverrides) GetNote() OptString {
+	return s.Note
 }
 
 // GetProviderProfileID returns the value of ProviderProfileID.
@@ -29589,9 +29901,9 @@ func (s *ScheduleOverrides) GetKeep() OptString {
 	return s.Keep
 }
 
-// SetName sets the value of Name.
-func (s *ScheduleOverrides) SetName(val OptString) {
-	s.Name = val
+// SetNote sets the value of Note.
+func (s *ScheduleOverrides) SetNote(val OptString) {
+	s.Note = val
 }
 
 // SetProviderProfileID sets the value of ProviderProfileID.
@@ -30768,7 +31080,7 @@ func (s *SharedMatrixRunCellsItemMeasuresItem) SetUnit(val OptString) {
 // Allowlisted projection of a run — never carries secrets.
 // Ref: #/components/schemas/SharedRun
 type SharedRun struct {
-	Name       string      `json:"name"`
+	Title      PackWords   `json:"title"`
 	Status     RunStatus   `json:"status"`
 	StartedAt  OptDateTime `json:"started_at"`
 	FinishedAt OptDateTime `json:"finished_at"`
@@ -30781,9 +31093,9 @@ type SharedRun struct {
 	Pack OptSharedRunPack `json:"pack"`
 }
 
-// GetName returns the value of Name.
-func (s *SharedRun) GetName() string {
-	return s.Name
+// GetTitle returns the value of Title.
+func (s *SharedRun) GetTitle() PackWords {
+	return s.Title
 }
 
 // GetStatus returns the value of Status.
@@ -30821,9 +31133,9 @@ func (s *SharedRun) GetPack() OptSharedRunPack {
 	return s.Pack
 }
 
-// SetName sets the value of Name.
-func (s *SharedRun) SetName(val string) {
-	s.Name = val
+// SetTitle sets the value of Title.
+func (s *SharedRun) SetTitle(val PackWords) {
+	s.Title = val
 }
 
 // SetStatus sets the value of Status.
@@ -31258,7 +31570,7 @@ func (s *Stand) SetCreatedAt(val time.Time) {
 
 // Ref: #/components/schemas/StandDeploy
 type StandDeploy struct {
-	// Owner/name@vN/<version>/<key>.
+	// Owner/name@X.Y.Z or owner/name@vN.
 	Test      string               `json:"test"`
 	Inputs    OptStandDeployInputs `json:"inputs"`
 	ProfileID OptUUID              `json:"profile_id"`
@@ -32714,6 +33026,96 @@ func (s *TenantStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/TestEntry
+type TestEntry struct {
+	Test  PackPackage `json:"test"`
+	Usage TestUsage   `json:"usage"`
+}
+
+// GetTest returns the value of Test.
+func (s *TestEntry) GetTest() PackPackage {
+	return s.Test
+}
+
+// GetUsage returns the value of Usage.
+func (s *TestEntry) GetUsage() TestUsage {
+	return s.Usage
+}
+
+// SetTest sets the value of Test.
+func (s *TestEntry) SetTest(val PackPackage) {
+	s.Test = val
+}
+
+// SetUsage sets the value of Usage.
+func (s *TestEntry) SetUsage(val TestUsage) {
+	s.Usage = val
+}
+
+// How the tenant used a test.
+// Ref: #/components/schemas/TestUsage
+type TestUsage struct {
+	// The tenant's runs of the test.
+	Runs    int                 `json:"runs"`
+	LastRun OptTestUsageLastRun `json:"last_run"`
+}
+
+// GetRuns returns the value of Runs.
+func (s *TestUsage) GetRuns() int {
+	return s.Runs
+}
+
+// GetLastRun returns the value of LastRun.
+func (s *TestUsage) GetLastRun() OptTestUsageLastRun {
+	return s.LastRun
+}
+
+// SetRuns sets the value of Runs.
+func (s *TestUsage) SetRuns(val int) {
+	s.Runs = val
+}
+
+// SetLastRun sets the value of LastRun.
+func (s *TestUsage) SetLastRun(val OptTestUsageLastRun) {
+	s.LastRun = val
+}
+
+type TestUsageLastRun struct {
+	ID        uuid.UUID `json:"id"`
+	Status    RunStatus `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *TestUsageLastRun) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *TestUsageLastRun) GetStatus() RunStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TestUsageLastRun) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *TestUsageLastRun) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *TestUsageLastRun) SetStatus(val RunStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TestUsageLastRun) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
 }
 
 // Ref: #/components/schemas/TraceEvent

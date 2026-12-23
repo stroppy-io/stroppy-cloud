@@ -1,0 +1,6 @@
+{
+  "title": "TPC-B load",
+  "about": "The bank teller transaction of TPC-B.",
+  "inputs.branches": "Branches",
+  "hints.branches": "A hundred thousand accounts each, about 15 MB."
+}

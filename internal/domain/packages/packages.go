@@ -7,6 +7,7 @@ package packages
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -56,8 +57,8 @@ var (
 	ErrPublished = errors.New("already published")
 	// ErrHashMismatch is a blob whose content is not its sha256.
 	ErrHashMismatch = errors.New("blob does not match its hash")
-	// errBadName is a pack.star name that is not owner/name.
-	errBadName = errors.New("pack.star: name must be owner/name")
+	// errBadName is a published name that is not owner/name.
+	errBadName = errors.New("name must be owner/name")
 )
 
 // FileInfo is a stored file: its hash and size.
@@ -85,9 +86,14 @@ type Release struct {
 	Prerelease bool
 	ABI        int
 	Manifest   *Manifest
-	Tests      []*abi.TestManifest
-	Files      map[string]FileInfo
-	Closure    map[string]PinnedModule
+	// Test is what the test declares; nil for a package.
+	Test *abi.TestManifest
+	// Title and About are what the release is called and what it says about
+	// itself, by language.
+	Title   map[string]string
+	About   map[string]string
+	Files   map[string]FileInfo
+	Closure map[string]PinnedModule
 	// ClosureSHA256 is the digest of the release's closure document: what a
 	// run pins and what the closures door serves it by. Empty on a release
 	// stored before the digest existed.
@@ -112,15 +118,21 @@ type VersionSummary struct {
 	CreatedAt  time.Time
 }
 
-// Package is a package with its versions, newest first.
+// Kind is what a published name is: a package, the part tests are assembled
+// from, or a test, what a run runs. Both are published the same way.
+type Kind = abi.ManifestKind
+
+// Package is a package or a test with its versions, newest first.
 type Package struct {
 	Owner  string
 	Name   string
+	Kind   Kind
 	Scope  Scope
 	Latest string
-	// Description is the latest release's (pack.star description=).
-	Description string
-	Versions    []VersionSummary
+	// Title and About are the latest release's, by language.
+	Title    map[string]string
+	About    map[string]string
+	Versions []VersionSummary
 }
 
 // PublishOutcome is the verdict of a publish.
@@ -137,7 +149,7 @@ type PublishOutcome struct {
 // the source's reads (Releases, Release) are unfiltered and the source
 // applies the visibility itself.
 type Repository interface {
-	EnsurePackage(ctx context.Context, owner, name string, tenantID *uuid.UUID) error
+	EnsurePackage(ctx context.Context, owner, name string, kind Kind, tenantID *uuid.UUID) error
 	Package(ctx context.Context, tenantID *uuid.UUID, owner, name string) (Package, bool, error)
 	// Visible reports whether the viewer may read the package, without
 	// reading its releases.
@@ -310,13 +322,9 @@ func (s *Service) contents(ctx context.Context, files map[string]FileInfo) (map[
 func (s *Service) Publish(
 	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, files map[string]host.File,
 ) (*PublishOutcome, error) {
-	if err := normalize(files); err != nil {
-		return nil, err
-	}
-
-	manifest, err := host.ReadManifest(ctx, files)
-	if err != nil {
-		return nil, manifestErr(err)
+	manifest, refused, err := s.readManifest(ctx, files)
+	if manifest == nil {
+		return refused, err
 	}
 
 	owner, name, _ := strings.Cut(manifest.Name, "/")
@@ -335,7 +343,7 @@ func (s *Service) Publish(
 	ver, _ := version.Parse(manifest.Version)
 	pkg := version.Module{Owner: owner, Name: name, Major: ver.Major}
 
-	if err := s.refusePublished(ctx, owner, name, manifest.Version); err != nil {
+	if err := s.refusePublished(ctx, tenantID, manifest, pkg); err != nil {
 		return nil, err
 	}
 
@@ -346,12 +354,12 @@ func (s *Service) Publish(
 
 	// The checks size the module; the tests read the fixtures among the
 	// files as they came.
-	out, manifests, err := s.evaluate(ctx, closure.Closure, withFixtures(closure.Closure, pkg, files), pkg, true, nil)
+	out, test, err := s.evaluate(ctx, closure.Closure, withFixtures(closure.Closure, pkg, files), pkg, true, nil)
 	if err != nil || out.Error != "" {
 		return out, err
 	}
 
-	release, err := s.store(ctx, actor, tenantID, owner, name, manifest, closure, manifests)
+	release, err := s.store(ctx, actor, tenantID, owner, name, manifest, closure, test)
 	if err != nil {
 		if errors.Is(err, ErrPublished) {
 			conflict := errs.Conflict(fmt.Sprintf("%s@%s is already published", name, manifest.Version))
@@ -365,7 +373,7 @@ func (s *Service) Publish(
 	published := map[string]any{"version": release.Version}
 	if err := s.record(ctx, actor, tenantID, "pack.publish", release, published); err != nil {
 		out.Diagnostics = append(out.Diagnostics, check.Diagnostic{
-			Severity: check.SevWarning, Code: check.CodeEvalFailed, File: host.PackFile,
+			Severity: check.SevWarning, Code: check.CodeEvalFailed, File: host.ManifestFile(files),
 			Message: "published, but the audit entry failed: " + err.Error(),
 		})
 	}
@@ -376,10 +384,40 @@ func (s *Service) Publish(
 	return out, nil
 }
 
+// readManifest reads the manifest of files as they came. Without one it is
+// the verdict on a source that cannot be read, or the refusal.
+func (s *Service) readManifest(ctx context.Context, files map[string]host.File) (*Manifest, *PublishOutcome, error) {
+	if err := normalize(files); err != nil {
+		return nil, nil, err
+	}
+
+	manifest, err := host.ReadManifest(ctx, files)
+	if source, broken := errors.AsType[*host.SourceError](err); broken {
+		return nil, checksFailed([]check.Diagnostic{source.Diagnostic}), nil
+	}
+
+	if err != nil {
+		return nil, nil, manifestErr(err)
+	}
+
+	return manifest, nil, nil
+}
+
 // refusePublished refuses a version that is already in the registry: a
-// version is immutable.
-func (s *Service) refusePublished(ctx context.Context, owner, name, ver string) error {
-	_, exists, err := s.repo.Release(ctx, owner, name, ver)
+// version is immutable, and a package never becomes a test.
+func (s *Service) refusePublished(
+	ctx context.Context, tenantID *uuid.UUID, manifest *Manifest, pkg version.Module,
+) error {
+	known, exists, err := s.repo.Package(ctx, tenantID, pkg.Owner, pkg.Name)
+	if err != nil {
+		return err
+	}
+
+	if exists && known.Kind != manifest.Kind {
+		return errs.Conflict(fmt.Sprintf("%s is published as a %s", pkg.Path(), known.Kind)).Because("pack_kind_changed")
+	}
+
+	_, exists, err = s.repo.Release(ctx, pkg.Owner, pkg.Name, manifest.Version)
 	if err != nil {
 		return err
 	}
@@ -388,9 +426,9 @@ func (s *Service) refusePublished(ctx context.Context, owner, name, ver string) 
 		return nil
 	}
 
-	conflict := errs.Conflict(fmt.Sprintf("%s@%s is already published; a version is immutable", name, ver))
+	address := pkg.Path() + "@" + manifest.Version
 
-	return conflict.Because("pack_already_published")
+	return errs.Conflict(address + " is already published; a version is immutable").Because("pack_already_published")
 }
 
 // module resolves a package's files as a release stores them: the module
@@ -453,13 +491,9 @@ func (s *Service) Check(
 	ctx context.Context, tenantID *uuid.UUID, files map[string]host.File,
 	runTests bool, selection host.Selection,
 ) (*PublishOutcome, error) {
-	if err := normalize(files); err != nil {
-		return nil, err
-	}
-
-	manifest, err := host.ReadManifest(ctx, files)
-	if err != nil {
-		return nil, manifestErr(err)
+	manifest, refused, err := s.readManifest(ctx, files)
+	if manifest == nil {
+		return refused, err
 	}
 
 	owner, name, _ := strings.Cut(manifest.Name, "/")
@@ -522,12 +556,12 @@ func unchecked(diags []check.Diagnostic) string {
 // and the package's tests over the closure that carries their fixtures.
 func (s *Service) evaluate(
 	ctx context.Context, module, tests host.Closure, pkg version.Module, runTests bool, selection host.Selection,
-) (*PublishOutcome, []*abi.TestManifest, error) {
+) (*PublishOutcome, *abi.TestManifest, error) {
 	out := &PublishOutcome{}
 
 	eval, err := s.exec.Evaluate(ctx, module, pkg)
 	if errors.Is(err, packexec.ErrWorkerDied) {
-		return outOfMemory(), nil, nil
+		return outOfMemory(module, pkg), nil, nil
 	}
 
 	if err != nil {
@@ -536,9 +570,7 @@ func (s *Service) evaluate(
 
 	out.Diagnostics = eval.Diagnostics
 	if check.HasErrors(eval.Diagnostics) {
-		out.Error = "the publication checks failed"
-
-		return out, nil, nil
+		return checksFailed(eval.Diagnostics), nil, nil
 	}
 
 	// A logs query nobody could ask VictoriaLogs about is never published on
@@ -555,7 +587,7 @@ func (s *Service) evaluate(
 
 	results, err := s.exec.Test(ctx, tests, pkg, selection)
 	if errors.Is(err, packexec.ErrWorkerDied) {
-		return outOfMemory(), nil, nil
+		return outOfMemory(module, pkg), nil, nil
 	}
 
 	if err != nil {
@@ -572,16 +604,21 @@ func (s *Service) evaluate(
 		return out, nil, nil
 	}
 
-	return out, eval.Tests, nil
+	return out, eval.Test, nil
+}
+
+// checksFailed is the outcome of files the checks refuse.
+func checksFailed(diagnostics []check.Diagnostic) *PublishOutcome {
+	return &PublishOutcome{Error: "the publication checks failed", Diagnostics: diagnostics}
 }
 
 // outOfMemory is the outcome of an evaluation the kernel killed for
 // memory: a typed refusal, not an outage.
-func outOfMemory() *PublishOutcome {
+func outOfMemory(module host.Closure, pkg version.Module) *PublishOutcome {
 	return &PublishOutcome{
 		Error: "the evaluation exceeded its memory and was killed",
 		Diagnostics: []check.Diagnostic{{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: host.PackFile,
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: module.ManifestFile(pkg),
 			Message: "the evaluation exceeded its memory and was killed",
 		}},
 	}
@@ -610,7 +647,7 @@ func failedTests(tests *host.TestResult) []check.Diagnostic {
 	return out
 }
 
-// manifestErr maps a pack.star problem to a pack_* reason: the version's
+// manifestErr maps a manifest's problem to a pack_* reason: the version's
 // shape, the ABI, or the manifest's own syntax (an invalid request).
 func manifestErr(err error) error {
 	msg := err.Error()
@@ -683,11 +720,11 @@ func (s *Service) authorizeShared(ctx context.Context, actor auth.Actor, tenantI
 // ensured first.
 func (s *Service) store(
 	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, name string,
-	manifest *Manifest, result *resolve.Result, tests []*abi.TestManifest,
+	manifest *Manifest, result *resolve.Result, test *abi.TestManifest,
 ) (Release, error) {
 	release := Release{
 		ID: uuid.New(), Owner: owner, Name: name, Version: manifest.Version, Prerelease: manifest.PreRelease(),
-		ABI: manifest.ABI, Manifest: manifest, Tests: tests, Closure: pin(result.Closure),
+		ABI: manifest.ABI, Manifest: manifest, Test: test, Closure: pin(result.Closure),
 		Files: map[string]FileInfo{},
 	}
 
@@ -712,12 +749,17 @@ func (s *Service) store(
 		release.Files[string(file.Path)] = FileInfo{SHA256: file.SHA256, Size: int64(len(file.Content))}
 	}
 
+	release.Title, release.About, err = facesOf(manifest, pkgFiles.Files)
+	if err != nil {
+		return Release{}, errs.Wrap(errs.CodeInternal, "locales", err)
+	}
+
 	var ownerTenant *uuid.UUID
 	if owner != SharedOwner {
 		ownerTenant = tenantID
 	}
 
-	if err := s.repo.EnsurePackage(ctx, owner, name, ownerTenant); err != nil {
+	if err := s.repo.EnsurePackage(ctx, owner, name, manifest.Kind, ownerTenant); err != nil {
 		return Release{}, err
 	}
 
@@ -726,6 +768,37 @@ func (s *Service) store(
 	}
 
 	return release, nil
+}
+
+// facesOf are the release's title and what it says about itself, by language,
+// as its own texts word them.
+func facesOf(manifest *Manifest, files map[string]host.File) (map[string]string, map[string]string, error) {
+	title, about := map[string]string{}, map[string]string{}
+	if manifest.Locales == "" {
+		return title, about, nil
+	}
+
+	for _, lang := range check.Languages() {
+		file, ok := files[manifest.Locales+"/"+lang+".json"]
+		if !ok {
+			continue
+		}
+
+		var texts map[string]string
+		if err := json.Unmarshal(file.Content, &texts); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", file.Path, err)
+		}
+
+		if text := texts[check.TextTitle]; text != "" {
+			title[lang] = text
+		}
+
+		if text := texts[check.TextAbout]; text != "" {
+			about[lang] = text
+		}
+	}
+
+	return title, about, nil
 }
 
 // pin is a closure without content: versions and files by hash.
@@ -793,14 +866,16 @@ func (s *Service) Resolve(
 	}
 
 	// The package itself: the latest release of its line, or the named rc.
-	named := extra[fmt.Sprintf("%s@v%d", pkg.Path(), pkg.Major)]
-
-	files, err := source.Files(ctx, pkg, pickSelf(versions, named))
+	files, err := source.Files(ctx, pkg, pickSelf(versions, extra[pkg.String()]))
 	if err != nil {
 		return nil, errs.NotFound(err.Error()).Because("pack_not_found")
 	}
 
-	result, err := resolve.Resolve(ctx, source, pkg, files, extra)
+	// Its own version is picked: the rest are the versions of its parts.
+	parts := maps.Clone(extra)
+	delete(parts, pkg.String())
+
+	result, err := resolve.Resolve(ctx, source, pkg, files, parts)
 	if err != nil {
 		if errors.Is(err, resolve.ErrNotFound) {
 			return nil, errs.NotFound(err.Error()).Because("pack_not_found")

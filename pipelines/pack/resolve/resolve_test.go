@@ -49,7 +49,7 @@ func (f fake) Files(_ context.Context, mod version.Module, v version.Version) (m
 }
 
 func pack(name, ver string, deps string) string {
-	return "pack(name = \"" + name + "\", version = \"" + ver + "\", abi = 1, exports = [\"x.star\"], deps = " + deps + ")"
+	return "pack(name = \"" + name + "\", version = \"" + ver + "\", abi = 1, deps = " + deps + ")"
 }
 
 const nodeps = "{}"
@@ -216,4 +216,51 @@ func BenchmarkResolve(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+func test(name, ver, loads string) string {
+	return loads + "\ntest(\"" + name + "\", \"" + ver + "\")"
+}
+
+// A test names lines alone: it takes the newest release of each, a
+// pre-release only where a line has no release, and its manifest answers
+// what was pinned, a package's higher minimum included.
+func TestResolveTestTakesTheNewest(t *testing.T) {
+	t.Parallel()
+
+	src := fake{
+		"stroppy/std@v1": {
+			"1.0.0":      {"pack.star": pack("stroppy/std", "1.0.0", nodeps)},
+			"1.2.0":      {"pack.star": pack("stroppy/std", "1.2.0", nodeps)},
+			"1.3.0-rc.1": {"pack.star": pack("stroppy/std", "1.3.0-rc.1", nodeps)},
+		},
+		"stroppy/draft@v0": {
+			"0.1.0-rc.1": {"pack.star": pack("stroppy/draft", "0.1.0-rc.1", nodeps)},
+			"0.1.0-rc.2": {"pack.star": pack("stroppy/draft", "0.1.0-rc.2", nodeps)},
+		},
+		"stroppy/ahead@v1": {
+			"1.0.0": {"pack.star": pack("stroppy/ahead", "1.0.0", `{"stroppy/std@v1": "1.3.0-rc.1"}`)},
+		},
+		"stroppy/other@v1": {"1.0.0": {"test.star": test("stroppy/other", "1.0.0", "")}},
+	}
+	name, _ := version.ParseModule("acme/shop@v2")
+	resolved := func(loads string) (*Result, error) {
+		files := map[string]host.File{"test.star": mustFile(t, "test.star", []byte(test("acme/shop", "2.1.0", loads)))}
+
+		return Resolve(t.Context(), src, name, files, nil)
+	}
+
+	result, err := resolved(`load("stroppy/std@v1", "to")` + "\n" + `load("stroppy/draft@v0/part.star", "x")`)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"stroppy/std@v1": "1.2.0", "stroppy/draft@v0": "0.1.0-rc.2"}, result.Pack.Deps)
+
+	result, err = resolved(`load("stroppy/std@v1", "to")` + "\n" + `load("stroppy/ahead@v1", "x")`)
+	require.NoError(t, err)
+	require.Equal(t, "1.3.0-rc.1", result.Pack.Deps["stroppy/std@v1"])
+
+	_, err = resolved(`load("stroppy/other@v1", "x")`)
+	require.ErrorIs(t, err, errLoadsTest)
+
+	_, err = resolved(`load("stroppy/gone@v1", "x")`)
+	require.ErrorIs(t, err, ErrNotFound)
 }

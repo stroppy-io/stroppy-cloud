@@ -23,9 +23,9 @@ type Platform struct {
 	// Provider and Region name the cloud.
 	Provider string
 	Region   string
-	// Pack is owner/name@version; Test is the test key.
-	Pack string
-	Test string
+	// Test is the test the run ran (owner/name), Version its release.
+	Test    string
+	Version string
 }
 
 // Value is one measure's result of a run.
@@ -50,19 +50,9 @@ type Stored struct {
 	Origin     string
 	Provider   string
 	Region     string
-	Pack       string
 	Test       string
+	Version    string
 	RecordedAt time.Time
-}
-
-// Comparable selects the runs a value is compared with: the measure of
-// one test, the pack line, and the labels that must match.
-type Comparable struct {
-	Measure string
-	Test    string
-	// Pack is a LIKE pattern: stroppy/postgres-tpcc@%.
-	Pack   string
-	Labels string
 }
 
 // Repository stores results.
@@ -71,10 +61,4 @@ type Repository interface {
 	Record(ctx context.Context, runID uuid.UUID, platform Platform, batch []Value) error
 	// OfRun lists a run's results.
 	OfRun(ctx context.Context, runID uuid.UUID) ([]Stored, error)
-	// Median is the median over comparable runs (brought hardware left out).
-	Median(ctx context.Context, q Comparable) (float64, bool, error)
-	// Best is the best value by the measure's direction.
-	Best(ctx context.Context, q Comparable, better string) (Stored, bool, error)
-	// Latest is the newest value.
-	Latest(ctx context.Context, q Comparable) (Stored, bool, error)
 }

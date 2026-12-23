@@ -128,7 +128,7 @@ func TestIntegrationRunTrace(t *testing.T) {
 	base := "/api/v1/t/" + slug
 	var r runView
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@0.1.0/x", "provider_profile_id": e.yandexProfile(tok, slug), "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "provider_profile_id": e.yandexProfile(tok, slug), "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &r)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, r.ID, 30*time.Second).Status)
 

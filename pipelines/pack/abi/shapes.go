@@ -40,16 +40,26 @@ type Position struct {
 	Col  int
 }
 
-// Manifest is pack.star's pack(...) call.
+// ManifestKind is what a published module is.
+type ManifestKind string
+
+// The two kinds: a package is one part, a test is what is assembled of them
+// and run.
+const (
+	KindPackage ManifestKind = "package"
+	KindTest    ManifestKind = "test"
+)
+
+// Manifest is what a module says of itself: pack.star's pack(...) call, or
+// the head of test.star's test(...) call.
 type Manifest struct {
-	Name        string            `json:"name"`    // owner/name
-	Version     string            `json:"version"` // X.Y.Z or X.Y.Z-rc.N
-	ABI         int               `json:"abi"`
-	Deps        map[string]string `json:"deps,omitempty"` // owner/name@vN -> minimal version
-	Exports     []string          `json:"exports"`
-	Locales     string            `json:"locales,omitempty"` // directory; "" = none
-	Description string            `json:"description,omitempty"`
-	Pos         Position          `json:"-"`
+	Kind    ManifestKind      `json:"kind"`
+	Name    string            `json:"name"`    // owner/name
+	Version string            `json:"version"` // X.Y.Z or X.Y.Z-rc.N
+	ABI     int               `json:"abi"`
+	Deps    map[string]string `json:"deps,omitempty"`    // owner/name@vN -> minimal version
+	Locales string            `json:"locales,omitempty"` // directory; "" = none
+	Pos     Position          `json:"-"`
 }
 
 // Check validates what the platform decides: the version's shape and the
@@ -409,8 +419,7 @@ func (p Pages) Get(name string) starlark.Value {
 
 // Test is the evaluated test(...) export.
 type Test struct {
-	Key      string
-	Module   string // owner/name@version/path.star of the exporting file
+	Name     string // owner/name
 	Pack     *Manifest
 	Inputs   []*Input
 	Schema   *schemapb.Schema
@@ -438,14 +447,8 @@ type Test struct {
 	Pos         Position
 }
 
-// Address is the test's address: owner/name@version/key.
-func (t *Test) Address() string {
-	if t.Pack == nil {
-		return t.Key
-	}
-
-	return t.Pack.Name + "@" + t.Pack.Version + "/" + t.Key
-}
+// Address is the test's address: owner/name@version.
+func (t *Test) Address() string { return t.Pack.Name + "@" + t.Pack.Version }
 
 // Input returns the input by key.
 func (t *Test) Input(key string) *Input {

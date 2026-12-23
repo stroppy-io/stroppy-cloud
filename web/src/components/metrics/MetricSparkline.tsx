@@ -10,12 +10,16 @@ export function MetricSparkline({
   height,
   label,
   color,
+  lineWidth = 1,
+  fillOpacity = 12,
 }: {
   frame: DataFrame
   width: number
   height: number
   label: string
   color?: string
+  lineWidth?: number
+  fillOpacity?: number
 }) {
   const theme = useTheme2()
   const x = frame.fields.find((field) => field.type === FieldType.time)
@@ -31,7 +35,7 @@ export function MetricSparkline({
         sparkline={{ x, y }}
         config={{
           ...y.config,
-          custom: { ...y.config.custom, lineWidth: 1, fillOpacity: 12, spanNulls: false },
+          custom: { ...y.config.custom, lineWidth, fillOpacity, spanNulls: false },
           // A series with no colour of its own draws in the primary colour:
           // a line in the default grey reads as disabled.
           color:

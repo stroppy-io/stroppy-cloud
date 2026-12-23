@@ -1,0 +1,8 @@
+{
+  "title": "MySQL",
+  "about": "One server, replicas or Group Replication, with exporters.",
+  "inputs.version": "Version",
+  "metrics.mysql_cache": "InnoDB buffer pool hit ratio, %",
+  "metrics.mysql_slow": "Slow queries per second",
+  "metrics.mysql_threads": "Threads by kind"
+}

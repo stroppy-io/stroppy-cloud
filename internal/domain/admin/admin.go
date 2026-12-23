@@ -554,7 +554,9 @@ func (s *Service) CancelRun(ctx context.Context, actor auth.Actor, id uuid.UUID)
 	if err := s.runSvc.CancelRun(ctx, r, "cancelled by platform admin"); err != nil {
 		return run.Run{}, err
 	}
-	s.record(ctx, "admin.run.cancel", &r.TenantID, audit.Target{Kind: "run", ID: id.String(), Name: r.Name}, nil)
+
+	s.record(ctx, "admin.run.cancel", &r.TenantID, audit.Target{Kind: "run", ID: id.String(), Name: r.Label()}, nil)
+
 	return s.runs.ByID(ctx, id)
 }
 

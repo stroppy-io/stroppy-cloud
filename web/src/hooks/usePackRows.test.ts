@@ -14,7 +14,7 @@ const page: Schemas['PackRenderPage'] = {
     ],
   },
 }
-const cells: PackRows = { pages: new Map([['acme/x@v0/x', page]]), runs: new Map() }
+const cells: PackRows = { pages: new Map([['acme/x@1.0.0', page]]), runs: new Map() }
 
 describe('the package cells of a list', () => {
   it('are what the render answered for the runs on it', () => {

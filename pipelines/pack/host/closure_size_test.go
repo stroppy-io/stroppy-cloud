@@ -36,7 +36,7 @@ func TestClosureSizeIsCheckedAtPublication(t *testing.T) {
 	diags := evaluate(t, "data/big.bin")
 	found := diags[slices.Index(codes(diags), check.CodeClosureTooLarge)]
 	require.Equal(t, check.SevError, found.Severity)
-	require.Equal(t, PackFile, found.File)
+	require.Equal(t, TestFile, found.File)
 	require.Equal(t, strconv.Itoa(spec.MaxClosureBytes), found.Params["limit"])
 
 	bytes, err := strconv.Atoi(found.Params["bytes"])

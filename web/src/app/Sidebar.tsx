@@ -38,6 +38,7 @@ const SECTIONS: Section[] = [
     id: 'execution',
     labelKey: 'sectionExecution',
     items: [
+      { id: 'tests', labelKey: 'tests', icon: 'vial', to: '/t/$slug/tests' },
       { id: 'presets', labelKey: 'presets', icon: 'bookmark', to: '/t/$slug/presets' },
       { id: 'matrices', labelKey: 'matrices', icon: 'table', to: '/t/$slug/matrices' },
       { id: 'schedules', labelKey: 'schedules', icon: 'clock-nine', to: '/t/$slug/schedules' },

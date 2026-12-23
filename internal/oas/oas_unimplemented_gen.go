@@ -108,7 +108,7 @@ func (UnimplementedHandler) AdminListCITokens(ctx context.Context) (r *AdminList
 
 // AdminListPacks implements adminListPacks operation.
 //
-// Every package of every area with its versions.
+// Every package and test of every area with its versions.
 //
 // GET /api/v1/admin/packs
 func (UnimplementedHandler) AdminListPacks(ctx context.Context) (r *AdminListPacksOK, _ error) {
@@ -322,7 +322,7 @@ func (UnimplementedHandler) CreateQuery(ctx context.Context, req *PackQueryWrite
 
 // CreateRun implements createRun operation.
 //
-// Queue a published package test.
+// Queue a run of a published test.
 //
 // POST /api/v1/t/{slug}/runs
 func (UnimplementedHandler) CreateRun(ctx context.Context, req *PackRunInput, params CreateRunParams) (r *PackRunReceipt, _ error) {
@@ -645,7 +645,7 @@ func (UnimplementedHandler) GetPackFiles(ctx context.Context, params GetPackFile
 
 // GetPackRelease implements getPackRelease operation.
 //
-// A version: manifest, tests, files by sha256, closure, yank.
+// A version: manifest, what a test declares, files by sha256, closure, yank.
 //
 // GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 func (UnimplementedHandler) GetPackRelease(ctx context.Context, params GetPackReleaseParams) (r *PackRelease, _ error) {
@@ -723,16 +723,6 @@ func (UnimplementedHandler) GetPublicHealth(ctx context.Context) (r *Health, _ e
 	return r, ht.ErrNotImplemented
 }
 
-// GetPublicPackTexts implements getPublicPackTexts operation.
-//
-// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
-// public rating shows.
-//
-// GET /api/v1/public/packs/texts
-func (UnimplementedHandler) GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams) (r *GetPublicPackTextsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPublicShare implements getPublicShare operation.
 //
 // Shared snapshot (run, suite run or comparison).
@@ -748,6 +738,16 @@ func (UnimplementedHandler) GetPublicShare(ctx context.Context, params GetPublic
 //
 // GET /api/v1/public/share/{token}/metrics:series
 func (UnimplementedHandler) GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams) (r *RunMetricSeries, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPublicTestTexts implements getPublicTestTexts operation.
+//
+// The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the
+// public rating shows.
+//
+// GET /api/v1/public/tests/texts
+func (UnimplementedHandler) GetPublicTestTexts(ctx context.Context, params GetPublicTestTextsParams) (r *GetPublicTestTextsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -897,6 +897,15 @@ func (UnimplementedHandler) GetTenantSettings(ctx context.Context, params GetTen
 	return r, ht.ErrNotImplemented
 }
 
+// GetTest implements getTest operation.
+//
+// One test with its versions (newest first) and how the tenant used it.
+//
+// GET /api/v1/t/{slug}/tests/{owner}/{name}
+func (UnimplementedHandler) GetTest(ctx context.Context, params GetTestParams) (r *TestEntry, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ImportPreset implements importPreset operation.
 //
 // Create a preset from a portable document; the provider profile is found by its name.
@@ -922,8 +931,8 @@ func (UnimplementedHandler) LaunchPreset(ctx context.Context, params LaunchPrese
 
 // ListExamples implements listExamples operation.
 //
-// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
-// are. The client names them in its language.
+// The gallery shipped with the server: stroppy's tests under inputs that start as they are. The
+// client names them in its language.
 //
 // GET /api/v1/catalog/examples
 func (UnimplementedHandler) ListExamples(ctx context.Context, params ListExamplesParams) (r *ListExamplesOK, _ error) {
@@ -1000,19 +1009,9 @@ func (UnimplementedHandler) ListMyTokens(ctx context.Context) (r *ListMyTokensOK
 	return r, ht.ErrNotImplemented
 }
 
-// ListPackRating implements listPackRating operation.
-//
-// Rating of one package line's versions by the rank declarations of their pinned tests over the
-// tenant's completed runs opted into `rating.tenant`.
-//
-// GET /api/v1/t/{slug}/packs/rating
-func (UnimplementedHandler) ListPackRating(ctx context.Context, params ListPackRatingParams) (r *PackRatingPage, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListPacks implements listPacks operation.
 //
-// Packages the tenant sees — the shared stroppy/* area and its own.
+// Packages and tests the tenant sees — the shared stroppy/* area and its own.
 //
 // GET /api/v1/t/{slug}/packs
 func (UnimplementedHandler) ListPacks(ctx context.Context, params ListPacksParams) (r *ListPacksOK, _ error) {
@@ -1035,23 +1034,13 @@ func (UnimplementedHandler) ListProviderProfiles(ctx context.Context, params Lis
 	return r, ht.ErrNotImplemented
 }
 
-// ListPublicPackRating implements listPublicPackRating operation.
+// ListPublicRatedTests implements listPublicRatedTests operation.
 //
-// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
-// tests over the completed runs every tenant published with `rating.global`.
+// The system tests (`stroppy/<name>`) with runs published to the global rating in the period —
+// what the public rating can show.
 //
-// GET /api/v1/public/packs/rating
-func (UnimplementedHandler) ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (r *PackRatingPage, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPublicRatedPacks implements listPublicRatedPacks operation.
-//
-// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
-// — what the public rating can show.
-//
-// GET /api/v1/public/packs/rated
-func (UnimplementedHandler) ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams) (r *ListPublicRatedPacksOK, _ error) {
+// GET /api/v1/public/tests/rated
+func (UnimplementedHandler) ListPublicRatedTests(ctx context.Context, params ListPublicRatedTestsParams) (r *ListPublicRatedTestsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1061,6 +1050,16 @@ func (UnimplementedHandler) ListPublicRatedPacks(ctx context.Context, params Lis
 //
 // GET /api/v1/public/share/{token}/metrics:names
 func (UnimplementedHandler) ListPublicShareMetricNames(ctx context.Context, params ListPublicShareMetricNamesParams) (r *RunMetricNames, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPublicTestRating implements listPublicTestRating operation.
+//
+// Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs
+// every tenant published with `rating.global`.
+//
+// GET /api/v1/public/tests/rating
+func (UnimplementedHandler) ListPublicTestRating(ctx context.Context, params ListPublicTestRatingParams) (r *PackRatingPage, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1180,6 +1179,26 @@ func (UnimplementedHandler) ListTenantAudit(ctx context.Context, params ListTena
 //
 // GET /api/v1/tenants/{slug}/tokens
 func (UnimplementedHandler) ListTenantTokens(ctx context.Context, params ListTenantTokensParams) (r *ListTenantTokensOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListTestRating implements listTestRating operation.
+//
+// Rating of one test's versions by their rank declarations over the tenant's completed runs opted
+// into `rating.tenant`.
+//
+// GET /api/v1/t/{slug}/tests/rating
+func (UnimplementedHandler) ListTestRating(ctx context.Context, params ListTestRatingParams) (r *PackRatingPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListTests implements listTests operation.
+//
+// Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used
+// it.
+//
+// GET /api/v1/t/{slug}/tests
+func (UnimplementedHandler) ListTests(ctx context.Context, params ListTestsParams) (r *ListTestsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1318,9 +1337,10 @@ func (UnimplementedHandler) PreviewMatrix(ctx context.Context, params PreviewMat
 
 // PublishPack implements publishPack operation.
 //
-// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
-// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-// everything passes.
+// Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+// into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+//
+//	nothing is stored unless everything passes.
 //
 // POST /api/v1/t/{slug}/packs:publish
 func (UnimplementedHandler) PublishPack(ctx context.Context, req *PackPublishRequest, params PublishPackParams) (r *PackPublishResult, _ error) {
@@ -1482,7 +1502,7 @@ func (UnimplementedHandler) ReplayWebhookDelivery(ctx context.Context, params Re
 
 // RerunRun implements rerunRun operation.
 //
-// New run of the same pinned package test with the same inputs.
+// New run of the same pinned test with the same inputs.
 //
 // POST /api/v1/t/{slug}/runs/{id}:rerun
 func (UnimplementedHandler) RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (r *Run, _ error) {
@@ -1574,8 +1594,7 @@ func (UnimplementedHandler) RotateWebhookSecret(ctx context.Context, params Rota
 
 // RunRoles implements runRoles operation.
 //
-// The roles a package test's stand asks a launch to give a machine, with their disks, on these
-// inputs.
+// The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
 //
 // POST /api/v1/t/{slug}/runs:roles
 func (UnimplementedHandler) RunRoles(ctx context.Context, req *PackRunInput, params RunRolesParams) (r *PackRunRoles, _ error) {
@@ -1645,7 +1664,7 @@ func (UnimplementedHandler) ValidatePreset(ctx context.Context, params ValidateP
 
 // ValidateRun implements validateRun operation.
 //
-// Evaluate a package test's inputs and bound stand without submitting a run.
+// Evaluate a test's inputs and bound stand without submitting a run.
 //
 // POST /api/v1/t/{slug}/runs:validate
 func (UnimplementedHandler) ValidateRun(ctx context.Context, req *PackRunInput, params ValidateRunParams) (r *PackRunValidation, _ error) {

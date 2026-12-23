@@ -53,9 +53,9 @@ route('GET', '/api/v1/catalog/providers', ({ store }) => ({
 }))
 
 route('GET', '/api/v1/catalog/examples', ({ store, query }) => {
-  const pack = query.get('pack')
+  const test = query.get('test')
   let items = store.catalog.examples
-  if (pack) items = items.filter((e) => e.pack === pack)
+  if (test) items = items.filter((e) => e.test.split('@')[0] === test)
   return { json: { data: items } }
 })
 

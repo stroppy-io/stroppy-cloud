@@ -274,7 +274,8 @@ func (e *Executor) do(ctx context.Context, req exec.Request) (*exec.Response, er
 
 	if resp.Error != "" {
 		failed := check.Diagnostic{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: host.PackFile, Message: resp.Error,
+			Severity: check.SevError, Code: check.CodeEvalFailed, Message: resp.Error,
+			File: req.Closure.ManifestFile(req.Package),
 		}
 
 		switch req.Op {

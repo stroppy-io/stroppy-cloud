@@ -1,0 +1,15 @@
+{
+  "title": "Нагрузка TPC-DS",
+  "about": "Аналитические запросы TPC-DS, на базе или на таблицах Iceberg.",
+  "inputs.scale_factor": "Масштаб данных",
+  "hints.scale_factor": "Около 1 ГБ данных на единицу.",
+  "inputs.streams": "Потоки запросов",
+  "rules.streams_even": "Последовательности нужно чётное число потоков, например 4.",
+  "measures.write_seconds": "Время записи в хранилище",
+  "measures.loaded_bytes": "Записано данных",
+  "measures.power_seconds": "Фаза power",
+  "measures.throughput_seconds": "Фазы throughput",
+  "measures.maintenance_seconds": "Фазы maintenance",
+  "measures.pass_seconds": "Один проход запросов",
+  "measures.qphds": "Запросов TPC-DS в час"
+}

@@ -14,7 +14,7 @@ import (
 // it is read, or an expression alone.
 func TestPackTestManifestCarriesItsPicks(t *testing.T) {
 	t.Parallel()
-	manifest := &abi.TestManifest{Key: "t", Metrics: []abi.PickM{
+	manifest := &abi.TestManifest{Metrics: []abi.PickM{
 		{Key: "tx", Name: "stroppy_transactions_total", Fn: "rate", By: []string{"tx_name"}, Agg: "max"},
 		{Key: "p95", Expr: "histogram_quantile(0.95, sum by (le) (rate(x[1m])))"},
 	}}

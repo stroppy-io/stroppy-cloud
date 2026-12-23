@@ -37,7 +37,7 @@ func TestE2EStepProgressIsReadFromTheMetricsStore(t *testing.T) {
 
 	var receipt struct{ ID uuid.UUID }
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/x@0.1.0", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &receipt)
 
 	read := func() liveStep {
@@ -66,7 +66,7 @@ func TestE2EStepProgressIsReadFromTheMetricsStore(t *testing.T) {
 	// import, since the text format takes no dot in a label name.
 	now := time.Now().UnixMilli()
 	line := func(name string, value float64) string {
-		return fmt.Sprintf(`{"metric":{"__name__":%q,%q:%q},"values":[%g],"timestamps":[%d]}`+"\n", name, spec.ScopeRun, id, value, now)
+		return fmt.Sprintf(`{"metric":{"__name__":%q,"stroppy_step":"run",%q:%q},"values":[%g],"timestamps":[%d]}`+"\n", name, spec.ScopeRun, id, value, now)
 	}
 	lines := line("stroppy_progress_ratio", 0.42) + line("stroppy_progress_activity_active", 1) + line("stroppy_progress_current", 7)
 	res, err := http.Post(victoriaMetricsURL+"/api/v1/import", "application/json", strings.NewReader(lines))

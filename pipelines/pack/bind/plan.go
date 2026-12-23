@@ -175,7 +175,8 @@ func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms in
 
 	for _, link := range bound.Stand.Links {
 		plan.Links = append(plan.Links, LinkPlan{
-			From: link.From.Name(), To: link.To.Name(), Protocol: link.Protocol, Port: link.Port, Label: link.Label, Local: link.Local,
+			From: link.From.Name(), To: link.To.Name(), Protocol: link.Protocol, Port: link.Port,
+			Label: link.Label, Local: link.Local,
 		})
 	}
 
@@ -185,13 +186,13 @@ func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms in
 // disksOf are the disks ordered for a machine: the provider's type and the
 // size it is allocated by, not the need the role declared.
 func disksOf(created []spec.Machine, name string) []DiskPlan {
-	at := slices.IndexFunc(created, func(m spec.Machine) bool { return m.Name == name })
-	if at < 0 {
+	index := slices.IndexFunc(created, func(m spec.Machine) bool { return m.Name == name })
+	if index < 0 {
 		return nil
 	}
 
-	out := make([]DiskPlan, 0, len(created[at].Disks))
-	for _, disk := range created[at].Disks {
+	out := make([]DiskPlan, 0, len(created[index].Disks))
+	for _, disk := range created[index].Disks {
 		out = append(out, DiskPlan{Key: disk.Name, GB: disk.GB, Type: disk.Type})
 	}
 
@@ -205,9 +206,10 @@ func componentsOf(bound *Bound) []ComponentPlan {
 
 	for _, svc := range bound.Stand.Services {
 		whole := ComponentPlan{
-			Key: svc.Key, Machines: namesOf(resolve(svc.On, bound)), Image: svc.Image, Ports: slices.Clone(svc.Ports), Scrape: svc.Scrape,
+			Key: svc.Key, Machines: namesOf(resolve(svc.On, bound)), Image: svc.Image,
+			Ports: slices.Clone(svc.Ports), Scrape: svc.Scrape,
 		}
-		at := len(out)
+		first := len(out)
 		out = append(out, whole)
 
 		for _, process := range processesOf(bound.Stand.Links, svc.Key) {
@@ -224,7 +226,7 @@ func componentsOf(bound *Bound) []ComponentPlan {
 			out = append(out, part)
 		}
 
-		out[at] = whole
+		out[first] = whole
 	}
 
 	return append(out, ComponentPlan{

@@ -9,7 +9,7 @@ import (
 	"go.starlark.net/syntax"
 )
 
-const tpccPath = "testdata/editor/tpcc.star"
+const tpccPath = "testdata/editor/test.star"
 
 func tpcc(t *testing.T) *Index {
 	t.Helper()
@@ -17,7 +17,7 @@ func tpcc(t *testing.T) *Index {
 	src, err := os.ReadFile(tpccPath)
 	require.NoError(t, err)
 
-	idx := Parse(NewABI(), "tpcc.star", string(src))
+	idx := Parse(NewABI(), "test.star", string(src))
 	require.NoError(t, idx.Err)
 
 	return idx

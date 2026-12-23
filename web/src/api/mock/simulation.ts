@@ -144,7 +144,7 @@ class Simulation {
     } else if (phase === 'workload') {
       // The current package step carries a measured ratio and, from it, the
       // summary the lists show.
-      const { test } = testOf(run.pack?.test ?? '')
+      const test = testOf(run.pack?.test ?? '')
       const step = test.steps[Math.min(live.stepIndex, test.steps.length - 1)]
       if (step) {
         const ratio = Math.min(1, elapsed / total)

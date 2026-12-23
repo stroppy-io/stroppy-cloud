@@ -11,7 +11,7 @@ paths:
         - $ref: '#/components/parameters/favorites'
         - { name: status, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/RunStatus' } } }
         - { name: provider_profile, in: query, style: form, explode: false, schema: { type: array, items: { type: string, format: uuid } } }
-        - { name: pack_test, in: query, schema: { type: string, maxLength: 256 }, description: Exact pinned package test address. }
+        - { name: test, in: query, schema: { type: string, maxLength: 256 }, description: 'Only runs of this test: owner/name is every version of it, owner/name@X.Y.Z that one.' }
         - { name: created_before, in: query, schema: { type: string, format: date-time }, description: Only runs created strictly before this time. }
         - { name: preset_id, in: query, schema: { type: string, format: uuid } }
         - { name: matrix_run_id, in: query, schema: { type: string, format: uuid } }
@@ -31,7 +31,7 @@ paths:
             runs (pending, running, cancelling), then the newest; `order` is
             ignored for it. `measure` sorts a package run by its recorded
             value of `measure`. Missing values sort last.
-          schema: { type: string, enum: [default, started_at, finished_at, duration, status, name, provider, trigger, author, created_at, updated_at, measure], default: default }
+          schema: { type: string, enum: [default, started_at, finished_at, duration, status, test, provider, trigger, author, created_at, updated_at, measure], default: default }
         - name: measure
           in: query
           description: The measure key of a package run, when `sort` is `measure`.
@@ -63,7 +63,7 @@ paths:
     post:
       operationId: createRun
       tags: [Runs]
-      summary: Queue a published package test.
+      summary: Queue a run of a published test.
       parameters:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/idempotencyKey'
@@ -83,7 +83,7 @@ paths:
     post:
       operationId: validateRun
       tags: [Runs]
-      summary: Evaluate a package test's inputs and bound stand without submitting a run.
+      summary: Evaluate a test's inputs and bound stand without submitting a run.
       parameters:
         - $ref: '#/components/parameters/slug'
       requestBody:
@@ -102,7 +102,7 @@ paths:
     post:
       operationId: runRoles
       tags: [Runs]
-      summary: The roles a package test's stand asks a launch to give a machine, with their disks, on these inputs.
+      summary: The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
       parameters:
         - $ref: '#/components/parameters/slug'
       requestBody:
@@ -520,7 +520,7 @@ paths:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/id'
         - $ref: '#/components/parameters/idempotencyKey'
-      summary: New run of the same pinned package test with the same inputs.
+      summary: New run of the same pinned test with the same inputs.
       requestBody:
         content:
           application/json:
@@ -528,7 +528,6 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name: { type: string, minLength: 1, maxLength: 128 }
                 keep: { type: string, description: Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand. }
       responses:
         '201':

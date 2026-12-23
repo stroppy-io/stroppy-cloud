@@ -1,0 +1,4 @@
+{
+  "title": "Ceph RGW",
+  "about": "A Ceph cluster with its S3 gateway."
+}

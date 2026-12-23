@@ -1,6 +1,6 @@
 import type { Example } from '@api/types'
 import { ChoiceCard } from '@components/ChoiceCard'
-import { inputEntries } from '@helpers/test-address'
+import { inputEntries, type TextLookup } from '@helpers/test-address'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,12 +9,12 @@ import { useTranslation } from 'react-i18next'
 export function ExampleCard({
   example,
   actions,
-  inputName = (key) => key,
+  word,
 }: {
   example: Example
   actions: ReactNode
   // The package's word for an input, by its key.
-  inputName?: (key: string) => string
+  word?: TextLookup
 }) {
   const { t } = useTranslation()
   return (
@@ -22,7 +22,7 @@ export function ExampleCard({
       title={t(`examples.items.${example.id}.title`)}
       meta={example.test}
       description={t(`examples.items.${example.id}.description`)}
-      values={inputEntries(example.inputs).map(([key, value]) => [inputName(key), value])}
+      values={inputEntries(example.inputs, word)}
       actions={actions}
     />
   )

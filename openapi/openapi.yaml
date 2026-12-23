@@ -48,8 +48,11 @@ tags:
   description: Ad-hoc comparison of runs.
 - name: Schedules
   description: Cron schedules targeting a preset or a matrix.
+- name: Tests
+  description: Tests — what a run runs, assembled from packages; stroppy/* shared, tenant/* private.
 - name: Packages
-  description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
+  description: The registry of packages and tests — stroppy/* shared, tenant/* private; publish, resolve,
+    yank.
 - name: Favorites
   description: Favorites on any library or run entity.
 - name: Shares
@@ -79,6 +82,7 @@ x-tagGroups:
   - Compare
   - Suites
   - Schedules
+  - Tests
   - Packages
 - name: Results
   tags:
@@ -1150,9 +1154,14 @@ paths:
       operationId: listPacks
       tags:
       - Packages
-      summary: Packages the tenant sees — the shared stroppy/* area and its own.
+      summary: Packages and tests the tenant sees — the shared stroppy/* area and its own.
       parameters:
       - $ref: '#/components/parameters/slug'
+      - name: kind
+        in: query
+        schema:
+          $ref: '#/components/schemas/PackKind'
+        description: Only packages or only tests.
       responses:
         '200':
           description: Packages with their versions.
@@ -1174,9 +1183,9 @@ paths:
       operationId: publishPack
       tags:
       - Packages
-      summary: Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area.
-        Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-        everything passes.
+      summary: Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+        into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+        nothing is stored unless everything passes.
       parameters:
       - $ref: '#/components/parameters/slug'
       requestBody:
@@ -1275,7 +1284,7 @@ paths:
       operationId: getPackRelease
       tags:
       - Packages
-      summary: 'A version: manifest, tests, files by sha256, closure, yank.'
+      summary: 'A version: manifest, what a test declares, files by sha256, closure, yank.'
       parameters:
       - $ref: '#/components/parameters/slug'
       - name: owner
@@ -1446,7 +1455,7 @@ paths:
       operationId: adminListPacks
       tags:
       - Admin
-      summary: Every package of every area with its versions.
+      summary: Every package and test of every area with its versions.
       responses:
         '200':
           description: Packages.
@@ -1520,6 +1529,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PackRelease'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/tests:
+    get:
+      operationId: listTests
+      tags:
+      - Tests
+      summary: Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant
+        used it.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      responses:
+        '200':
+          description: Tests with their versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TestEntry'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/tests/{owner}/{name}:
+    get:
+      operationId: getTest
+      tags:
+      - Tests
+      summary: One test with its versions (newest first) and how the tenant used it.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The test.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestEntry'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/admin/ci-tokens:
@@ -1815,15 +1876,15 @@ paths:
       operationId: listExamples
       tags:
       - Catalog
-      summary: 'The gallery shipped with the server: tests of the stroppy packages under inputs that start
-        as they are. The client names them in its language.'
+      summary: 'The gallery shipped with the server: stroppy''s tests under inputs that start as they
+        are. The client names them in its language.'
       parameters:
-      - name: pack
+      - name: test
         in: query
         schema:
           type: string
           pattern: ^[a-z0-9-]+/[a-z0-9-]+$
-        description: Only the examples of this package (owner/name).
+        description: Only the examples of this test (owner/name).
       responses:
         '200':
           description: Examples.
@@ -1994,12 +2055,13 @@ paths:
           items:
             type: string
             format: uuid
-      - name: pack_test
+      - name: test
         in: query
         schema:
           type: string
           maxLength: 256
-        description: Exact pinned package test address.
+        description: 'Only runs of this test: owner/name is every version of it, owner/name@X.Y.Z that
+          one.'
       - name: created_before
         in: query
         schema:
@@ -2075,7 +2137,7 @@ paths:
           - finished_at
           - duration
           - status
-          - name
+          - test
           - provider
           - trigger
           - author
@@ -2126,7 +2188,7 @@ paths:
       operationId: createRun
       tags:
       - Runs
-      summary: Queue a published package test.
+      summary: Queue a run of a published test.
       parameters:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/idempotencyKey'
@@ -2150,7 +2212,7 @@ paths:
       operationId: validateRun
       tags:
       - Runs
-      summary: Evaluate a package test's inputs and bound stand without submitting a run.
+      summary: Evaluate a test's inputs and bound stand without submitting a run.
       parameters:
       - $ref: '#/components/parameters/slug'
       requestBody:
@@ -2173,8 +2235,7 @@ paths:
       operationId: runRoles
       tags:
       - Runs
-      summary: The roles a package test's stand asks a launch to give a machine, with their disks, on
-        these inputs.
+      summary: The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
       parameters:
       - $ref: '#/components/parameters/slug'
       requestBody:
@@ -2797,7 +2858,7 @@ paths:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/idempotencyKey'
-      summary: New run of the same pinned package test with the same inputs.
+      summary: New run of the same pinned test with the same inputs.
       requestBody:
         content:
           application/json:
@@ -2805,10 +2866,6 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 128
                 keep:
                   type: string
                   description: Nonnegative stand retention. Omit for the original value; empty or 0s releases
@@ -3019,26 +3076,25 @@ paths:
                 $ref: '#/components/schemas/PackRenderedSet'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/packs/rating:
+  /api/v1/t/{slug}/tests/rating:
     get:
-      operationId: listPackRating
+      operationId: listTestRating
       tags:
-      - Packages
+      - Tests
       parameters:
       - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/packOwner'
-      - $ref: '#/components/parameters/packName'
-      - $ref: '#/components/parameters/packTest'
+      - $ref: '#/components/parameters/testOwner'
+      - $ref: '#/components/parameters/testName'
       - $ref: '#/components/parameters/packRank'
       - $ref: '#/components/parameters/ratingPeriod'
       - $ref: '#/components/parameters/resultOrigin'
       - $ref: '#/components/parameters/cursor'
       - $ref: '#/components/parameters/limit'
-      summary: Rating of one package line's versions by the rank declarations of their pinned tests over
-        the tenant's completed runs opted into `rating.tenant`.
+      summary: Rating of one test's versions by their rank declarations over the tenant's completed runs
+        opted into `rating.tenant`.
       responses:
         '200':
-          description: One entry per version per table (same test, rank, row labels, compare_by and partition
+          description: One entry per version per table (same rank, row labels, compare_by and partition
             values); places count inside a table.
           content:
             application/json:
@@ -3046,22 +3102,21 @@ paths:
                 $ref: '#/components/schemas/PackRatingPage'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/public/packs/rating:
+  /api/v1/public/tests/rating:
     get:
-      operationId: listPublicPackRating
+      operationId: listPublicTestRating
       tags:
       - Public
       security: []
       parameters:
-      - $ref: '#/components/parameters/packName'
-      - $ref: '#/components/parameters/packTest'
+      - $ref: '#/components/parameters/testName'
       - $ref: '#/components/parameters/packRank'
       - $ref: '#/components/parameters/ratingPeriod'
       - $ref: '#/components/parameters/resultOrigin'
       - $ref: '#/components/parameters/cursor'
       - $ref: '#/components/parameters/limit'
-      summary: Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its
-        pinned tests over the completed runs every tenant published with `rating.global`.
+      summary: Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed
+        runs every tenant published with `rating.global`.
       responses:
         '200':
           description: Entries as the tenant rating, each with the public name of the tenant that ran
@@ -3072,19 +3127,19 @@ paths:
                 $ref: '#/components/schemas/PackRatingPage'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/public/packs/rated:
+  /api/v1/public/tests/rated:
     get:
-      operationId: listPublicRatedPacks
+      operationId: listPublicRatedTests
       tags:
       - Public
       security: []
       parameters:
       - $ref: '#/components/parameters/ratingPeriod'
-      summary: The system package lines (`stroppy/<name>`) with runs published to the global rating in
-        the period — what the public rating can show.
+      summary: The system tests (`stroppy/<name>`) with runs published to the global rating in the period
+        — what the public rating can show.
       responses:
         '200':
-          description: Lines by name.
+          description: Tests by name.
           content:
             application/json:
               schema:
@@ -3095,17 +3150,17 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/PublicRatedPack'
+                      $ref: '#/components/schemas/PublicRatedTest'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/public/packs/texts:
+  /api/v1/public/tests/texts:
     get:
-      operationId: getPublicPackTexts
+      operationId: getPublicTestTexts
       tags:
       - Public
       security: []
       parameters:
-      - $ref: '#/components/parameters/packName'
+      - $ref: '#/components/parameters/testName'
       - name: version
         in: query
         required: true
@@ -3113,7 +3168,7 @@ paths:
         schema:
           type: string
           maxLength: 64
-      summary: The words of a system package release (`stroppy/<name>@<version>`) by language — the titles
+      summary: The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles
         the public rating shows.
       responses:
         '200':
@@ -3393,6 +3448,12 @@ paths:
       - $ref: '#/components/parameters/cursor'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/packLibrarySearch'
+      - name: test
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+        description: Only presets of this test (owner/name).
       responses:
         '200':
           description: Tenant presets, newest first.
@@ -4474,7 +4535,7 @@ paths:
           - finished_at
           - duration
           - status
-          - name
+          - test
           - provider
           - trigger
           - author
@@ -4777,28 +4838,22 @@ components:
       schema:
         type: string
         example: cfg.postgresql.conf@16
-    packOwner:
+    testOwner:
       name: owner
       in: query
       required: true
-      description: Owner of the package line.
+      description: Owner of the test.
       schema:
         type: string
         pattern: ^[a-z][a-z0-9_-]{0,61}$
-    packName:
+    testName:
       name: name
       in: query
       required: true
-      description: Name of the package line.
+      description: Name of the test.
       schema:
         type: string
         pattern: ^[a-z][a-z0-9_-]{0,61}$
-    packTest:
-      name: test
-      in: query
-      description: Only this test's ranks.
-      schema:
-        type: string
     packRank:
       name: rank
       in: query
@@ -5367,6 +5422,7 @@ components:
       - owner_role_by_transfer_only
       - pack_abi_unsupported
       - pack_already_published
+      - pack_kind_changed
       - pack_not_found
       - pack_not_resolvable
       - idempotency_key_required
@@ -6378,6 +6434,52 @@ components:
         created_at:
           type: string
           format: date-time
+    PackKind:
+      type: string
+      description: What a published name is — a package, the part tests are assembled from, or a test,
+        what a run runs.
+      enum:
+      - package
+      - test
+    PackWords:
+      type: object
+      description: A text by language.
+      additionalProperties:
+        type: string
+    TestUsage:
+      type: object
+      description: How the tenant used a test.
+      required:
+      - runs
+      properties:
+        runs:
+          type: integer
+          description: The tenant's runs of the test.
+        last_run:
+          type: object
+          required:
+          - id
+          - status
+          - created_at
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: '#/components/schemas/RunStatus'
+            created_at:
+              type: string
+              format: date-time
+    TestEntry:
+      type: object
+      required:
+      - test
+      - usage
+      properties:
+        test:
+          $ref: '#/components/schemas/PackPackage'
+        usage:
+          $ref: '#/components/schemas/TestUsage'
     PackScope:
       type: string
       description: The area a package lives in.
@@ -6401,7 +6503,6 @@ components:
       - field_unknown
       - evaluation_failed
       - test_failed
-      - no_test
       - locale_invalid
       - locale_key_unused
       - tls_group_without_node
@@ -6436,8 +6537,11 @@ components:
       required:
       - owner
       - name
+      - kind
       - scope
       - latest
+      - title
+      - about
       - versions
       properties:
         owner:
@@ -6445,14 +6549,17 @@ components:
           description: stroppy or a tenant slug.
         name:
           type: string
+        kind:
+          $ref: '#/components/schemas/PackKind'
         scope:
           $ref: '#/components/schemas/PackScope'
         latest:
           type: string
           description: The newest release (never a pre-release); empty when there is none.
-        description:
-          type: string
-          description: The latest release's description (pack.star description=); empty when none.
+        title:
+          $ref: '#/components/schemas/PackWords'
+        about:
+          $ref: '#/components/schemas/PackWords'
         versions:
           type: array
           items:
@@ -6471,12 +6578,14 @@ components:
     PackManifest:
       type: object
       required:
+      - kind
       - name
       - version
       - abi
       - deps
-      - exports
       properties:
+        kind:
+          $ref: '#/components/schemas/PackKind'
         name:
           type: string
           description: owner/name.
@@ -6488,14 +6597,8 @@ components:
           type: object
           additionalProperties:
             type: string
-          description: owner/name@vN -> minimal version.
-        exports:
-          type: array
-          items:
-            type: string
+          description: owner/name@vN -> the minimal version of a package; the version a test pinned.
         locales:
-          type: string
-        description:
           type: string
     PackInput:
       type: object
@@ -6729,8 +6832,6 @@ components:
     PackTestManifest:
       type: object
       required:
-      - key
-      - module
       - pack
       - inputs
       - steps
@@ -6744,11 +6845,6 @@ components:
       - pages
       - has_run
       properties:
-        key:
-          type: string
-        module:
-          type: string
-          description: owner/name@version/file.star of the export.
         pack:
           $ref: '#/components/schemas/PackManifest'
         schema:
@@ -6830,12 +6926,13 @@ components:
       - prerelease
       - abi
       - manifest
-      - tests
       - files
       - closure
       - closure_sha256
       - created_at
       - yanked
+      - title
+      - about
       properties:
         owner:
           type: string
@@ -6849,10 +6946,12 @@ components:
           type: integer
         manifest:
           $ref: '#/components/schemas/PackManifest'
-        tests:
-          type: array
-          items:
-            $ref: '#/components/schemas/PackTestManifest'
+        test:
+          $ref: '#/components/schemas/PackTestManifest'
+        title:
+          $ref: '#/components/schemas/PackWords'
+        about:
+          $ref: '#/components/schemas/PackWords'
         files:
           type: object
           additionalProperties:
@@ -7022,7 +7121,7 @@ components:
           description: owner/name; stroppy/* through the admin door only.
         files:
           type: object
-          description: Every file of the package by path, pack.star included.
+          description: Every file by path, pack.star or test.star included.
           additionalProperties:
             $ref: '#/components/schemas/PackPublishFile'
     PackDiagnostic:
@@ -7128,7 +7227,7 @@ components:
       properties:
         files:
           type: object
-          description: Every file of the package by path, pack.star included, as the editor holds them.
+          description: Every file by path, pack.star or test.star included, as the editor holds them.
           additionalProperties:
             $ref: '#/components/schemas/PackPublishFile'
         run_tests:
@@ -7439,7 +7538,7 @@ components:
       properties:
         test:
           type: string
-          description: owner/name@vN/<version>/<key>
+          description: owner/name@X.Y.Z or owner/name@vN
         inputs:
           type: object
           additionalProperties: true
@@ -7488,19 +7587,15 @@ components:
       required:
       - id
       - use
-      - pack
       - test
       properties:
         id:
           $ref: '#/components/schemas/ExampleId'
         use:
           $ref: '#/components/schemas/ExampleUse'
-        pack:
-          type: string
-          description: 'owner/name: the package the example runs a test of.'
         test:
           type: string
-          description: 'owner/name@vN/key: the major line tracks the stable releases of the package.'
+          description: 'owner/name@vN: the major line tracks the stable releases of the test.'
         inputs:
           type: object
           additionalProperties: true
@@ -7553,8 +7648,11 @@ components:
           type: string
           minLength: 1
           maxLength: 256
-          description: owner/name@version/key or owner/name@vN/key (latest stable release in the major
-            line).
+          description: 'owner/name@X.Y.Z, or owner/name@vN: the newest stable release of the major line.'
+        note:
+          type: string
+          maxLength: 65536
+          description: What the launcher says about the run; Markdown.
         inputs:
           type: object
           additionalProperties: true
@@ -7679,14 +7777,17 @@ components:
       type: object
       required:
       - test
+      - title
       - closure_sha256
       properties:
         test:
           type: string
-          description: The test address with its exact published version.
+          description: 'owner/name@X.Y.Z: the test with its exact published version.'
+        title:
+          $ref: '#/components/schemas/PackWords'
         closure_sha256:
           type: string
-          description: Digest of the pinned package closure, including the sha256 prefix.
+          description: Digest of the pinned closure, including the sha256 prefix.
     PackRunSpec:
       type: object
       description: Safe fields from the snapshot taken when the package run was queued.
@@ -7979,7 +8080,6 @@ components:
       type: object
       required:
       - id
-      - name
       - status
       - phase
       - trigger
@@ -7992,8 +8092,6 @@ components:
         id:
           type: string
           format: uuid
-        name:
-          type: string
         status:
           $ref: '#/components/schemas/RunStatus'
         phase:
@@ -8149,10 +8247,6 @@ components:
     RunPatch:
       type: object
       properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
         notes:
           type: string
           maxLength: 65536
@@ -8886,8 +8980,6 @@ components:
               run_id:
                 type: string
                 format: uuid
-              name:
-                type: string
               status:
                 $ref: '#/components/schemas/RunStatus'
               summary:
@@ -8978,8 +9070,8 @@ components:
     PackRunCard:
       type: object
       readOnly: true
-      description: What the run list shows of a package run, in the words of the newest stable release
-        of its test's line. Set only when the list was asked for cards.
+      description: What the run list shows of a run, in the words of the newest stable release of its
+        test. Set only when the list was asked for cards.
       required:
       - title
       - system
@@ -9039,10 +9131,32 @@ components:
             needs:
               type: string
               description: What a run must do to get the score, in the words of the package.
+        live:
+          type: object
+          description: 'The measure the trend shows, and the current result while the run goes: the score
+            when it is measured over time, otherwise the first measure of the test that is; missing when
+            none is.'
+          required:
+          - measure
+          - label
+          - unit
+          - better
+          properties:
+            measure:
+              type: string
+            label:
+              type: string
+            unit:
+              type: string
+            better:
+              type: string
+              enum:
+              - higher
+              - lower
         trend:
           type: object
-          description: The score's series over the run, thinned for a small chart; missing when there
-            is no line.
+          description: The live measure's series over the run, thinned for a small chart; missing when
+            there is no line.
           required:
           - times
           - values
@@ -9060,8 +9174,7 @@ components:
                 format: double
         previous:
           type: object
-          description: The newest earlier completed run of the same test line, system and scale, with
-            its score.
+          description: The newest earlier completed run of the same test, system and scale, with its score.
           required:
           - run_id
           - value
@@ -9551,7 +9664,7 @@ components:
         ok:
           type: boolean
           description: Absent when CEL could not determine the outcome.
-    PublicRatedPack:
+    PublicRatedTest:
       type: object
       required:
       - name
@@ -9559,7 +9672,7 @@ components:
       properties:
         name:
           type: string
-          description: The line under `stroppy/`.
+          description: The test under `stroppy/`.
         runs:
           type: integer
           description: Runs published to the global rating in the period.
@@ -9569,7 +9682,6 @@ components:
       - rank
       - table_id
       - partition
-      - pack
       - test
       - key
       - measure
@@ -9597,11 +9709,9 @@ components:
           additionalProperties:
             type: string
           description: Values of the declared hardware partitions.
-        pack:
-          type: string
-          description: owner/name@version of the release the run pinned.
         test:
           type: string
+          description: owner/name@version of the test's release the run pinned.
         key:
           type: string
           description: The rank declaration's key.
@@ -9901,8 +10011,9 @@ components:
       type: object
       additionalProperties: false
       properties:
-        name:
+        note:
           type: string
+          maxLength: 65536
         provider_profile_id:
           type: string
           format: uuid
@@ -10007,7 +10118,7 @@ components:
         test:
           type: string
           maxLength: 256
-          description: owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+          description: owner/name@vN tracks stable releases; owner/name@X.Y.Z[-rc.N] pins a version.
         inputs:
           type: object
           additionalProperties: true
@@ -10048,7 +10159,7 @@ components:
       properties:
         test:
           type: string
-          description: 'The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.'
+          description: 'The exact release: owner/name@X.Y.Z[-rc.N].'
         closure_sha256:
           type: string
         manifest:
@@ -10295,9 +10406,8 @@ components:
           description: The measure the answer is built of.
         test:
           type: string
-          pattern: ^[a-z][a-z0-9_]*$
-          description: Only the runs of this test
-          by its key.: null
+          pattern: ^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$
+          description: Only the runs of this test, owner/name.
         aggregate:
           type: string
           enum:
@@ -10318,9 +10428,9 @@ components:
           type: array
           maxItems: 3
           description: The dimensions each answer row is one combination of, in the order the columns
-            show them. A dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`,
-            `origin`, `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch
-            input that is no secret (`input.<key>`).
+            show them. A dimension is a fact of the run — `test`, `version`, `class`, `hardware`, `origin`,
+            `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that
+            is no secret (`input.<key>`).
           items:
             type: string
             pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$
@@ -10384,18 +10494,16 @@ components:
       - measure
       - test
       - rows
-      - pack
+      - version
       properties:
         measure:
           type: string
         test:
           type: string
-          description: A test that recorded the measure
-          by its key.: null
-        pack:
+          description: A test that recorded the measure, owner/name.
+        version:
           type: string
-          description: owner/name@version of the release behind the latest row; its words name the measure
-            and the test.
+          description: The test's release behind the latest row; its words name the measure and the test.
         unit:
           type: string
         better:
@@ -10694,13 +10802,13 @@ components:
       type: object
       description: Allowlisted projection of a run — never carries secrets.
       required:
-      - name
+      - title
       - status
       - summary
       - timeline
       properties:
-        name:
-          type: string
+        title:
+          $ref: '#/components/schemas/PackWords'
         status:
           $ref: '#/components/schemas/RunStatus'
         started_at:

@@ -11,13 +11,15 @@ import { useTablePrefs } from '@components/DataTable/prefs'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { Badge } from '@grafana/ui'
+import { filterReleases } from '@helpers/pack-search'
+import { wordIn } from '@helpers/pack-texts'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import { browseLink, browseVersion, editLink, filterPackages, newestVersion } from './list-model'
+import { browseLink, browseVersion, editLink, newestVersion } from './list-model'
 
 // The list's search lives in the URL; an absent or empty q shows everything.
 export const packListSearchSchema = z.object({
@@ -30,11 +32,12 @@ function scopeOf(t: TFunction, pkg: Pack): string {
   return pkg.scope === 'shared' ? t('packs.list.scope_shared') : t('packs.list.scope_tenant')
 }
 
-// columns is the table: the package (its description under the name), the
+// columns is the table: the package (its title under the name), the
 // area, the latest release, how many, when the newest one came, and Edit.
 function columns(
   slug: string,
   t: TFunction,
+  language: string,
   open: (link: CellLink) => void
 ): DataTableColumn<Pack>[] {
   return [
@@ -44,7 +47,7 @@ function columns(
       render: (pkg) => ({
         title: `${pkg.owner}/${pkg.name}`,
         link: browseLink(slug, pkg),
-        subtitle: pkg.description || undefined,
+        subtitle: wordIn(pkg.title, language) || undefined,
       }),
     }),
     col.custom<Pack>({
@@ -108,12 +111,12 @@ export function PackListPage({
   q: string | undefined
   onSearchChange: (q: string | undefined) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const list = useQuery(packQueries.list(slug))
-  const packs = useMemo(() => filterPackages(list.data?.data ?? [], q), [list.data, q])
+  const packs = useMemo(() => filterReleases(list.data?.data ?? [], q), [list.data, q])
   const open = useCallback((link: CellLink) => void navigate(link), [navigate])
-  const cols = useMemo(() => columns(slug, t, open), [slug, t, open])
+  const cols = useMemo(() => columns(slug, t, i18n.language, open), [slug, t, i18n.language, open])
   const prefs = useTablePrefs('packs', cols)
 
   return (

@@ -2089,7 +2089,7 @@ func (s *Server) handleAdminListCITokensRequest(args [0]string, argsEscaped bool
 
 // handleAdminListPacksRequest handles adminListPacks operation.
 //
-// Every package of every area with its versions.
+// Every package and test of every area with its versions.
 //
 // GET /api/v1/admin/packs
 func (s *Server) handleAdminListPacksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2217,7 +2217,7 @@ func (s *Server) handleAdminListPacksRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    AdminListPacksOperation,
-			OperationSummary: "Every package of every area with its versions.",
+			OperationSummary: "Every package and test of every area with its versions.",
 			OperationID:      "adminListPacks",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -7090,7 +7090,7 @@ func (s *Server) handleCreateQueryRequest(args [1]string, argsEscaped bool, w ht
 
 // handleCreateRunRequest handles createRun operation.
 //
-// Queue a published package test.
+// Queue a run of a published test.
 //
 // POST /api/v1/t/{slug}/runs
 func (s *Server) handleCreateRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7243,7 +7243,7 @@ func (s *Server) handleCreateRunRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateRunOperation,
-			OperationSummary: "Queue a published package test.",
+			OperationSummary: "Queue a run of a published test.",
 			OperationID:      "createRun",
 			Body:             request,
 			RawBody:          rawBody,
@@ -14457,7 +14457,7 @@ func (s *Server) handleGetPackFilesRequest(args [4]string, argsEscaped bool, w h
 
 // handleGetPackReleaseRequest handles getPackRelease operation.
 //
-// A version: manifest, tests, files by sha256, closure, yank.
+// A version: manifest, what a test declares, files by sha256, closure, yank.
 //
 // GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 func (s *Server) handleGetPackReleaseRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14595,7 +14595,7 @@ func (s *Server) handleGetPackReleaseRequest(args [4]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPackReleaseOperation,
-			OperationSummary: "A version: manifest, tests, files by sha256, closure, yank.",
+			OperationSummary: "A version: manifest, what a test declares, files by sha256, closure, yank.",
 			OperationID:      "getPackRelease",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16172,165 +16172,6 @@ func (s *Server) handleGetPublicHealthRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
-// handleGetPublicPackTextsRequest handles getPublicPackTexts operation.
-//
-// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
-// public rating shows.
-//
-// GET /api/v1/public/packs/texts
-func (s *Server) handleGetPublicPackTextsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPublicPackTexts"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/api/v1/public/packs/texts"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPublicPackTextsOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(codeAttr)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetPublicPackTextsOperation,
-			ID:   "getPublicPackTexts",
-		}
-	)
-	params, err := decodeGetPublicPackTextsParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response *GetPublicPackTextsOK
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetPublicPackTextsOperation,
-			OperationSummary: "The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the public rating shows.",
-			OperationID:      "getPublicPackTexts",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "name",
-					In:   "query",
-				}: params.Name,
-				{
-					Name: "version",
-					In:   "query",
-				}: params.Version,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetPublicPackTextsParams
-			Response = *GetPublicPackTextsOK
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetPublicPackTextsParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetPublicPackTexts(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetPublicPackTexts(ctx, params)
-	}
-	if err != nil {
-		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
-			if err := encodeErrorResponse(errRes, w, span); err != nil {
-				defer recordError("Internal", err)
-			}
-			return
-		}
-		if errors.Is(err, ht.ErrNotImplemented) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
-			defer recordError("Internal", err)
-		}
-		return
-	}
-
-	if err := encodeGetPublicPackTextsResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleGetPublicShareRequest handles getPublicShare operation.
 //
 // Shared snapshot (run, suite run or comparison).
@@ -16667,6 +16508,165 @@ func (s *Server) handleGetPublicShareMetricSeriesRequest(args [1]string, argsEsc
 	}
 
 	if err := encodeGetPublicShareMetricSeriesResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetPublicTestTextsRequest handles getPublicTestTexts operation.
+//
+// The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the
+// public rating shows.
+//
+// GET /api/v1/public/tests/texts
+func (s *Server) handleGetPublicTestTextsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPublicTestTexts"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/public/tests/texts"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPublicTestTextsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPublicTestTextsOperation,
+			ID:   "getPublicTestTexts",
+		}
+	)
+	params, err := decodeGetPublicTestTextsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *GetPublicTestTextsOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPublicTestTextsOperation,
+			OperationSummary: "The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the public rating shows.",
+			OperationID:      "getPublicTestTexts",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "name",
+					In:   "query",
+				}: params.Name,
+				{
+					Name: "version",
+					In:   "query",
+				}: params.Version,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPublicTestTextsParams
+			Response = *GetPublicTestTextsOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPublicTestTextsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPublicTestTexts(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPublicTestTexts(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeGetPublicTestTextsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -19966,6 +19966,214 @@ func (s *Server) handleGetTenantSettingsRequest(args [1]string, argsEscaped bool
 	}
 }
 
+// handleGetTestRequest handles getTest operation.
+//
+// One test with its versions (newest first) and how the tenant used it.
+//
+// GET /api/v1/t/{slug}/tests/{owner}/{name}
+func (s *Server) handleGetTestRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getTest"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/t/{slug}/tests/{owner}/{name}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetTestOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetTestOperation,
+			ID:   "getTest",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, GetTestOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeGetTestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *TestEntry
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetTestOperation,
+			OperationSummary: "One test with its versions (newest first) and how the tenant used it.",
+			OperationID:      "getTest",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "slug",
+					In:   "path",
+				}: params.Slug,
+				{
+					Name: "owner",
+					In:   "path",
+				}: params.Owner,
+				{
+					Name: "name",
+					In:   "path",
+				}: params.Name,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetTestParams
+			Response = *TestEntry
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetTestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetTest(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetTest(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeGetTestResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleImportPresetRequest handles importPreset operation.
 //
 // Create a preset from a portable document; the provider profile is found by its name.
@@ -20610,8 +20818,8 @@ func (s *Server) handleLaunchPresetRequest(args [2]string, argsEscaped bool, w h
 
 // handleListExamplesRequest handles listExamples operation.
 //
-// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
-// are. The client names them in its language.
+// The gallery shipped with the server: stroppy's tests under inputs that start as they are. The
+// client names them in its language.
 //
 // GET /api/v1/catalog/examples
 func (s *Server) handleListExamplesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20749,15 +20957,15 @@ func (s *Server) handleListExamplesRequest(args [0]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListExamplesOperation,
-			OperationSummary: "The gallery shipped with the server: tests of the stroppy packages under inputs that start as they are. The client names them in its language.",
+			OperationSummary: "The gallery shipped with the server: stroppy's tests under inputs that start as they are. The client names them in its language.",
 			OperationID:      "listExamples",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "pack",
+					Name: "test",
 					In:   "query",
-				}: params.Pack,
+				}: params.Test,
 			},
 			Raw: r,
 		}
@@ -22386,242 +22594,9 @@ func (s *Server) handleListMyTokensRequest(args [0]string, argsEscaped bool, w h
 	}
 }
 
-// handleListPackRatingRequest handles listPackRating operation.
-//
-// Rating of one package line's versions by the rank declarations of their pinned tests over the
-// tenant's completed runs opted into `rating.tenant`.
-//
-// GET /api/v1/t/{slug}/packs/rating
-func (s *Server) handleListPackRatingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPackRating"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/api/v1/t/{slug}/packs/rating"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPackRatingOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(codeAttr)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: ListPackRatingOperation,
-			ID:   "listPackRating",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityBearerAuth(ctx, ListPackRatingOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "BearerAuth",
-					Err:              err,
-				}
-				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
-					defer recordError("Security:BearerAuth", err)
-				}
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
-				defer recordError("Security", err)
-			}
-			return
-		}
-	}
-	params, err := decodeListPackRatingParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response *PackRatingPage
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    ListPackRatingOperation,
-			OperationSummary: "Rating of one package line's versions by the rank declarations of their pinned tests over the tenant's completed runs opted into `rating.tenant`.",
-			OperationID:      "listPackRating",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "slug",
-					In:   "path",
-				}: params.Slug,
-				{
-					Name: "owner",
-					In:   "query",
-				}: params.Owner,
-				{
-					Name: "name",
-					In:   "query",
-				}: params.Name,
-				{
-					Name: "test",
-					In:   "query",
-				}: params.Test,
-				{
-					Name: "rank",
-					In:   "query",
-				}: params.Rank,
-				{
-					Name: "period",
-					In:   "query",
-				}: params.Period,
-				{
-					Name: "origin",
-					In:   "query",
-				}: params.Origin,
-				{
-					Name: "cursor",
-					In:   "query",
-				}: params.Cursor,
-				{
-					Name: "limit",
-					In:   "query",
-				}: params.Limit,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = ListPackRatingParams
-			Response = *PackRatingPage
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackListPackRatingParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListPackRating(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.ListPackRating(ctx, params)
-	}
-	if err != nil {
-		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
-			if err := encodeErrorResponse(errRes, w, span); err != nil {
-				defer recordError("Internal", err)
-			}
-			return
-		}
-		if errors.Is(err, ht.ErrNotImplemented) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
-			defer recordError("Internal", err)
-		}
-		return
-	}
-
-	if err := encodeListPackRatingResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleListPacksRequest handles listPacks operation.
 //
-// Packages the tenant sees — the shared stroppy/* area and its own.
+// Packages and tests the tenant sees — the shared stroppy/* area and its own.
 //
 // GET /api/v1/t/{slug}/packs
 func (s *Server) handleListPacksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22759,7 +22734,7 @@ func (s *Server) handleListPacksRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPacksOperation,
-			OperationSummary: "Packages the tenant sees — the shared stroppy/* area and its own.",
+			OperationSummary: "Packages and tests the tenant sees — the shared stroppy/* area and its own.",
 			OperationID:      "listPacks",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -22768,6 +22743,10 @@ func (s *Server) handleListPacksRequest(args [1]string, argsEscaped bool, w http
 					Name: "slug",
 					In:   "path",
 				}: params.Slug,
+				{
+					Name: "kind",
+					In:   "query",
+				}: params.Kind,
 			},
 			Raw: r,
 		}
@@ -22978,6 +22957,10 @@ func (s *Server) handleListPresetsRequest(args [1]string, argsEscaped bool, w ht
 					Name: "q",
 					In:   "query",
 				}: params.Q,
+				{
+					Name: "test",
+					In:   "query",
+				}: params.Test,
 			},
 			Raw: r,
 		}
@@ -23229,25 +23212,25 @@ func (s *Server) handleListProviderProfilesRequest(args [1]string, argsEscaped b
 	}
 }
 
-// handleListPublicPackRatingRequest handles listPublicPackRating operation.
+// handleListPublicRatedTestsRequest handles listPublicRatedTests operation.
 //
-// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
-// tests over the completed runs every tenant published with `rating.global`.
+// The system tests (`stroppy/<name>`) with runs published to the global rating in the period —
+// what the public rating can show.
 //
-// GET /api/v1/public/packs/rating
-func (s *Server) handleListPublicPackRatingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /api/v1/public/tests/rated
+func (s *Server) handleListPublicRatedTestsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPublicPackRating"),
+		otelogen.OperationID("listPublicRatedTests"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/api/v1/public/packs/rating"),
+		semconv.HTTPRouteKey.String("/api/v1/public/tests/rated"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
 	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPublicPackRatingOperation,
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPublicRatedTestsOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
@@ -23302,11 +23285,11 @@ func (s *Server) handleListPublicPackRatingRequest(args [0]string, argsEscaped b
 		}
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: ListPublicPackRatingOperation,
-			ID:   "listPublicPackRating",
+			Name: ListPublicRatedTestsOperation,
+			ID:   "listPublicRatedTests",
 		}
 	)
-	params, err := decodeListPublicPackRatingParams(args, argsEscaped, r)
+	params, err := decodeListPublicRatedTestsParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -23319,52 +23302,28 @@ func (s *Server) handleListPublicPackRatingRequest(args [0]string, argsEscaped b
 
 	var rawBody []byte
 
-	var response *PackRatingPage
+	var response *ListPublicRatedTestsOK
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    ListPublicPackRatingOperation,
-			OperationSummary: "Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`.",
-			OperationID:      "listPublicPackRating",
+			OperationName:    ListPublicRatedTestsOperation,
+			OperationSummary: "The system tests (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show.",
+			OperationID:      "listPublicRatedTests",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "name",
-					In:   "query",
-				}: params.Name,
-				{
-					Name: "test",
-					In:   "query",
-				}: params.Test,
-				{
-					Name: "rank",
-					In:   "query",
-				}: params.Rank,
-				{
 					Name: "period",
 					In:   "query",
 				}: params.Period,
-				{
-					Name: "origin",
-					In:   "query",
-				}: params.Origin,
-				{
-					Name: "cursor",
-					In:   "query",
-				}: params.Cursor,
-				{
-					Name: "limit",
-					In:   "query",
-				}: params.Limit,
 			},
 			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = ListPublicPackRatingParams
-			Response = *PackRatingPage
+			Params   = ListPublicRatedTestsParams
+			Response = *ListPublicRatedTestsOK
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -23373,14 +23332,14 @@ func (s *Server) handleListPublicPackRatingRequest(args [0]string, argsEscaped b
 		](
 			m,
 			mreq,
-			unpackListPublicPackRatingParams,
+			unpackListPublicRatedTestsParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListPublicPackRating(ctx, params)
+				response, err = s.h.ListPublicRatedTests(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.ListPublicPackRating(ctx, params)
+		response, err = s.h.ListPublicRatedTests(ctx, params)
 	}
 	if err != nil {
 		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
@@ -23399,162 +23358,7 @@ func (s *Server) handleListPublicPackRatingRequest(args [0]string, argsEscaped b
 		return
 	}
 
-	if err := encodeListPublicPackRatingResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleListPublicRatedPacksRequest handles listPublicRatedPacks operation.
-//
-// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
-// — what the public rating can show.
-//
-// GET /api/v1/public/packs/rated
-func (s *Server) handleListPublicRatedPacksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPublicRatedPacks"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/api/v1/public/packs/rated"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPublicRatedPacksOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(codeAttr)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: ListPublicRatedPacksOperation,
-			ID:   "listPublicRatedPacks",
-		}
-	)
-	params, err := decodeListPublicRatedPacksParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response *ListPublicRatedPacksOK
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    ListPublicRatedPacksOperation,
-			OperationSummary: "The system package lines (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show.",
-			OperationID:      "listPublicRatedPacks",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "period",
-					In:   "query",
-				}: params.Period,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = ListPublicRatedPacksParams
-			Response = *ListPublicRatedPacksOK
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackListPublicRatedPacksParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListPublicRatedPacks(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.ListPublicRatedPacks(ctx, params)
-	}
-	if err != nil {
-		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
-			if err := encodeErrorResponse(errRes, w, span); err != nil {
-				defer recordError("Internal", err)
-			}
-			return
-		}
-		if errors.Is(err, ht.ErrNotImplemented) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
-			defer recordError("Internal", err)
-		}
-		return
-	}
-
-	if err := encodeListPublicRatedPacksResponse(response, w, span); err != nil {
+	if err := encodeListPublicRatedTestsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -23717,6 +23521,181 @@ func (s *Server) handleListPublicShareMetricNamesRequest(args [1]string, argsEsc
 	}
 
 	if err := encodeListPublicShareMetricNamesResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPublicTestRatingRequest handles listPublicTestRating operation.
+//
+// Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs
+// every tenant published with `rating.global`.
+//
+// GET /api/v1/public/tests/rating
+func (s *Server) handleListPublicTestRatingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPublicTestRating"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/public/tests/rating"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPublicTestRatingOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPublicTestRatingOperation,
+			ID:   "listPublicTestRating",
+		}
+	)
+	params, err := decodeListPublicTestRatingParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *PackRatingPage
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPublicTestRatingOperation,
+			OperationSummary: "Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs every tenant published with `rating.global`.",
+			OperationID:      "listPublicTestRating",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "name",
+					In:   "query",
+				}: params.Name,
+				{
+					Name: "rank",
+					In:   "query",
+				}: params.Rank,
+				{
+					Name: "period",
+					In:   "query",
+				}: params.Period,
+				{
+					Name: "origin",
+					In:   "query",
+				}: params.Origin,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPublicTestRatingParams
+			Response = *PackRatingPage
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPublicTestRatingParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPublicTestRating(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPublicTestRating(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListPublicTestRatingResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -24936,9 +24915,9 @@ func (s *Server) handleListRunsRequest(args [1]string, argsEscaped bool, w http.
 					In:   "query",
 				}: params.ProviderProfile,
 				{
-					Name: "pack_test",
+					Name: "test",
 					In:   "query",
-				}: params.PackTest,
+				}: params.Test,
 				{
 					Name: "created_before",
 					In:   "query",
@@ -26559,6 +26538,436 @@ func (s *Server) handleListTenantTokensRequest(args [1]string, argsEscaped bool,
 	}
 
 	if err := encodeListTenantTokensResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListTestRatingRequest handles listTestRating operation.
+//
+// Rating of one test's versions by their rank declarations over the tenant's completed runs opted
+// into `rating.tenant`.
+//
+// GET /api/v1/t/{slug}/tests/rating
+func (s *Server) handleListTestRatingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listTestRating"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/t/{slug}/tests/rating"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListTestRatingOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListTestRatingOperation,
+			ID:   "listTestRating",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListTestRatingOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeListTestRatingParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *PackRatingPage
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListTestRatingOperation,
+			OperationSummary: "Rating of one test's versions by their rank declarations over the tenant's completed runs opted into `rating.tenant`.",
+			OperationID:      "listTestRating",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "slug",
+					In:   "path",
+				}: params.Slug,
+				{
+					Name: "owner",
+					In:   "query",
+				}: params.Owner,
+				{
+					Name: "name",
+					In:   "query",
+				}: params.Name,
+				{
+					Name: "rank",
+					In:   "query",
+				}: params.Rank,
+				{
+					Name: "period",
+					In:   "query",
+				}: params.Period,
+				{
+					Name: "origin",
+					In:   "query",
+				}: params.Origin,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListTestRatingParams
+			Response = *PackRatingPage
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListTestRatingParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListTestRating(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListTestRating(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListTestRatingResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListTestsRequest handles listTests operation.
+//
+// Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used
+// it.
+//
+// GET /api/v1/t/{slug}/tests
+func (s *Server) handleListTestsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listTests"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/v1/t/{slug}/tests"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListTestsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListTestsOperation,
+			ID:   "listTests",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListTestsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeListTestsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *ListTestsOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListTestsOperation,
+			OperationSummary: "Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used it.",
+			OperationID:      "listTests",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "slug",
+					In:   "path",
+				}: params.Slug,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListTestsParams
+			Response = *ListTestsOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListTestsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListTests(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListTests(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListTestsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -29750,9 +30159,10 @@ func (s *Server) handlePreviewMatrixRequest(args [2]string, argsEscaped bool, w 
 
 // handlePublishPackRequest handles publishPack operation.
 //
-// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
-// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-// everything passes.
+// Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+// into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+//
+//	nothing is stored unless everything passes.
 //
 // POST /api/v1/t/{slug}/packs:publish
 func (s *Server) handlePublishPackRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29905,7 +30315,7 @@ func (s *Server) handlePublishPackRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPackOperation,
-			OperationSummary: "Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes.",
+			OperationSummary: "Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes.",
 			OperationID:      "publishPack",
 			Body:             request,
 			RawBody:          rawBody,
@@ -33645,7 +34055,7 @@ func (s *Server) handleReplayWebhookDeliveryRequest(args [3]string, argsEscaped 
 
 // handleRerunRunRequest handles rerunRun operation.
 //
-// New run of the same pinned package test with the same inputs.
+// New run of the same pinned test with the same inputs.
 //
 // POST /api/v1/t/{slug}/runs/{id}:rerun
 func (s *Server) handleRerunRunRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -33798,7 +34208,7 @@ func (s *Server) handleRerunRunRequest(args [2]string, argsEscaped bool, w http.
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RerunRunOperation,
-			OperationSummary: "New run of the same pinned package test with the same inputs.",
+			OperationSummary: "New run of the same pinned test with the same inputs.",
 			OperationID:      "rerunRun",
 			Body:             request,
 			RawBody:          rawBody,
@@ -35713,8 +36123,7 @@ func (s *Server) handleRotateWebhookSecretRequest(args [2]string, argsEscaped bo
 
 // handleRunRolesRequest handles runRoles operation.
 //
-// The roles a package test's stand asks a launch to give a machine, with their disks, on these
-// inputs.
+// The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
 //
 // POST /api/v1/t/{slug}/runs:roles
 func (s *Server) handleRunRolesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35867,7 +36276,7 @@ func (s *Server) handleRunRolesRequest(args [1]string, argsEscaped bool, w http.
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RunRolesOperation,
-			OperationSummary: "The roles a package test's stand asks a launch to give a machine, with their disks, on these inputs.",
+			OperationSummary: "The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.",
 			OperationID:      "runRoles",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37407,7 +37816,7 @@ func (s *Server) handleValidatePresetRequest(args [2]string, argsEscaped bool, w
 
 // handleValidateRunRequest handles validateRun operation.
 //
-// Evaluate a package test's inputs and bound stand without submitting a run.
+// Evaluate a test's inputs and bound stand without submitting a run.
 //
 // POST /api/v1/t/{slug}/runs:validate
 func (s *Server) handleValidateRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37560,7 +37969,7 @@ func (s *Server) handleValidateRunRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ValidateRunOperation,
-			OperationSummary: "Evaluate a package test's inputs and bound stand without submitting a run.",
+			OperationSummary: "Evaluate a test's inputs and bound stand without submitting a run.",
 			OperationID:      "validateRun",
 			Body:             request,
 			RawBody:          rawBody,

@@ -19,7 +19,7 @@ export const Route = createFileRoute('/t/$slug/packs/edit')({
       crumbs: [
         {
           label: `${owner}/${name}`,
-          href: `/t/${params.slug}/packs?q=${encodeURIComponent(`${owner}/${name}`)}`,
+          href: `/t/${params.slug}/packs/${owner}/${name}/${version}`,
         },
       ],
     }
@@ -27,6 +27,8 @@ export const Route = createFileRoute('/t/$slug/packs/edit')({
   component: () => {
     const { slug } = Route.useParams()
     const { owner, name, version } = Route.useSearch()
-    return <PackEditorPage slug={slug} owner={owner} name={name} version={version} />
+    return (
+      <PackEditorPage section="packs" slug={slug} owner={owner} name={name} version={version} />
+    )
   },
 })

@@ -8,7 +8,7 @@ import { formatMetric, shortId } from '@helpers/format'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-// One comparison table of a package rating: the rank it ranks by, the values
+// One comparison table of a test's rating: the rank it ranks by, the values
 // every row of the table shares, then the places. Used by the tenant rating,
 // the public leaderboard and its embed.
 export function PackRatingTable({
@@ -44,13 +44,13 @@ export function PackRatingTable({
         render: (row) =>
           slug
             ? {
-                title: row.pack,
+                title: row.test,
                 subtitle: shortId(row.run_id),
                 link: { to: '/t/$slug/runs/$id', params: { slug, id: row.run_id } },
               }
             : {
                 title: row.tenant_name ?? t('results.rating.anonymous'),
-                subtitle: row.pack,
+                subtitle: row.test,
                 // The public report of the run holding the value, when its author keeps it shared.
                 link: reportLink(row.share_token),
               },
@@ -102,7 +102,7 @@ export function PackRatingTable({
   return (
     <section>
       <Text element="h3" variant="h5">
-        {title(`tests.${head.test}`)} · {title(`ranks.${head.key}`)}
+        {title('title')} · {title(`ranks.${head.key}`)}
       </Text>
       <Stack gap={1} wrap="wrap">
         <Badge color="blue" text={t(`results.packRating.aggregate.${head.aggregate}`)} />
@@ -117,7 +117,7 @@ export function PackRatingTable({
       <DataTable
         columns={columns}
         data={rows}
-        getRowId={(row) => row.pack}
+        getRowId={(row) => row.test}
         selected={slug === undefined ? undefined : selected}
         onSelectedChange={slug === undefined ? undefined : setSelected}
         bulkActions={
@@ -126,7 +126,7 @@ export function PackRatingTable({
             : (versions) => (
                 <CompareSelectionButton
                   slug={slug}
-                  ids={rows.filter((row) => versions.includes(row.pack)).map((row) => row.run_id)}
+                  ids={rows.filter((row) => versions.includes(row.test)).map((row) => row.run_id)}
                 />
               )
         }

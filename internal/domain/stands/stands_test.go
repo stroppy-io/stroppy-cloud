@@ -272,7 +272,7 @@ func TestViewerCannotChangeStands(t *testing.T) {
 			forbidden(k.svc.Delete(context.Background(), actor, tenantID, stand.ID))
 			_, err = k.ops.Enroll(context.Background(), actor, tenantID, stand.ID, []SSHMachine{{Name: "px-1", Address: "10.0.0.5:22", User: "u", KeySecret: "k", TrustFirstHostKey: true}}, "")
 			forbidden(err)
-			_, err = k.ops.Deploy(context.Background(), actor, tenantID, stand.ID, Deploy{Test: "acme/x@v0/0.1.0/x"}, "")
+			_, err = k.ops.Deploy(context.Background(), actor, tenantID, stand.ID, Deploy{Test: "acme/x@0.1.0"}, "")
 			forbidden(err)
 
 			require.Equal(t, before, k.repo.writes, "no database write")
@@ -421,7 +421,7 @@ func TestStandOperationsLaunch(t *testing.T) {
 	require.Equal(t, []enrollCall{{stand: "perf-lab", machines: machines, key: "k1"}}, k.runs.enrolls)
 
 	profile := uuid.New()
-	deploy := Deploy{Test: "acme/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 2}, ProfileID: &profile}
+	deploy := Deploy{Test: "acme/x@0.1.0", Inputs: map[string]any{"warehouses": 2}, ProfileID: &profile}
 	_, err = k.ops.Deploy(ctx, owner, tenantID, stand.ID, deploy, "k2")
 	require.NoError(t, err)
 	require.Equal(t, []deployCall{{stand: "perf-lab", deploy: deploy, key: "k2"}}, k.runs.deploys)

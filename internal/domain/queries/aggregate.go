@@ -13,8 +13,9 @@ import (
 
 // Row is one recorded value with the facts of its run, as the store reads it.
 type Row struct {
-	Pack     string
+	// Test is the test the run ran (owner/name), Version its release.
 	Test     string
+	Version  string
 	Value    float64
 	Unit     string
 	Better   string
@@ -49,12 +50,8 @@ func dimension(row *Row, name string) (string, bool) {
 	switch name {
 	case DimTest:
 		return row.Test, row.Test != ""
-	case DimPack:
-		return row.Pack, row.Pack != ""
 	case DimVersion:
-		_, version, found := strings.Cut(row.Pack, "@")
-
-		return version, found
+		return row.Version, row.Version != ""
 	case DimClass:
 		return row.Class, row.Class != ""
 	case DimHardware:
@@ -277,9 +274,9 @@ type Measure struct {
 	Unit    string `json:"unit,omitempty"`
 	Better  string `json:"better,omitempty"`
 	Rows    int    `json:"rows"`
-	// Pack is the release (owner/name@version) of the latest row; its words
-	// name the measure and the test.
-	Pack string `json:"pack"`
+	// Version is the test's release behind the latest row; its words name
+	// the measure and the test.
+	Version string `json:"version"`
 }
 
 // Value is one value of a dimension with the rows behind it.

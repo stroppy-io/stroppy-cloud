@@ -1,8 +1,0 @@
-{
-  "tests.tpcds_trino_s3r": "TPC-DS на Trino поверх Picodata S3R",
-  "steps.fill": "Загрузка в хранилище",
-  "steps.work": "Power, throughput, maintenance",
-  "files.fill_report": "Отчёт загрузки",
-  "files.work_report": "Отчёт бенчмарка",
-  "sections.results": "Результаты"
-}

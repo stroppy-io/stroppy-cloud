@@ -32,7 +32,7 @@ func TestIntegrationTenantQueries(t *testing.T) {
 			ID uuid.UUID `json:"id"`
 		}
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
+			"test": slug + "/x@0.1.0", "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
 			"provider_profile_id": profileID,
 		}, tok), http.StatusCreated, &receipt)
 		require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 60*time.Second).Status)
@@ -48,7 +48,7 @@ func TestIntegrationTenantQueries(t *testing.T) {
 				Unit    string `json:"unit"`
 				Better  string `json:"better"`
 				Rows    int    `json:"rows"`
-				Pack    string `json:"pack"`
+				Version string `json:"version"`
 			} `json:"data"`
 		}
 		e.want(e.req(http.MethodGet, base+"/queries:measures", nil, tok), http.StatusOK, &measures)
@@ -59,8 +59,8 @@ func TestIntegrationTenantQueries(t *testing.T) {
 			Unit    string `json:"unit"`
 			Better  string `json:"better"`
 			Rows    int    `json:"rows"`
-			Pack    string `json:"pack"`
-		}{"tps", "x", "reqps", "higher", 3, slug + "/x@0.1.0"})
+			Version string `json:"version"`
+		}{"tps", slug + "/x", "reqps", "higher", 3, "0.1.0"})
 
 		var catalog struct {
 			Measure struct {
@@ -167,7 +167,7 @@ func TestIntegrationTenantQueries(t *testing.T) {
 		}
 
 		empty := execute(map[string]any{
-			"measure": "tps", "aggregate": "best", "window": "all", "test": "nope",
+			"measure": "tps", "aggregate": "best", "window": "all", "test": slug + "/nope",
 		})
 		require.Empty(t, empty.Rows)
 	})

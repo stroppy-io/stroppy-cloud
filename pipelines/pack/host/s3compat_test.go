@@ -15,19 +15,18 @@ import (
 
 // The real acme/s3-compat has inputs without a default (the S3 server under
 // test): publication checks what it can without them — the stand on the
-// defaults is left to the launch — and the package publishes.
+// defaults is left to the launch — and the test publishes.
 func TestRequiredInputsPublish(t *testing.T) {
 	t.Parallel()
 
 	mod, err := version.ParseModule("acme/s3-compat@v0")
 	require.NoError(t, err)
 
-	root := filepath.Join("..", "..", "..", "packs")
-	dir := filepath.Join(root, "acme", "s3-compat@v0")
-	files, err := resolve.ReadDir(dir)
+	root := filepath.Join("..", "..", "..")
+	files, err := resolve.ReadDir(filepath.Join(root, "tests", "testdata", "s3-compat"))
 	require.NoError(t, err)
 
-	result, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: root}, mod, files, nil)
+	result, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: filepath.Join(root, "packs")}, mod, files, nil)
 	require.NoError(t, err)
 
 	res, err := host.New(nil, host.Limits{}, nil).Evaluate(context.Background(), result.Closure, mod)
@@ -38,7 +37,7 @@ func TestRequiredInputsPublish(t *testing.T) {
 		require.NotEqual(t, check.SevError, d.Severity, "%s:%d: %s", d.File, d.Line, d.Message)
 	}
 
-	require.Len(t, res.Tests, 1, "the test is declared")
+	require.NotNil(t, res.Test, "the test is declared")
 }
 
 // A required input keeps the static checks: a missing text is still found.
@@ -49,8 +48,7 @@ func TestRequiredInputsKeepTheStaticChecks(t *testing.T) {
 	ver, _ := version.Parse("0.1.0")
 
 	files := map[string]string{
-		"pack.star": `pack(name = "acme/y", version = "0.1.0", abi = 1, exports = ["y.star"], locales = "locales")`,
-		"y.star": `load("@test", "test", "input", "step", "failure")
+		"test.star": `load("@test", "test", "input", "step", "failure")
 image = input.string("image")
 s_run = step("run")
 failed = failure("failed")
@@ -58,10 +56,10 @@ def stand(i, env):
     return []
 def run(ctx, i, st):
     ctx.fail(failed)
-y = test("y", inputs = [image], steps = [s_run], failures = [failed], stand = stand, run = run)
+y = test("acme/y", "0.1.0", inputs = [image], steps = [s_run], failures = [failed], stand = stand, run = run)
 `,
-		"locales/en.json": `{"tests.y": "Y", "inputs.image": "The image"}`,
-		"locales/ru.json": `{"tests.y": "Y"}`,
+		"locales/en.json": `{"title": "Y", "inputs.image": "The image"}`,
+		"locales/ru.json": `{"title": "Y"}`,
 	}
 	c := host.Closure{}
 	decoded := map[string]host.File{}
@@ -79,7 +77,7 @@ y = test("y", inputs = [image], steps = [s_run], failures = [failed], stand = st
 	for _, d := range res.Diagnostics {
 		t.Logf("%q:%d: %s %s", d.File, d.Line, d.Code, d.Message)
 		require.NotContains(t, d.Message, "defaults do not validate", d.Message)
-		if d.Code == check.CodeTextMissing && d.File == "y.star" {
+		if d.Code == check.CodeTextMissing && d.File == "test.star" {
 			missingText = true
 		}
 	}

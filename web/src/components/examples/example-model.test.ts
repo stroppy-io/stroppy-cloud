@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { byUse, examplesSearchSchema, galleryRows, USES } from './example-model'
 
 describe('the address of the gallery', () => {
-  it('carries a use, a package and a tenant', () => {
+  it('carries a use, a test and a tenant', () => {
     expect(
-      examplesSearchSchema.parse({ use: 'smoke', pack: 'stroppy/postgres', tenant: 'demo' })
+      examplesSearchSchema.parse({ use: 'smoke', test: 'stroppy/tpcc-server@v1', tenant: 'demo' })
     ).toEqual({
       use: 'smoke',
-      pack: 'stroppy/postgres',
+      test: 'stroppy/tpcc-server@v1',
       tenant: 'demo',
     })
   })
@@ -22,21 +22,23 @@ describe('the address of the gallery', () => {
   })
 })
 
-it('filters the examples of one package', () => {
+it('filters the examples of one test', () => {
   const samples = [
-    { pack: 'stroppy/postgres', use: 'smoke' },
-    { pack: 'stroppy/postgres', use: 'benchmark' },
-    { pack: 'stroppy/mysql', use: 'smoke' },
+    { test: 'stroppy/tpcc-server@v1', use: 'smoke' },
+    { test: 'stroppy/tpcc-server@v1', use: 'benchmark' },
+    { test: 'stroppy/tpcb-server@v1', use: 'smoke' },
   ] as const
-  expect(galleryRows(samples, { pack: 'stroppy/postgres', use: 'smoke' })).toEqual([samples[0]])
-  expect(galleryRows(samples, { pack: 'stroppy/ydb' })).toEqual([])
+  expect(galleryRows(samples, { test: 'stroppy/tpcc-server@v1', use: 'smoke' })).toEqual([
+    samples[0],
+  ])
+  expect(galleryRows(samples, { test: 'stroppy/tpch-server@v1' })).toEqual([])
 })
 
 it('groups the examples by use in the order of the contract, skipping empty uses', () => {
   const samples = [
-    { pack: 'stroppy/postgres', use: 'benchmark' },
-    { pack: 'stroppy/postgres', use: 'smoke' },
-    { pack: 'stroppy/mysql', use: 'benchmark' },
+    { test: 'stroppy/tpcc-server@v1', use: 'benchmark' },
+    { test: 'stroppy/tpcc-server@v1', use: 'smoke' },
+    { test: 'stroppy/tpcb-server@v1', use: 'benchmark' },
   ] as const
   expect(byUse(samples)).toEqual([
     ['smoke', [samples[1]]],

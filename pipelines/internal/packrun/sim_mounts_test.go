@@ -3,7 +3,6 @@ package packrun
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -26,7 +25,7 @@ broken = failure("broken", params = ["check"])
 ` + stand + `
 def run(ctx, i, st):
 ` + happyBody + `
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
 `
 }
 
@@ -50,14 +49,12 @@ def stand(i, env):
 
 // mountClosure is the closure of acme/x@v0 around a module of the caller's.
 func mountClosure(pkgVersion, module string) *spec.Closure {
-	manifest := fmt.Sprintf(`pack(name = "acme/x", version = %q, abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`, pkgVersion)
-
 	return closureOf(map[string]struct {
 		version string
 		files   map[string]string
 	}{
-		"acme/x@v0":      {pkgVersion, map[string]string{"pack.star": manifest, "x.star": module, "locales/en.json": localesSrc, "locales/ru.json": localesSrc}},
-		"stroppy/std@v0": {"0.12.0", map[string]string{"stroppy.star": stdSrc}},
+		"acme/x@v0":      {pkgVersion, map[string]string{"test.star": atVersion(module, pkgVersion), "locales/en.json": localesSrc, "locales/ru.json": localesSrc}},
+		"stroppy/std@v0": {"0.12.0", map[string]string{"pack.star": stdPack, "stroppy.star": stdSrc}},
 	})
 }
 

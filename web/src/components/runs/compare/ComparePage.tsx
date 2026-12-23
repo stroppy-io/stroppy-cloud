@@ -36,6 +36,7 @@ import {
 import { formatDuration, formatMetric } from '@helpers/format'
 import { packRunColumnKeys, packText } from '@helpers/pack-rows'
 import { usePackRows } from '@hooks/usePackRows'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useTenant } from '@hooks/useTenant'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -148,6 +149,7 @@ function RunPicker({
   onPick: (id: string) => void
 }) {
   const { t } = useTranslation()
+  const runTitle = useRunTitle()
   const list = useInfiniteQuery({
     ...runQueries.list(slug, {
       status: ['completed', 'failed'],
@@ -160,7 +162,7 @@ function RunPicker({
   const options = (list.data?.pages[0]?.data ?? [])
     .filter((r: Run) => !!r.pack && !exclude.includes(r.id))
     .map((r: Run) => ({
-      label: r.name,
+      label: runTitle(r),
       value: r.id,
       description: r.pack?.test,
     }))
@@ -226,11 +228,17 @@ export function ComparePage({
   const { t } = useTranslation()
   const { slug, can } = useTenant()
   const ids = search.runs
+  const runTitle = useRunTitle()
   const body = comparisonRequest(ids, search.baseline, search.deadband)
   const cmp = useQuery(runQueries.compare(slug, body))
   const data = cmp.isSuccess && !cmp.isPlaceholderData ? cmp.data : undefined
   const metrics = data?.metrics.filter((row) => !search.changes || changedMetric(row.cells)) ?? []
-  const labels = compareLabels(data?.columns ?? [])
+  const labels = compareLabels(
+    (data?.columns ?? []).map((column) => ({
+      run_id: column.run_id,
+      name: runTitle({ id: column.run_id, pack: column.pack }),
+    }))
+  )
   const baseline = data?.baseline_run_id ?? body.baseline_run_id
   // A package run's stand and load come from its pinned test's row, as in
   // the run table, and a measure is titled with its package's own words.

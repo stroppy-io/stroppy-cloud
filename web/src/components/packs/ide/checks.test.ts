@@ -72,7 +72,7 @@ describe('checkText', () => {
       'The package failed to evaluate: undefined: x'
     )
     expect(checkText(ru, 'test_failed', undefined, 'test_ok: != 1')).toBe(
-      'Тест пакета не прошёл: test_ok: != 1'
+      'Проверка не прошла: test_ok: != 1'
     )
     expect(checkText(en, 'query_invalid', { expr: 'up' }, 'MetricsQL: unexpected token')).toBe(
       'The expression does not parse: MetricsQL: unexpected token'

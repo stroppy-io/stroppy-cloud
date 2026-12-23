@@ -1,15 +1,15 @@
 import { ErrorState } from '@app/ErrorState'
 import { Alert, Combobox, Field, Stack } from '@grafana/ui'
-import { onMajorLine, type TestAddress } from '@helpers/test-address'
+import { wordIn } from '@helpers/pack-texts'
+import { newestLine, onMajorLine, type TestAddress, testName } from '@helpers/test-address'
 import { useTranslation } from 'react-i18next'
 import { useTestSource } from './useTestSource'
 
 const majorOf = (version: string) => version.split('.')[0]
 
-// The test a preset runs, chosen in three steps: the package, its release
-// line and the test's key. A major line (`v1`) follows the stable releases
-// of the package; an exact release pins one. A package or line just chosen
-// names no key yet: the form runs the release's first test until one is.
+// The test a preset runs, chosen in two steps: the test and its release
+// line. A major line (`v1`) follows the stable releases of the test; an
+// exact release pins one.
 export function TestPicker({
   slug,
   value,
@@ -21,18 +21,16 @@ export function TestPicker({
   onChange: (next: TestAddress | undefined) => void
   disabled?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const source = useTestSource(slug, value)
   const at = value
 
-  // A new package starts on its newest major line, on the release it has.
-  const pickPackage = (address: string) => {
-    const pkg = source.packs.find((p) => `${p.owner}/${p.name}` === address)
-    if (!pkg) return onChange(undefined)
-    const first = pkg.latest || pkg.versions[0]?.version
-    if (!first) return onChange(undefined)
-    const line = pkg.latest ? `v${majorOf(pkg.latest)}` : first
-    onChange({ owner: pkg.owner, name: pkg.name, line, key: '' })
+  // A new test starts on its newest major line, on the release it has.
+  const pickTest = (address: string) => {
+    const test = source.choices.find((choice) => testName(choice.test) === address)?.test
+    const line = test && newestLine(test)
+    if (!line) return onChange(undefined)
+    onChange({ owner: test.owner, name: test.name, line })
   }
 
   const lines = [...new Set(source.versions.map((version) => `v${majorOf(version.version)}`))].map(
@@ -53,18 +51,15 @@ export function TestPicker({
 
   return (
     <Stack direction="column" gap={0}>
-      <Field
-        label={t('presets.test.package')}
-        description={t('presets.test.packageHint')}
-        disabled={disabled || source.loading}
-      >
+      <Field label={t('presets.test.test')} disabled={disabled || source.loading}>
         <Combobox
-          value={at ? `${at.owner}/${at.name}` : null}
-          options={source.packs.map((pkg) => ({
-            value: `${pkg.owner}/${pkg.name}`,
-            label: `${pkg.owner}/${pkg.name}`,
+          value={at ? testName(at) : null}
+          options={source.choices.map(({ test }) => ({
+            value: testName(test),
+            label: wordIn(test.title, i18n.language) || testName(test),
+            description: testName(test),
           }))}
-          onChange={(option) => pickPackage(option?.value ?? '')}
+          onChange={(option) => pickTest(option?.value ?? '')}
         />
       </Field>
       {at && (
@@ -84,22 +79,7 @@ export function TestPicker({
               })),
             ]}
             onChange={(option) => {
-              if (option?.value) onChange({ ...at, line: option.value, key: '' })
-            }}
-          />
-        </Field>
-      )}
-      {at && (
-        <Field label={t('presets.test.key')} disabled={disabled || !source.release}>
-          <Combobox
-            value={source.test?.key ?? null}
-            options={source.tests.map((test) => ({
-              value: test.key,
-              label: source.texts.get(`tests.${test.key}`) ?? test.key,
-              description: test.key,
-            }))}
-            onChange={(option) => {
-              if (option?.value) onChange({ ...at, key: option.value })
+              if (option?.value) onChange({ ...at, line: option.value })
             }}
           />
         </Field>

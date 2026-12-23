@@ -9,9 +9,9 @@ import (
 // Hover of a loaded ABI builtin: its signature and text.
 func TestHoverBuiltin(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "step", 25))
+	hover, ok := ws.Hover("test.star", find(t, texts, "test.star", "step", 25))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "step(key: str,")
 	require.Contains(t, hover.Contents, "A kind of window of the run")
@@ -20,9 +20,9 @@ func TestHoverBuiltin(t *testing.T) {
 // Hover of an object: its type, its key, the constructor's signature.
 func TestHoverObject(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "s_measure", 25))
+	hover, ok := ws.Hover("test.star", find(t, texts, "test.star", "s_measure", 25))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "**step** `measure`")
 	require.Contains(t, hover.Contents, "```starlark\nstep(")
@@ -31,9 +31,9 @@ func TestHoverObject(t *testing.T) {
 // Hover of a function: its signature.
 func TestHoverFunction(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "stand", 59))
+	hover, ok := ws.Hover("test.star", find(t, texts, "test.star", "stand", 59))
 	require.True(t, ok)
 	require.Equal(t, "```starlark\ndef stand(i, env)\n```", hover.Contents)
 }
@@ -42,9 +42,9 @@ func TestHoverFunction(t *testing.T) {
 // signature.
 func TestHoverDependency(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "release", 11))
+	hover, ok := ws.Hover("test.star", find(t, texts, "test.star", "release", 11))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "def release(")
 }
@@ -52,9 +52,9 @@ func TestHoverDependency(t *testing.T) {
 // Hover of a call argument: the ABI parameter it fills, by keyword.
 func TestHoverArgument(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "pages", sourceLine(t, texts["tpcc.star"], "= pages(")))
+	hover, ok := ws.Hover("test.star", find(t, texts, "test.star", "pages", sourceLine(t, texts["test.star"], "= pages(")))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "pages: pages | None = None")
 	require.Contains(t, hover.Contents, "What to show")

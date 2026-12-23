@@ -11,6 +11,7 @@ SELECT p.* FROM presets p
 WHERE p.tenant_id = @tenant_id
   AND (strpos(lower(p.name), lower(@search::text)) > 0
       OR strpos(lower(p.description), lower(@search::text)) > 0)
+  AND (@test::text = '' OR split_part(p.definition->>'test', '@', 1) = @test::text)
   AND (p.created_at, p.id) < (@before_time::timestamptz, @before_id::uuid)
 ORDER BY p.created_at DESC, p.id DESC
 LIMIT @page_size;

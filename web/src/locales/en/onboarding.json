@@ -18,9 +18,9 @@
   "concepts": {
     "test": {
       "title": "Test",
-      "body": "A workload, its machines and the results it records.",
-      "more": "Choose the test, set its parameters and check the stand. You can run it once without saving.",
-      "where": "Run a test",
+      "body": "A stand, a load and the results it records.",
+      "more": "A test is code: copy one of ours and change it. You can run it once without saving anything.",
+      "where": "Launch / Tests",
       "sample": "TPC-C · PostgreSQL 17",
       "facts": []
     },
@@ -93,15 +93,15 @@
     "hint": "Hover a block to read what it is for.",
     "pack": {
       "title": "Package",
-      "body": "Versioned files that define tests.",
-      "more": "Open a release to see its tests and settings. Open the code to inspect how the package works.",
+      "body": "One part of a test: a database, a proxy or a load.",
+      "more": "Tests are put together from packages. Each package has its own versions and a check on a real server.",
       "where": "Resources / Packages",
-      "sample": "Example: stroppy/postgres-tpcc",
+      "sample": "Example: stroppy/postgres",
       "facts": []
     },
     "preset": {
       "title": "Preset",
-      "body": "A test with saved inputs and placement.",
+      "body": "A test with its parameters already filled in.",
       "more": "Choose a fixed release to reproduce the setup, or follow stable releases on a major line.",
       "where": "Launch / Presets",
       "sample": "10 warehouses · 8 users",
@@ -135,7 +135,7 @@
     },
     "search": {
       "title": "Search",
-      "body": "Press / to find runs, presets, matrices or packages."
+      "body": "Press / to find a run, a test, a preset, a matrix or a package."
     },
     "tenant": {
       "title": "Tenant",
@@ -147,11 +147,11 @@
     },
     "packs": {
       "title": "Package",
-      "body": "Versioned files that define tests."
+      "body": "One part of a test: a database, a proxy or a load."
     },
     "presets": {
       "title": "Preset",
-      "body": "A test with saved inputs and placement."
+      "body": "A test with its parameters already filled in."
     },
     "matrices": {
       "title": "Matrix",
@@ -168,6 +168,10 @@
     "queries": {
       "title": "Queries",
       "body": "Group recorded results by test parameters or hardware."
+    },
+    "tests": {
+      "title": "Tests",
+      "body": "Everything you can run. A test brings up its stand, gives it a load and reports the result."
     }
   },
   "menu": {

@@ -177,8 +177,6 @@ func (s *Service) renderer(
 			return nil, err
 		}
 
-		texts = wordsOf(texts, snap.test.Key)
-
 		cache[snap.input.Test] = texts
 	}
 

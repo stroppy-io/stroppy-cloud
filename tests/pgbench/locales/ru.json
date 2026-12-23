@@ -1,0 +1,15 @@
+{
+  "title": "pgbench на PostgreSQL",
+  "about": "Штатный нагрузчик PostgreSQL на одном настроенном сервере.",
+  "inputs.scale": "Масштаб",
+  "hints.scale": "По 100 000 счетов, около 16 МБ.",
+  "inputs.clients": "Клиенты",
+  "inputs.length": "Замер",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "measures.tps": "Транзакций в секунду",
+  "measures.latency": "Средняя задержка",
+  "files.output": "Вывод pgbench",
+  "failures.pgbench_failed": "pgbench завершился с ошибкой",
+  "sections.results": "Результаты"
+}

@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { runListSearchSchema, toRunListQuery } from './run-list-search'
 
+describe('the filters of the run list', () => {
+  it('narrows the list to a test beside the free text', () => {
+    const search = runListSearchSchema.parse({ q: ' night ', test: 'stroppy/tpcc-server' })
+    expect(toRunListQuery(search)).toMatchObject({ search: 'night', test: 'stroppy/tpcc-server' })
+  })
+
+  it('asks for nothing when both are empty', () => {
+    const search = runListSearchSchema.parse({ q: ' ' })
+    expect(toRunListQuery(search)).toMatchObject({ search: undefined, test: undefined })
+  })
+})
+
 describe('the sort of the run list', () => {
   it('sorts by a package measure when the URL names one', () => {
     const search = runListSearchSchema.parse({ sort: 'measure:tpmc', order: 'asc' })

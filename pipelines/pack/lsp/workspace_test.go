@@ -2,8 +2,7 @@ package lsp
 
 import (
 	"context"
-	"os"
-	"path/filepath"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -15,51 +14,44 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
-const packsRoot = "../../../packs"
+const (
+	packsRoot = "../../../packs"
+	testsRoot = "../../../tests"
+	// The editor's own fixture: a test and a cut of the packages it loads.
+	fixtureDir   = "testdata/editor"
+	fixturePacks = "testdata/packs"
+)
 
-// fixture opens a package of packs/ as the editor does: the package's
-// files editable over the closure the resolver builds from the tree.
-func corpusWorkspace(tb testing.TB, pkg string) (*Workspace, map[string]string) {
+// openDir opens a package or a test as the editor does: its files editable
+// over the closure the resolver builds from the packages of a tree.
+func openDir(tb testing.TB, dir, packs string) (*Workspace, map[string]string) {
 	tb.Helper()
 
-	mod, err := version.ParseModule(pkg + "@v0")
+	files, err := resolve.ReadModule(dir)
 	require.NoError(tb, err)
-
-	root := filepath.Join(packsRoot, pkg+"@v0")
-	packFiles, err := resolve.ReadDir(root)
+	manifest, err := host.ReadManifest(context.Background(), files)
 	require.NoError(tb, err)
-
-	pack, err := host.ReadManifest(context.Background(), packFiles)
+	ver, err := version.Parse(manifest.Version)
 	require.NoError(tb, err)
-	require.Equal(tb, mod.Path(), pack.Name)
-
-	closure, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packsRoot}, mod, packFiles, nil)
+	mod, err := version.ParseModule(fmt.Sprintf("%s@v%d", manifest.Name, ver.Major))
+	require.NoError(tb, err)
+	resolved, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, mod, files, nil)
 	require.NoError(tb, err)
 
 	texts := map[string]string{}
-	for name := range closure.Closure[mod.String()].Files {
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
-		require.NoError(tb, err)
-		texts[name] = string(raw)
+	for name, file := range files {
+		texts[name] = string(file.Content)
 	}
 
-	return Open(NewABI(), mod, closure.Closure, texts), texts
+	return Open(NewABI(), mod, resolved.Closure, texts), texts
 }
 
-// Cursor-position tests use a stable editor buffer. Corpus and protocol tests
-// exercise the current packages directly, including their real dependencies.
-func fixture(tb testing.TB, pkg string) (*Workspace, map[string]string) {
+// fixture is a stable editor buffer for cursor positions; the corpus and
+// protocol tests exercise the shipped packages and tests.
+func fixture(tb testing.TB) (*Workspace, map[string]string) {
 	tb.Helper()
-	ws, texts := corpusWorkspace(tb, pkg)
-	if pkg == "stroppy/postgres-tpcc" {
-		for _, name := range []string{"tpcc.star", "tpcc_test.star", "locales/en.json", "locales/ru.json"} {
-			raw, err := os.ReadFile(filepath.Join("testdata/editor", name))
-			require.NoError(tb, err)
-			texts[name] = string(raw)
-			ws.Set(name, texts[name])
-		}
-	}
-	return ws, texts
+
+	return openDir(tb, fixtureDir, fixturePacks)
 }
 
 // find is the position of a name's first whole-word occurrence on a
@@ -118,9 +110,9 @@ func word(t *testing.T, src string, pos syntax.Position) string {
 // A loaded dependency name: its definition is in the dependency's source.
 func TestDefinitionOfLoaded(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	def, ok := ws.Definition("tpcc.star", find(t, texts, "tpcc.star", "stroppy", 11))
+	def, ok := ws.Definition("test.star", find(t, texts, "test.star", "stroppy", 11))
 	require.True(t, ok)
 	require.Equal(t, "stroppy/std@v0/stroppy.star", def.File)
 	require.Equal(t, "stroppy", word(t, ws.depText(def.File), def.Pos))
@@ -130,9 +122,9 @@ func TestDefinitionOfLoaded(t *testing.T) {
 // bound to in the dependency (stroppy.release is std's def release).
 func TestDefinitionOfModuleField(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	def, ok := ws.Definition("tpcc.star", find(t, texts, "tpcc.star", "release", 11))
+	def, ok := ws.Definition("test.star", find(t, texts, "test.star", "release", 11))
 	require.True(t, ok)
 	require.Equal(t, "stroppy/std@v0/stroppy.star", def.File)
 	require.Equal(t, sourceLine(t, ws.depText(def.File), "def release("), def.Pos.Line)
@@ -143,7 +135,7 @@ func TestDefinitionOfModuleField(t *testing.T) {
 // value of a struct field to the function it names.
 func TestDefinitionInDependency(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 
 	file := "stroppy/std@v0/stroppy.star"
 	deps := map[string]string{file: ws.depText(file)}
@@ -160,21 +152,21 @@ func TestDefinitionInDependency(t *testing.T) {
 // to the same place.
 func TestDefinitionOfGlobal(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	at := find(t, texts, "tpcc.star", "warehouses", 17)
-	def, ok := ws.Definition("tpcc.star", at)
+	at := find(t, texts, "test.star", "warehouses", 17)
+	def, ok := ws.Definition("test.star", at)
 	require.True(t, ok)
 	require.True(t, samePlace(at, def.Pos), "%v vs %v", at, def.Pos)
-	require.Equal(t, "warehouses", word(t, texts["tpcc.star"], def.Pos))
+	require.Equal(t, "warehouses", word(t, texts["test.star"], def.Pos))
 }
 
 // A name the test file loads from the package file: references in both.
 func TestReferencesAcrossFiles(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	refs := ws.References("tpcc.star", find(t, texts, "tpcc.star", "tpcc", sourceLine(t, texts["tpcc.star"], `tpcc = test("tpcc",`)))
+	refs := ws.References("test.star", find(t, texts, "test.star", "tpcc", sourceLine(t, texts["test.star"], `tpcc = test("stroppy/postgres-tpcc",`)))
 	require.NotEmpty(t, refs)
 
 	files := map[string]int{}
@@ -185,7 +177,7 @@ func TestReferencesAcrossFiles(t *testing.T) {
 
 	// The key string of test("tpcc", ...) is not an identifier: the
 	// definition is the file's only one.
-	require.Equal(t, 1, files["tpcc.star"])
+	require.Equal(t, 1, files["test.star"])
 	require.GreaterOrEqual(t, files["tpcc_test.star"], 2, "the test file loads and uses it")
 }
 
@@ -193,9 +185,9 @@ func TestReferencesAcrossFiles(t *testing.T) {
 // remote name included; every edit covers the old name.
 func TestRenameAcrossFiles(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	edits := ws.Rename("tpcc.star", find(t, texts, "tpcc.star", "tpcc", sourceLine(t, texts["tpcc.star"], `tpcc = test("tpcc",`)), "tpcc2")
+	edits := ws.Rename("test.star", find(t, texts, "test.star", "tpcc", sourceLine(t, texts["test.star"], `tpcc = test("stroppy/postgres-tpcc",`)), "tpcc2")
 	require.NotEmpty(t, edits)
 
 	files := map[string]int{}
@@ -205,7 +197,7 @@ func TestRenameAcrossFiles(t *testing.T) {
 		require.Equal(t, "tpcc", word(t, texts[edit.File], edit.Start))
 	}
 
-	require.Equal(t, 1, files["tpcc.star"])
+	require.Equal(t, 1, files["test.star"])
 	require.GreaterOrEqual(t, files["tpcc_test.star"], 2)
 }
 
@@ -235,9 +227,9 @@ func TestDefinitionOfPrimitive(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			ws, texts := fixture(t, "stroppy/postgres-tpcc")
+			ws, texts := fixture(t)
 
-			src := nthLine(texts["tpcc.star"], c.line)
+			src := nthLine(texts["test.star"], c.line)
 			at := -1
 			for i, from := 0, 0; i <= c.nth; i++ {
 				at = indexName(src[from:], c.word) + from
@@ -245,7 +237,7 @@ func TestDefinitionOfPrimitive(t *testing.T) {
 			}
 			require.GreaterOrEqual(t, at, 0)
 
-			def, ok := ws.Definition("tpcc.star", syntax.Position{Line: c.line, Col: int32(at) + 1})
+			def, ok := ws.Definition("test.star", syntax.Position{Line: c.line, Col: int32(at) + 1})
 			require.True(t, ok, "%s on line %d", c.word, c.line)
 			require.Equal(t, c.file, def.File)
 
@@ -258,7 +250,7 @@ func TestDefinitionOfPrimitive(t *testing.T) {
 // returns instead of recursing.
 func TestDefinitionOfSelfReferringField(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 
 	ws.Set("loop.star", "a = a.b\nc = a.b\n")
 	_, found := ws.Definition("loop.star", syntax.Position{Line: 2, Col: 7})

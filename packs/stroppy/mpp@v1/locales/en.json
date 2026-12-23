@@ -1,0 +1,5 @@
+{
+  "title": "Greenplum family",
+  "about": "Greenplum, Greengage, WarehousePG, OpenGPDB and Cloudberry: a coordinator and segments.",
+  "inputs.release": "Database"
+}

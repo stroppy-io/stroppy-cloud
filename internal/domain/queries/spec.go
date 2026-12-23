@@ -38,7 +38,6 @@ const (
 // secrets (`input.<key>`).
 const (
 	DimTest     = "test"
-	DimPack     = "pack"
 	DimVersion  = "version"
 	DimClass    = "class"
 	DimHardware = "hardware"
@@ -80,8 +79,12 @@ const (
 	year    = 365 * day
 )
 
-// keyPattern is a measure's, a test's or an input's key.
-var keyPattern = regexp.MustCompile(abi.KeyPattern)
+var (
+	// keyPattern is a measure's or an input's key.
+	keyPattern = regexp.MustCompile(abi.KeyPattern)
+	// testPattern is a test's name, owner/name.
+	testPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$`)
+)
 
 // Spec is a query: a measure, the runs' window, the filters and the columns.
 type Spec struct {
@@ -109,8 +112,8 @@ func (s Spec) Validate() error {
 		return errs.Invalid("window must be 7d, 30d, 90d, 1y or all").Because("query_window_invalid")
 	}
 
-	if s.Test != "" && !keyPattern.MatchString(s.Test) {
-		return errs.Invalid("test must be a test key").Because("query_test_invalid")
+	if s.Test != "" && !testPattern.MatchString(s.Test) {
+		return errs.Invalid("test must be owner/name").Because("query_test_invalid")
 	}
 
 	return s.validateColumns()
@@ -216,7 +219,7 @@ func Since(window string, now time.Time) time.Time {
 // a label the measure recorded, a launch input.
 func ValidDimension(name string) bool {
 	switch name {
-	case DimTest, DimPack, DimVersion, DimClass, DimHardware, DimOrigin, DimProvider, DimRegion:
+	case DimTest, DimVersion, DimClass, DimHardware, DimOrigin, DimProvider, DimRegion:
 		return true
 	}
 

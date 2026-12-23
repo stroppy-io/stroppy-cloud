@@ -1,4 +1,3 @@
-import type { PackPackage } from '@api/queries/packs'
 import { describe, expect, it } from 'vitest'
 import {
   formRelease,
@@ -9,54 +8,40 @@ import {
   testAddress,
 } from './test-address'
 
-const emptyAddress = (): TestAddress => ({ owner: '', name: '', line: '', key: '' })
+const emptyAddress = (): TestAddress => ({ owner: '', name: '', line: '' })
 
 describe('a test address', () => {
   it('is read and written back losslessly', () => {
-    for (const value of [
-      'stroppy/postgres-tpcc@v0/tpcc',
-      'acme/check@1.2.3/smoke',
-      'acme/check@0.4.0-rc.2/smoke',
-      'stroppy/std@v1/parity',
-    ]) {
+    for (const value of ['stroppy/tpcc-server@v1', 'acme/check@1.2.3', 'acme/check@0.4.0-rc.2']) {
       expect(testAddress(parseTestAddress(value) ?? emptyAddress())).toBe(value)
     }
   })
 
   it.each([
-    ['no line', 'acme/check/smoke'],
-    ['no key', 'acme/check@v0'],
-    ['a key that starts with a digit', 'acme/check@v0/1smoke'],
-    ['an owner with a dot', 'acme.io/check@v0/smoke'],
+    ['an address without a line', 'acme/check'],
+    ['an address with a path after the line', 'acme/check@v0/smoke'],
+    ['an owner with a dot', 'acme.io/check@v0'],
   ])('is not %s', (_name, value) => {
     expect(parseTestAddress(value)).toBeUndefined()
   })
 })
 
 describe('the release whose form the inputs follow', () => {
-  const pkg: PackPackage = {
-    owner: 'acme',
-    name: 'check',
-    scope: 'tenant',
-    latest: '1.2.3',
-    versions: [],
-  }
-
   it('is the newest stable release on a major line', () => {
-    expect(formRelease(parseTestAddress('acme/check@v1/smoke') ?? emptyAddress(), pkg)).toBe(
-      '1.2.3'
-    )
+    expect(
+      formRelease(parseTestAddress('acme/check@v1') ?? emptyAddress(), { latest: '1.2.3' })
+    ).toBe('1.2.3')
   })
 
   it('is the named release when the address pins one', () => {
     expect(
-      formRelease(parseTestAddress('acme/check@1.2.0-rc.1/smoke') ?? emptyAddress(), undefined)
+      formRelease(parseTestAddress('acme/check@1.2.0-rc.1') ?? emptyAddress(), undefined)
     ).toBe('1.2.0-rc.1')
   })
 
-  it('is nothing before the package has a stable release', () => {
+  it('is nothing before the test has a stable release', () => {
     expect(
-      formRelease(parseTestAddress('acme/check@v1/smoke') ?? emptyAddress(), { ...pkg, latest: '' })
+      formRelease(parseTestAddress('acme/check@v1') ?? emptyAddress(), { latest: '' })
     ).toBeUndefined()
   })
 })
@@ -69,9 +54,13 @@ describe('what a list shows of inputs', () => {
     expect(inputSummary({ nested: { n: 1 } })).toBe('+1')
     expect(inputSummary({ a: 1, runs: [{ name: 'main' }, { name: 'second' }] })).toBe('a: 1, +1')
     expect(inputSummary(undefined)).toBe('')
-    // Inputs are named by the package's words where a reader gives them.
-    expect(inputSummary({ warehouses: 10 }, 3, (key) => `${key.toUpperCase()}!`)).toBe(
-      'WAREHOUSES!: 10'
+    // Inputs and their choices read in the test's words where it has them.
+    const words = new Map([
+      ['inputs.database', 'Database'],
+      ['inputs.database.pg-17', 'PostgreSQL 17'],
+    ])
+    expect(inputSummary({ database: 'pg-17', warehouses: 10 }, 3, (text) => words.get(text))).toBe(
+      'Database: PostgreSQL 17, warehouses: 10'
     )
     // Every scalar input, as a chip shows it.
     expect(inputEntries({ on: true, a: 1, nested: { n: 1 }, runs: [{ name: 'main' }] })).toEqual([

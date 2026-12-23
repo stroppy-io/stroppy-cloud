@@ -15,29 +15,18 @@ export interface DiscoveredTest {
 }
 
 const TEST_FILE = /_test\.star$/
-const DEF = /^def\s+(\w+)\s*\(/
-const DECORATED = /^@test\b/
+const DEF = /^def\s+(test_\w+)\s*\(/
 
-// discoverTests finds the tests of a package as stroppy runs them: a
-// `test_*` function of a *_test.star file, or any function under `@test`.
+// discoverTests finds the checks of a package or a test as stroppy runs
+// them: a `test_*` function of a *_test.star file.
 export function discoverTests(files: Record<string, string>): DiscoveredTest[] {
   const out: DiscoveredTest[] = []
   for (const file of Object.keys(files).sort()) {
-    const lines = files[file]?.split('\n') ?? []
-    const testFile = TEST_FILE.test(file)
-    for (let i = 0; i < lines.length; i++) {
-      const match = DEF.exec(lines[i] ?? '')
-      const name = match?.[1]
-      if (!name) continue
-
-      const previous = lines[i - 1]?.trim() ?? ''
-      const decorated =
-        DECORATED.test(previous) ||
-        (testFile && previous === '' && DECORATED.test(lines[i - 2]?.trim() ?? ''))
-      if ((testFile && name.startsWith('test_')) || decorated) {
-        out.push({ file, name, line: i + 1 })
-      }
-    }
+    if (!TEST_FILE.test(file)) continue
+    files[file]?.split('\n').forEach((text, at) => {
+      const name = DEF.exec(text)?.[1]
+      if (name) out.push({ file, name, line: at + 1 })
+    })
   }
   return out
 }

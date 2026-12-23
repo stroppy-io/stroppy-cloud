@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
 // PackRun is the input of stroppy-pack-run (design §6, §8, §11): a
@@ -16,15 +18,16 @@ import (
 // The closure travels by digest: the interpreter fetches its blobs from
 // the registry with the run's scoped token and checks every hash.
 type PackRun struct {
-	RunID    string         `json:"run_id"`
-	Tenant   string         `json:"tenant"`
-	Provider Provider       `json:"provider"`
-	Network  Network        `json:"network"`
-	Registry Registry       `json:"registry"`
-	Closure  ClosureRef     `json:"closure"`
-	Test     string         `json:"test"`
-	Inputs   map[string]any `json:"inputs,omitempty"`
-	Binding  Binding        `json:"binding,omitzero"`
+	RunID    string     `json:"run_id"`
+	Tenant   string     `json:"tenant"`
+	Provider Provider   `json:"provider"`
+	Network  Network    `json:"network"`
+	Registry Registry   `json:"registry"`
+	Closure  ClosureRef `json:"closure"`
+	// Test is the published test, owner/name@X.Y.Z.
+	Test    string         `json:"test"`
+	Inputs  map[string]any `json:"inputs,omitempty"`
+	Binding Binding        `json:"binding,omitzero"`
 	// Observability is what the containers get (OTLP endpoint, labels).
 	Observability Observability `json:"observability,omitzero"`
 	// Profile is the launch profile's name (env.profile).
@@ -139,7 +142,7 @@ var (
 	ErrClosureDigest   = errors.New("closure.sha256 must be sha256:<64 hex digits>")
 	ErrRegistry        = errors.New("registry.url and registry.token_secret are required")
 	ErrMachineDefaults = errors.New("machines.image, machines.disk_type and machines.zone are required")
-	ErrTestAddress     = errors.New("want owner/name@vN/<version>/<key>")
+	ErrTestAddress     = errors.New("the run names no test")
 	ErrRunTimeout      = errors.New("limits.run_timeout_ms must be positive")
 	ErrLimitsShape     = errors.New("limits.progress_interval_ms must be positive")
 	ErrLimitsBudget    = errors.New("limits.max_steps, limits.max_records and limits.max_machines must be positive")
@@ -174,26 +177,14 @@ func (l PackLimits) Validate() error {
 	return nil
 }
 
-// TestAddress is a test's address split: owner/name@vN, the version, the key.
-type TestAddress struct {
-	Module  string
-	Version string
-	Key     string
-}
-
-// Address parses owner/name@vN/<version>/<key>.
-func (r *PackRun) Address() (TestAddress, error) {
-	majorAt := strings.Index(r.Test, "@")
-	if majorAt < 0 {
-		return TestAddress{}, fmt.Errorf("test %q: %w", r.Test, ErrTestAddress)
+// Address parses the run's test, owner/name@X.Y.Z.
+func (r *PackRun) Address() (version.Module, version.Version, error) {
+	mod, ver, err := version.ParseRelease(r.Test)
+	if err != nil {
+		return version.Module{}, version.Version{}, fmt.Errorf("%w: %w", ErrTestAddress, err)
 	}
 
-	rest := strings.Split(r.Test[majorAt+1:], "/")
-	if len(rest) != 3 || rest[1] == "" || rest[2] == "" || !strings.HasPrefix(rest[0], "v") {
-		return TestAddress{}, fmt.Errorf("test %q: %w", r.Test, ErrTestAddress)
-	}
-
-	return TestAddress{Module: r.Test[:majorAt] + "@" + rest[0], Version: rest[1], Key: rest[2]}, nil
+	return mod, ver, nil
 }
 
 // Validate refuses what the interpreter would trip on late.
@@ -212,7 +203,7 @@ func (r *PackRun) Validate() error {
 		if err := r.Stand.Validate(); err != nil {
 			return err
 		}
-	} else if _, err := r.Address(); err != nil {
+	} else if _, _, err := r.Address(); err != nil {
 		return err
 	}
 

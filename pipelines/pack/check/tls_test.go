@@ -10,7 +10,7 @@ import (
 // tlsSrc declares a node and a client of a TLS group that has a node, and
 // a client of a group that has none.
 const tlsSrc = `
-pack(name = "acme/x", version = "0.1.0", abi = 1, exports = ["x.star"])
+pack(name = "acme/x", version = "0.1.0", abi = 1)
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
@@ -21,7 +21,7 @@ def stand(i, env):
     return [db, node, client, lonely]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
 // A TLS group needs a node: its authority is made on one, so a group of

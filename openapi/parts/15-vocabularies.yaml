@@ -264,6 +264,7 @@ components:
         - "owner_role_by_transfer_only"
         - "pack_abi_unsupported"
         - "pack_already_published"
+        - "pack_kind_changed"
         - "pack_not_found"
         - "pack_not_resolvable"
         - "idempotency_key_required"

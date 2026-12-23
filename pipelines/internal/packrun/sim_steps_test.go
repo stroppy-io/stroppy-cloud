@@ -39,7 +39,7 @@ def run(ctx, i, st):
                     step = [s_load, at(metric("phase_workload"), s_measure)], name = "phased")
     ctx.wait.done(job)
     ctx.fail(broken, check = "after")
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run, s_load, s_measure], measures = [tps], files = [report], failures = [broken], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run, s_load, s_measure], measures = [tps], files = [report], failures = [broken], run = run)
 `
 
 // A window a metric opens is a metric condition: with no Victoria the run
@@ -154,7 +154,7 @@ def run(ctx, i, st):
     ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["short"], step = s_run, name = "a",
                   expected = minutes(5))
     ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["long"], step = s_run, name = "b")
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], run = run)
 `
 
 // A plan is an estimate, never a limit: a step that runs far longer than

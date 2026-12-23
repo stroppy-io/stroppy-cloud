@@ -21,7 +21,7 @@ func scheduleOverridesFrom(o oas.OptScheduleOverrides) (schedule.Overrides, erro
 		return schedule.Overrides{}, errs.Invalid("keep must not be negative").Because("keep_must_not_be_negative")
 	}
 
-	out := schedule.Overrides{Name: body.Name.Or(""), Keep: keep}
+	out := schedule.Overrides{Note: body.Note.Or(""), Keep: keep}
 	if id, ok := body.ProviderProfileID.Get(); ok {
 		out.ProviderProfileID = &id
 	}
@@ -30,13 +30,13 @@ func scheduleOverridesFrom(o oas.OptScheduleOverrides) (schedule.Overrides, erro
 }
 
 func scheduleOverridesTo(overrides schedule.Overrides) oas.OptScheduleOverrides {
-	if overrides.Name == "" && overrides.ProviderProfileID == nil && overrides.Keep == nil {
+	if overrides.Note == "" && overrides.ProviderProfileID == nil && overrides.Keep == nil {
 		return oas.OptScheduleOverrides{}
 	}
 
 	var out oas.ScheduleOverrides
-	if overrides.Name != "" {
-		out.Name.SetTo(overrides.Name)
+	if overrides.Note != "" {
+		out.Note.SetTo(overrides.Note)
 	}
 
 	if overrides.ProviderProfileID != nil {

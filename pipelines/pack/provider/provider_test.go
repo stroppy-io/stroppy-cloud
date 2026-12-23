@@ -28,7 +28,7 @@ def stand(i, env):
     return [db, bucket("artifacts"), ydb_serverless("warehouse"), bucket("named", name = "acme-shared")]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, run = run)
 `
 
 func TestResourcesInAStand(t *testing.T) {
@@ -36,7 +36,7 @@ func TestResourcesInAStand(t *testing.T) {
 
 	files := map[string]host.File{}
 	for name, content := range map[string]string{
-		"pack.star": `pack(name = "acme/x", version = "0.1.0", abi = 1, exports = ["x.star"])`, "x.star": src,
+		"test.star": src,
 	} {
 		file, err := host.NewFile(name, []byte(content))
 		require.NoError(t, err)
@@ -52,7 +52,7 @@ func TestResourcesInAStand(t *testing.T) {
 	closure.Put(mod, ver, files)
 
 	h := host.New(provider.Builtin(), host.DefaultLimits(), nil)
-	loaded, err := h.Load(context.Background(), closure, mod, "x", nil)
+	loaded, err := h.Load(context.Background(), closure, mod, nil)
 	require.NoError(t, err)
 	defer loaded.Stop()
 

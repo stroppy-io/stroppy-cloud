@@ -3,9 +3,10 @@ paths:
     get:
       operationId: listPacks
       tags: [Packages]
-      summary: Packages the tenant sees — the shared stroppy/* area and its own.
+      summary: Packages and tests the tenant sees — the shared stroppy/* area and its own.
       parameters:
         - $ref: '#/components/parameters/slug'
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/PackKind' }, description: Only packages or only tests. }
       responses:
         '200':
           description: Packages with their versions.
@@ -21,7 +22,7 @@ paths:
     post:
       operationId: publishPack
       tags: [Packages]
-      summary: Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes.
+      summary: Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes.
       parameters:
         - $ref: '#/components/parameters/slug'
       requestBody:
@@ -95,7 +96,7 @@ paths:
       operationId: getPackRelease
       tags: [Packages]
       summary: >-
-          A version: manifest, tests, files by sha256, closure, yank.
+          A version: manifest, what a test declares, files by sha256, closure, yank.
       parameters:
         - $ref: '#/components/parameters/slug'
         - { name: owner, in: path, required: true, schema: { type: string } }
@@ -191,7 +192,7 @@ paths:
     get:
       operationId: adminListPacks
       tags: [Admin]
-      summary: Every package of every area with its versions.
+      summary: Every package and test of every area with its versions.
       responses:
         '200':
           description: Packages.
@@ -243,8 +244,69 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRelease' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/tests:
+    get:
+      operationId: listTests
+      tags: [Tests]
+      summary: Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used it.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      responses:
+        '200':
+          description: Tests with their versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/TestEntry' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/tests/{owner}/{name}:
+    get:
+      operationId: getTest
+      tags: [Tests]
+      summary: One test with its versions (newest first) and how the tenant used it.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The test.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TestEntry' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   schemas:
+    PackKind:
+      type: string
+      description: What a published name is — a package, the part tests are assembled from, or a test, what a run runs.
+      enum: [package, test]
+    PackWords:
+      type: object
+      description: A text by language.
+      additionalProperties: { type: string }
+    TestUsage:
+      type: object
+      description: How the tenant used a test.
+      required: [runs]
+      properties:
+        runs: { type: integer, description: The tenant's runs of the test. }
+        last_run:
+          type: object
+          required: [id, status, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            status: { $ref: '#/components/schemas/RunStatus' }
+            created_at: { type: string, format: date-time }
+    TestEntry:
+      type: object
+      required: [test, usage]
+      properties:
+        test: { $ref: '#/components/schemas/PackPackage' }
+        usage: { $ref: '#/components/schemas/TestUsage' }
     PackScope:
       type: string
       description: The area a package lives in.
@@ -266,7 +328,6 @@ components:
         - field_unknown
         - evaluation_failed
         - test_failed
-        - no_test
         - locale_invalid
         - locale_key_unused
         - tls_group_without_node
@@ -289,13 +350,15 @@ components:
         created_at: { type: string, format: date-time }
     PackPackage:
       type: object
-      required: [owner, name, scope, latest, versions]
+      required: [owner, name, kind, scope, latest, title, about, versions]
       properties:
         owner: { type: string, description: stroppy or a tenant slug. }
         name: { type: string }
+        kind: { $ref: '#/components/schemas/PackKind' }
         scope: { $ref: '#/components/schemas/PackScope' }
         latest: { type: string, description: The newest release (never a pre-release); empty when there is none. }
-        description: { type: string, description: The latest release's description (pack.star description=); empty when none. }
+        title: { $ref: '#/components/schemas/PackWords' }
+        about: { $ref: '#/components/schemas/PackWords' }
         versions:
           type: array
           items: { $ref: '#/components/schemas/PackVersionSummary' }
@@ -307,15 +370,14 @@ components:
         size: { type: integer, format: int64 }
     PackManifest:
       type: object
-      required: [name, version, abi, deps, exports]
+      required: [kind, name, version, abi, deps]
       properties:
+        kind: { $ref: '#/components/schemas/PackKind' }
         name: { type: string, description: owner/name. }
         version: { type: string }
         abi: { type: integer }
-        deps: { type: object, additionalProperties: { type: string }, description: owner/name@vN -> minimal version. }
-        exports: { type: array, items: { type: string } }
+        deps: { type: object, additionalProperties: { type: string }, description: 'owner/name@vN -> the minimal version of a package; the version a test pinned.' }
         locales: { type: string }
-        description: { type: string }
     PackInput:
       type: object
       required: [key, kind]
@@ -417,10 +479,8 @@ components:
         tabs: { type: array, items: { $ref: '#/components/schemas/PackTab' } }
     PackTestManifest:
       type: object
-      required: [key, module, pack, inputs, steps, measures, alerts, files, failures, refusals, ranks, rules, pages, has_run]
+      required: [pack, inputs, steps, measures, alerts, files, failures, refusals, ranks, rules, pages, has_run]
       properties:
-        key: { type: string }
-        module: { type: string, description: owner/name@version/file.star of the export. }
         pack: { $ref: '#/components/schemas/PackManifest' }
         schema: { $ref: '#/components/schemas/SchemaValue' }
         inputs: { type: array, items: { $ref: '#/components/schemas/PackInput' } }
@@ -452,7 +512,7 @@ components:
         agg: { $ref: '#/components/schemas/MetricSeriesAgg' }
     PackRelease:
       type: object
-      required: [owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_at, yanked]
+      required: [owner, name, version, prerelease, abi, manifest, files, closure, closure_sha256, created_at, yanked, title, about]
       properties:
         owner: { type: string }
         name: { type: string }
@@ -460,7 +520,9 @@ components:
         prerelease: { type: boolean }
         abi: { type: integer }
         manifest: { $ref: '#/components/schemas/PackManifest' }
-        tests: { type: array, items: { $ref: '#/components/schemas/PackTestManifest' } }
+        test: { $ref: '#/components/schemas/PackTestManifest' }
+        title: { $ref: '#/components/schemas/PackWords' }
+        about: { $ref: '#/components/schemas/PackWords' }
         files: { type: object, additionalProperties: { $ref: '#/components/schemas/PackFile' } }
         closure: { type: object, additionalProperties: { $ref: '#/components/schemas/PackPinnedModule' } }
         closure_sha256:
@@ -545,7 +607,7 @@ components:
         name: { type: string, description: owner/name; stroppy/* through the admin door only. }
         files:
           type: object
-          description: Every file of the package by path, pack.star included.
+          description: Every file by path, pack.star or test.star included.
           additionalProperties: { $ref: '#/components/schemas/PackPublishFile' }
     PackDiagnostic:
       type: object
@@ -597,7 +659,7 @@ components:
       properties:
         files:
           type: object
-          description: Every file of the package by path, pack.star included, as the editor holds them.
+          description: Every file by path, pack.star or test.star included, as the editor holds them.
           additionalProperties: { $ref: '#/components/schemas/PackPublishFile' }
         run_tests: { type: boolean, description: Also run the *_test.star; slower. }
         tests:

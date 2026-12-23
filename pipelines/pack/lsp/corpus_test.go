@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -9,34 +8,26 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/syntax"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 )
 
-// everyPackage is every package of the packs/ tree: the corpus the editor
-// is proven on.
-func everyPackage(tb testing.TB) []string {
+// corpus are the directories of the shipped packages and tests: what the
+// editor is proven on.
+func corpus(tb testing.TB) []string {
 	tb.Helper()
 
-	entries, err := os.ReadDir(packsRoot)
+	packages, err := filepath.Glob(filepath.Join(packsRoot, "*/*/"+host.PackFile))
 	require.NoError(tb, err)
+	tests, err := filepath.Glob(filepath.Join(testsRoot, "*/"+host.TestFile))
+	require.NoError(tb, err)
+	require.NotEmpty(tb, packages)
+	require.NotEmpty(tb, tests)
 
-	var out []string
-
-	for _, owner := range entries {
-		if !owner.IsDir() {
-			continue
-		}
-
-		mods, err := os.ReadDir(filepath.Join(packsRoot, owner.Name()))
-		require.NoError(tb, err)
-
-		for _, mod := range mods {
-			if mod.IsDir() && strings.HasSuffix(mod.Name(), "@v0") {
-				out = append(out, owner.Name()+"/"+strings.TrimSuffix(mod.Name(), "@v0"))
-			}
-		}
+	out := make([]string, 0, len(packages)+len(tests))
+	for _, file := range append(packages, tests...) {
+		out = append(out, filepath.Dir(file))
 	}
-
-	require.NotEmpty(tb, out, "no packages under %s", packsRoot)
 
 	return out
 }
@@ -46,13 +37,11 @@ func everyPackage(tb testing.TB) []string {
 func TestCorpus(t *testing.T) {
 	t.Parallel()
 
-	for _, pkg := range everyPackage(t) {
-		pkg := pkg
-
-		t.Run(pkg, func(t *testing.T) {
+	for _, dir := range corpus(t) {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
-			ws, texts := corpusWorkspace(t, pkg)
+			ws, texts := openDir(t, dir, packsRoot)
 			require.NotEmpty(t, ws.Paths(), "no Starlark files")
 
 			for name := range texts {
@@ -86,10 +75,10 @@ func TestCorpus(t *testing.T) {
 // BenchmarkOpen is the full-closure analysis: resolving a package's
 // dependencies and indexing every file of the workspace.
 func BenchmarkOpen(b *testing.B) {
-	for _, pkg := range everyPackage(b) {
-		b.Run(pkg, func(b *testing.B) {
+	for _, dir := range corpus(b) {
+		b.Run(filepath.Base(dir), func(b *testing.B) {
 			for b.Loop() {
-				corpusWorkspace(b, pkg)
+				openDir(b, dir, packsRoot)
 			}
 		})
 	}

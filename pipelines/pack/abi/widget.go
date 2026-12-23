@@ -49,8 +49,6 @@ type Widget struct {
 // TestManifest is the plain projection of a test: what the registry stores
 // as the version's manifest and what the UI, LSP and interpreter read.
 type TestManifest struct {
-	Key      string             `json:"key"`
-	Module   string             `json:"module"`
 	Pack     *Manifest          `json:"pack"`
 	Schema   json.RawMessage    `json:"schema,omitempty"`
 	Inputs   []InputM           `json:"inputs"`

@@ -29,7 +29,14 @@ describe('publishTexts', () => {
     })
   })
 
-  it('refuses a package without pack.star', () => {
+  it('bumps test.star of a test', () => {
+    expect(publishTexts({ 'test.star': 'test("a/b", "0.1.0")' }, '0.1.0-rc.1')).toEqual({
+      ok: true,
+      texts: { 'test.star': 'test("a/b", "0.1.0-rc.1")' },
+    })
+  })
+
+  it('refuses files without a manifest', () => {
     expect(publishTexts({ 'x.star': 'x = 1\n' }, '0.1.0-rc.1')).toEqual({
       ok: false,
       reason: 'noManifest',

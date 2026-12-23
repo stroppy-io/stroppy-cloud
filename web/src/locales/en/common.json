@@ -377,16 +377,16 @@
       "stand_op_invalid": "Invalid settings for this stand operation",
       "stand_data_dir_invalid": "Machine {{machine}}: {{dir}} cannot hold data. Use an absolute path outside system directories such as /etc, /var or /home, for example /srv/stroppy",
       "viewers_cannot_change_stands": "Viewers cannot change stands",
-      "pack_not_found": "Package not found",
+      "pack_not_found": "No such test or package",
       "closure_not_found": "The package's dependency set was not found in the registry",
       "closure_unavailable": "This release was published before dependency sets were stored: publish it again",
-      "pack_run_invalid": "The run of the package test is described incorrectly",
+      "pack_run_invalid": "The run of the test is described incorrectly",
       "profile_required": "Choose a provider profile for the run: the tenant has none ready or several",
       "release_yanked": "This package version was withdrawn: pick another version",
       "test_address": "The test address is wrong: it should be owner/name@vN/version:test",
       "pack_not_resolvable": "The package does not resolve: {detail}",
       "pack_already_published": "This version is already published; a version is immutable",
-      "pack_abi_unsupported": "The package needs a newer core ABI",
+      "pack_abi_unsupported": "This version needs a newer server",
       "pack_scope_forbidden": "This area is not yours to publish to",
       "pack_version_invalid": "The version is not X.Y.Z or X.Y.Z-rc.N",
       "idempotency_key_required": "A request key is required to start a run",
@@ -401,7 +401,7 @@
       "invalid_pack_surface": "This package page is not supported",
       "matrix_axis_invalid": "The matrix axis is invalid",
       "preset_inputs_invalid": "Some preset inputs are invalid",
-      "pack_run_not_found": "Package run not found",
+      "pack_run_not_found": "Run not found",
       "matrix_too_many_cells": "The matrix has too many cells",
       "matrix_presets_invalid": "The presets selected for this matrix are invalid",
       "pinned_test_not_found": "Test not found in the recorded package version",
@@ -439,7 +439,8 @@
       "run_timeout_invalid": "The run bound is not a duration such as 36h or 90m",
       "pack_machine_invalid": "The machine of role {{role}} needs a positive vCPU count and RAM",
       "pack_machine_and_stand": "Role {{role}} has both a machine and a stand: keep one",
-      "pack_disk_not_sized": "Disk {{disk}} of role {{role}} has no size: the workload names none, set it on the machine"
+      "pack_disk_not_sized": "Disk {{disk}} of role {{role}} has no size: the workload names none, set it on the machine",
+      "pack_kind_changed": "This name already belongs to a package, and a test cannot take it, or the other way round. Choose another name."
     },
     "refusals": {
       "disk_below_need": "The workload takes {{need_gb}} GB on disk {{disk}} of role {{role}}, the launch gives {{have_gb}} GB: leave the size empty or give more"

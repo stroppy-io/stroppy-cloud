@@ -22,12 +22,12 @@ def stand(i, env):
     return [role("runner", generator = True)]
 def run(ctx, i, st):
     ctx.sleep(seconds(30), step = s_run)
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [m], alerts = [high], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [m], alerts = [high], run = run)
 `
 	closure := mountClosure("0.1.0", src)
 	root := closure.Modules["acme/x@v0"]
 	for _, locale := range []string{"locales/en.json", "locales/ru.json"} {
-		root.Files[locale] = closureFile(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"run","measures.m":"m","alerts.high":"high"}`)
+		root.Files[locale] = closureFile(`{"title":"x","inputs.warehouses":"w","steps.run":"run","measures.m":"m","alerts.high":"high"}`)
 	}
 	closure.Modules["acme/x@v0"] = root
 	digest, err := closure.Digest()

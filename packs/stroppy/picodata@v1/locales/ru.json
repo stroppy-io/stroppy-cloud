@@ -1,0 +1,8 @@
+{
+  "title": "Picodata",
+  "about": "Кластер Picodata на машинах роли.",
+  "inputs.version": "Версия",
+  "metrics.pico_conflicts": "Конфликтов транзакций в секунду",
+  "metrics.pico_latency": "Задержка запросов, 95-й перцентиль, секунды",
+  "metrics.pico_queries": "Запросов в секунду"
+}

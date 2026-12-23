@@ -11,7 +11,7 @@ import (
 )
 
 // formSrc declares every input kind and every field option of the form.
-const formSrc = `pack(name="acme/form",version="0.1.0",abi=1,exports=["x.star"])
+const formSrc = `pack(name="acme/form",version="0.1.0",abi=1)
 iso = input.choice("tx_isolation", ["read_committed", "serializable"], optional = True, group = "transactions")
 retries = input.int("retry_attempts", min = 1, max = 100, default = 3, group = "transactions", unit = "attempts",
                     rules = [rule("this != 13", "unlucky")])
@@ -33,7 +33,7 @@ def stand(i, env):
     return []
 def run(ctx, i, st):
     pass
-x = test("x", inputs = [iso, retries, ratio, name, segments, mode, labels], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [iso, retries, ratio, name, segments, mode, labels], stand = stand, run = run)
 `
 
 func formTest(t *testing.T) *abi.Test {

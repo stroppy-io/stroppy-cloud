@@ -95,22 +95,21 @@ func TestIntegrationCIToken(t *testing.T) {
 	require.Empty(t, list.Data)
 }
 
-// ciFiles is the CI token's own fixture: a self-contained shared package
-// (no dependency on stroppy/std), so the test shares nothing with the
+// ciFiles is the CI token's own fixture: a self-contained shared test
+// (built of no package), so the test shares nothing with the
 // others.
 func ciFiles() map[string][]byte {
 	return map[string][]byte{
-		"pack.star": []byte(`pack(name = "stroppy/ci-check", version = "0.1.0", abi = 1, exports = ["ci.star"], locales = "locales")`),
-		"ci.star": []byte(`
+		"test.star": []byte(`
 tps = measure("tps", unit = "reqps", better = "higher")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
     ctx.record({tps: 1})
-ci = test("ci", inputs = [], stand = stand, measures = [tps], run = run)
+ci = test("stroppy/ci-check", "0.1.0", inputs = [], stand = stand, measures = [tps], run = run)
 `),
-		"locales/en.json": []byte(`{"tests.ci":"CI check","measures.tps":"TPS","roles.db":"DB"}`),
-		"locales/ru.json": []byte(`{"tests.ci":"Проверка CI","measures.tps":"TPS","roles.db":"БД"}`),
+		"locales/en.json": []byte(`{"title":"CI check","measures.tps":"TPS","roles.db":"DB"}`),
+		"locales/ru.json": []byte(`{"title":"Проверка CI","measures.tps":"TPS","roles.db":"БД"}`),
 	}
 }
 

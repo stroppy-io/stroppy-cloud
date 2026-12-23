@@ -125,7 +125,7 @@ func TestPackRunValidate(t *testing.T) {
 	t.Parallel()
 
 	good := PackRun{
-		RunID: "8f1c3f2a-0000-4000-8000-000000000001", Tenant: "acme", Test: "stroppy/postgres-tpcc@v0/0.4.0/tpcc",
+		RunID: "8f1c3f2a-0000-4000-8000-000000000001", Tenant: "acme", Test: "stroppy/postgres-tpcc@0.4.0",
 		Closure:  ClosureRef{SHA256: "sha256:" + digestOf([]byte("closure"))},
 		Registry: Registry{URL: "https://cloud.stroppy.io", TokenSecret: "pack-run-8f1c3f2a"},
 		Machines: MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"}, Lineup: DefaultLineup(),
@@ -133,20 +133,21 @@ func TestPackRunValidate(t *testing.T) {
 	}
 	require.NoError(t, good.Validate())
 
-	address, err := good.Address()
+	module, ver, err := good.Address()
 	require.NoError(t, err)
-	require.Equal(t, TestAddress{Module: "stroppy/postgres-tpcc@v0", Version: "0.4.0", Key: "tpcc"}, address)
+	require.Equal(t, "stroppy/postgres-tpcc@v0", module.String())
+	require.Equal(t, "0.4.0", ver.String())
 
 	cases := map[string]func(PackRun) PackRun{
-		"no run id":           func(r PackRun) PackRun { r.RunID = ""; return r },
-		"no tenant":           func(r PackRun) PackRun { r.Tenant = ""; return r },
-		"digest without sha":  func(r PackRun) PackRun { r.Closure.SHA256 = "abc"; return r },
-		"no registry url":     func(r PackRun) PackRun { r.Registry.URL = ""; return r },
-		"no token secret":     func(r PackRun) PackRun { r.Registry.TokenSecret = ""; return r },
-		"test without key":    func(r PackRun) PackRun { r.Test = "stroppy/std@v0/0.12.0"; return r },
-		"test without major":  func(r PackRun) PackRun { r.Test = "stroppy/std/0.12.0/s"; return r },
-		"limits missing":      func(r PackRun) PackRun { r.Limits = PackLimits{}; return r },
-		"no machine defaults": func(r PackRun) PackRun { r.Machines = MachineDefaults{}; return r },
+		"no run id":            func(r PackRun) PackRun { r.RunID = ""; return r },
+		"no tenant":            func(r PackRun) PackRun { r.Tenant = ""; return r },
+		"digest without sha":   func(r PackRun) PackRun { r.Closure.SHA256 = "abc"; return r },
+		"no registry url":      func(r PackRun) PackRun { r.Registry.URL = ""; return r },
+		"no token secret":      func(r PackRun) PackRun { r.Registry.TokenSecret = ""; return r },
+		"test of a line":       func(r PackRun) PackRun { r.Test = "stroppy/std@v0"; return r },
+		"test without version": func(r PackRun) PackRun { r.Test = "stroppy/std"; return r },
+		"limits missing":       func(r PackRun) PackRun { r.Limits = PackLimits{}; return r },
+		"no machine defaults":  func(r PackRun) PackRun { r.Machines = MachineDefaults{}; return r },
 	}
 
 	for name, break_ := range cases {

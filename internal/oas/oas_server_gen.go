@@ -73,7 +73,7 @@ type Handler interface {
 	AdminListCITokens(ctx context.Context) (*AdminListCITokensOK, error)
 	// AdminListPacks implements adminListPacks operation.
 	//
-	// Every package of every area with its versions.
+	// Every package and test of every area with its versions.
 	//
 	// GET /api/v1/admin/packs
 	AdminListPacks(ctx context.Context) (*AdminListPacksOK, error)
@@ -215,7 +215,7 @@ type Handler interface {
 	CreateQuery(ctx context.Context, req *PackQueryWrite, params CreateQueryParams) (*PackQuery, error)
 	// CreateRun implements createRun operation.
 	//
-	// Queue a published package test.
+	// Queue a run of a published test.
 	//
 	// POST /api/v1/t/{slug}/runs
 	CreateRun(ctx context.Context, req *PackRunInput, params CreateRunParams) (*PackRunReceipt, error)
@@ -430,7 +430,7 @@ type Handler interface {
 	GetPackFiles(ctx context.Context, params GetPackFilesParams) (*PackFiles, error)
 	// GetPackRelease implements getPackRelease operation.
 	//
-	// A version: manifest, tests, files by sha256, closure, yank.
+	// A version: manifest, what a test declares, files by sha256, closure, yank.
 	//
 	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 	GetPackRelease(ctx context.Context, params GetPackReleaseParams) (*PackRelease, error)
@@ -481,13 +481,6 @@ type Handler interface {
 	//
 	// GET /api/v1/public/health
 	GetPublicHealth(ctx context.Context) (*Health, error)
-	// GetPublicPackTexts implements getPublicPackTexts operation.
-	//
-	// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
-	// public rating shows.
-	//
-	// GET /api/v1/public/packs/texts
-	GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams) (*GetPublicPackTextsOK, error)
 	// GetPublicShare implements getPublicShare operation.
 	//
 	// Shared snapshot (run, suite run or comparison).
@@ -500,6 +493,13 @@ type Handler interface {
 	//
 	// GET /api/v1/public/share/{token}/metrics:series
 	GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams) (*RunMetricSeries, error)
+	// GetPublicTestTexts implements getPublicTestTexts operation.
+	//
+	// The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the
+	// public rating shows.
+	//
+	// GET /api/v1/public/tests/texts
+	GetPublicTestTexts(ctx context.Context, params GetPublicTestTextsParams) (*GetPublicTestTextsOK, error)
 	// GetQuery implements getQuery operation.
 	//
 	// GET /api/v1/t/{slug}/queries/{id}
@@ -598,6 +598,12 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/settings
 	GetTenantSettings(ctx context.Context, params GetTenantSettingsParams) (*TenantSettings, error)
+	// GetTest implements getTest operation.
+	//
+	// One test with its versions (newest first) and how the tenant used it.
+	//
+	// GET /api/v1/t/{slug}/tests/{owner}/{name}
+	GetTest(ctx context.Context, params GetTestParams) (*TestEntry, error)
 	// ImportPreset implements importPreset operation.
 	//
 	// Create a preset from a portable document; the provider profile is found by its name.
@@ -614,8 +620,8 @@ type Handler interface {
 	LaunchPreset(ctx context.Context, params LaunchPresetParams) (*PackRunReceipt, error)
 	// ListExamples implements listExamples operation.
 	//
-	// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
-	// are. The client names them in its language.
+	// The gallery shipped with the server: stroppy's tests under inputs that start as they are. The
+	// client names them in its language.
 	//
 	// GET /api/v1/catalog/examples
 	ListExamples(ctx context.Context, params ListExamplesParams) (*ListExamplesOK, error)
@@ -665,16 +671,9 @@ type Handler interface {
 	//
 	// GET /api/v1/me/tokens
 	ListMyTokens(ctx context.Context) (*ListMyTokensOK, error)
-	// ListPackRating implements listPackRating operation.
-	//
-	// Rating of one package line's versions by the rank declarations of their pinned tests over the
-	// tenant's completed runs opted into `rating.tenant`.
-	//
-	// GET /api/v1/t/{slug}/packs/rating
-	ListPackRating(ctx context.Context, params ListPackRatingParams) (*PackRatingPage, error)
 	// ListPacks implements listPacks operation.
 	//
-	// Packages the tenant sees — the shared stroppy/* area and its own.
+	// Packages and tests the tenant sees — the shared stroppy/* area and its own.
 	//
 	// GET /api/v1/t/{slug}/packs
 	ListPacks(ctx context.Context, params ListPacksParams) (*ListPacksOK, error)
@@ -688,26 +687,26 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/providers
 	ListProviderProfiles(ctx context.Context, params ListProviderProfilesParams) (*ListProviderProfilesOK, error)
-	// ListPublicPackRating implements listPublicPackRating operation.
+	// ListPublicRatedTests implements listPublicRatedTests operation.
 	//
-	// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
-	// tests over the completed runs every tenant published with `rating.global`.
+	// The system tests (`stroppy/<name>`) with runs published to the global rating in the period —
+	// what the public rating can show.
 	//
-	// GET /api/v1/public/packs/rating
-	ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (*PackRatingPage, error)
-	// ListPublicRatedPacks implements listPublicRatedPacks operation.
-	//
-	// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
-	// — what the public rating can show.
-	//
-	// GET /api/v1/public/packs/rated
-	ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams) (*ListPublicRatedPacksOK, error)
+	// GET /api/v1/public/tests/rated
+	ListPublicRatedTests(ctx context.Context, params ListPublicRatedTestsParams) (*ListPublicRatedTestsOK, error)
 	// ListPublicShareMetricNames implements listPublicShareMetricNames operation.
 	//
 	// Every metric of a shared run (scope +metrics).
 	//
 	// GET /api/v1/public/share/{token}/metrics:names
 	ListPublicShareMetricNames(ctx context.Context, params ListPublicShareMetricNamesParams) (*RunMetricNames, error)
+	// ListPublicTestRating implements listPublicTestRating operation.
+	//
+	// Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs
+	// every tenant published with `rating.global`.
+	//
+	// GET /api/v1/public/tests/rating
+	ListPublicTestRating(ctx context.Context, params ListPublicTestRatingParams) (*PackRatingPage, error)
 	// ListQueries implements listQueries operation.
 	//
 	// The tenant's saved queries, newest first.
@@ -788,6 +787,20 @@ type Handler interface {
 	//
 	// GET /api/v1/tenants/{slug}/tokens
 	ListTenantTokens(ctx context.Context, params ListTenantTokensParams) (*ListTenantTokensOK, error)
+	// ListTestRating implements listTestRating operation.
+	//
+	// Rating of one test's versions by their rank declarations over the tenant's completed runs opted
+	// into `rating.tenant`.
+	//
+	// GET /api/v1/t/{slug}/tests/rating
+	ListTestRating(ctx context.Context, params ListTestRatingParams) (*PackRatingPage, error)
+	// ListTests implements listTests operation.
+	//
+	// Tests the tenant sees — the shared stroppy/* area and its own — each with how the tenant used
+	// it.
+	//
+	// GET /api/v1/t/{slug}/tests
+	ListTests(ctx context.Context, params ListTestsParams) (*ListTestsOK, error)
 	// ListWebhookDeliveries implements listWebhookDeliveries operation.
 	//
 	// Delivery log.
@@ -878,9 +891,9 @@ type Handler interface {
 	PreviewMatrix(ctx context.Context, params PreviewMatrixParams) (*PreviewMatrixOK, error)
 	// PublishPack implements publishPack operation.
 	//
-	// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
-	// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
-	// everything passes.
+	// Publish a version of a package or a test (X.Y.Z or X.Y.Z-rc.N from its pack.star or test.star)
+	// into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star;
+	//  nothing is stored unless everything passes.
 	//
 	// POST /api/v1/t/{slug}/packs:publish
 	PublishPack(ctx context.Context, req *PackPublishRequest, params PublishPackParams) (*PackPublishResult, error)
@@ -988,7 +1001,7 @@ type Handler interface {
 	ReplayWebhookDelivery(ctx context.Context, params ReplayWebhookDeliveryParams) (*WebhookDelivery, error)
 	// RerunRun implements rerunRun operation.
 	//
-	// New run of the same pinned package test with the same inputs.
+	// New run of the same pinned test with the same inputs.
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:rerun
 	RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (*Run, error)
@@ -1050,8 +1063,7 @@ type Handler interface {
 	RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (*WebhookCreated, error)
 	// RunRoles implements runRoles operation.
 	//
-	// The roles a package test's stand asks a launch to give a machine, with their disks, on these
-	// inputs.
+	// The roles a test's stand asks a launch to give a machine, with their disks, on these inputs.
 	//
 	// POST /api/v1/t/{slug}/runs:roles
 	RunRoles(ctx context.Context, req *PackRunInput, params RunRolesParams) (*PackRunRoles, error)
@@ -1097,7 +1109,7 @@ type Handler interface {
 	ValidatePreset(ctx context.Context, params ValidatePresetParams) (*PackRunValidation, error)
 	// ValidateRun implements validateRun operation.
 	//
-	// Evaluate a package test's inputs and bound stand without submitting a run.
+	// Evaluate a test's inputs and bound stand without submitting a run.
 	//
 	// POST /api/v1/t/{slug}/runs:validate
 	ValidateRun(ctx context.Context, req *PackRunInput, params ValidateRunParams) (*PackRunValidation, error)

@@ -1,7 +1,7 @@
 import { api, unwrap } from '@api/client'
 import { keys } from '@api/queries/keys'
-import { packQueries } from '@api/queries/packs'
-import { readTenantPackRating, type TenantPackRatingQuery } from '@api/queries/results'
+import { readTenantTestRating, type TenantTestRatingQuery } from '@api/queries/results'
+import { testQueries } from '@api/queries/tests'
 import { ErrorState } from '@app/ErrorState'
 import {
   Button,
@@ -12,6 +12,8 @@ import {
   Stack,
   Text,
 } from '@grafana/ui'
+import { wordIn } from '@helpers/pack-texts'
+import { testName } from '@helpers/test-address'
 import { usePackDictionaries } from '@hooks/usePackDictionaries'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -30,47 +32,51 @@ export function PackRatingBoard({
   onSearchChange: (next: Partial<RatingSearch>) => void
   globalEnabled: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const global = search.packScope === 'global' && globalEnabled
-  const packs = useQuery(packQueries.list(slug))
-  const options = (packs.data?.data ?? [])
-    .filter((pack) => !global || pack.owner === 'stroppy')
-    .map((pack) => {
-      const address = `${pack.owner}/${pack.name}`
-      return { label: address, value: address, description: pack.description }
+  const tests = useQuery(testQueries.list(slug))
+  const options = (tests.data?.data ?? [])
+    .filter(({ test }) => !global || test.owner === 'stroppy')
+    .map(({ test }) => {
+      const address = testName(test)
+      return {
+        label: wordIn(test.title, i18n.language) || address,
+        value: address,
+        description: address,
+      }
     })
-  const selected = options.find((pack) => pack.value === search.pack)
+  const selected = options.find((option) => option.value === search.test)
   const [owner = '', name = ''] = selected?.value.split('/') ?? []
-  const params: TenantPackRatingQuery = {
+  const params: TenantTestRatingQuery = {
     owner,
     name,
     period: search.period,
     origin: search.packOrigin,
   }
   const rating = useInfiniteQuery({
-    queryKey: [...keys.t(slug), 'packs', 'rating', global, params],
+    queryKey: [...keys.t(slug), 'tests', 'rating', global, params],
     enabled: !!selected,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
       const cursor = pageParam || undefined
       return global
         ? unwrap(
-            api.GET('/api/v1/public/packs/rating', {
+            api.GET('/api/v1/public/tests/rating', {
               params: { query: { name, period: params.period, origin: params.origin, cursor } },
               signal,
             })
           )
-        : readTenantPackRating(slug, { ...params, cursor }, signal)
+        : readTenantTestRating(slug, { ...params, cursor }, signal)
     },
     getNextPageParam: (page) => page.meta.next_cursor ?? undefined,
   })
   const rows = rating.data?.pages.flatMap((page) => page.data) ?? []
   const tables = packRatingTables(rows)
   // A row names its release as `owner/name@version`; the release carries
-  // the titles of its tests, ranks and inputs.
+  // the titles of its ranks and inputs.
   const dictionaries = usePackDictionaries(
     slug,
-    rows.map((row) => row.pack)
+    rows.map((row) => row.test)
   )
 
   return (
@@ -87,18 +93,18 @@ export function PackRatingBoard({
               onChange={(packScope) =>
                 onSearchChange({
                   packScope,
-                  pack: packScope === 'global' && owner !== 'stroppy' ? undefined : search.pack,
+                  test: packScope === 'global' && owner !== 'stroppy' ? undefined : search.test,
                 })
               }
             />
           </Field>
         )}
-        <Field label={t('results.packRating.package')}>
+        <Field label={t('results.packRating.test')}>
           <Combobox
             options={options}
             value={selected?.value ?? null}
-            loading={packs.isPending}
-            onChange={(option) => onSearchChange({ pack: option?.value })}
+            loading={tests.isPending}
+            onChange={(option) => onSearchChange({ test: option?.value })}
           />
         </Field>
         <Field label={t('results.packRating.origin')}>
@@ -113,22 +119,22 @@ export function PackRatingBoard({
           />
         </Field>
       </Stack>
-      {packs.isError ? (
-        <ErrorState error={packs.error} onRetry={() => void packs.refetch()} compact />
+      {tests.isError ? (
+        <ErrorState error={tests.error} onRetry={() => void tests.refetch()} compact />
       ) : !selected ? (
-        packs.isPending ? (
+        tests.isPending ? (
           <LoadingPlaceholder text={t('common.misc.loading')} />
         ) : (
           <Stack direction="column" gap={2}>
             <Text color="secondary">
-              {t(options.length ? 'results.packRating.guide' : 'results.packRating.noPacks')}
+              {t(options.length ? 'results.packRating.guide' : 'results.packRating.noTests')}
             </Text>
             <Stack wrap="wrap">
               {options.slice(0, 8).map((option) => (
                 <Button
                   key={option.value}
                   variant="secondary"
-                  onClick={() => onSearchChange({ pack: option.value })}
+                  onClick={() => onSearchChange({ test: option.value })}
                 >
                   {option.label}
                 </Button>
@@ -148,7 +154,7 @@ export function PackRatingBoard({
           key={id}
           head={tableRows[0]}
           rows={tableRows}
-          texts={dictionaries.get(tableRows[0].pack)}
+          texts={dictionaries.get(tableRows[0].test)}
           slug={global ? undefined : slug}
         />
       ))}

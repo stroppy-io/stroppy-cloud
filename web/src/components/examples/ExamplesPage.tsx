@@ -26,8 +26,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
 })
 
-// The gallery of examples: tests of the shipped packages under inputs that
-// start as they are. Each is saved as a preset of a tenant or launched as is.
+// The gallery of examples: shipped tests under inputs that start as they
+// are. Each is saved as a preset of a tenant or launched as is.
 export function ExamplesPage({
   search,
   onSearchChange,
@@ -46,15 +46,15 @@ export function ExamplesPage({
   const defaultSlug = search.tenant ?? me.preferences.default_tenant ?? me.tenants[0]?.tenant.slug
   const rows = list.data?.data ?? []
   const shown = galleryRows(rows, search)
-  // One option per package the gallery ships examples of.
-  const packOptions = useMemo(
+  // One option per test the gallery ships examples of.
+  const testOptions = useMemo(
     () =>
-      [...new Set(rows.map((row) => row.pack))]
+      [...new Set(rows.map((row) => row.test))]
         .sort()
-        .map((pack) => ({ value: pack, label: pack })),
+        .map((test) => ({ value: test, label: test })),
     [rows]
   )
-  const filtered = !!search.use || !!search.pack
+  const filtered = !!search.use || !!search.test
 
   return (
     <Page width="wide" fill>
@@ -73,11 +73,11 @@ export function ExamplesPage({
         <Select
           width={28}
           isClearable
-          placeholder={t('examples.filters.anyPack')}
-          options={packOptions}
-          value={search.pack ?? null}
-          onChange={(o) => onSearchChange({ pack: o?.value })}
-          aria-label={t('examples.filters.pack')}
+          placeholder={t('examples.filters.anyTest')}
+          options={testOptions}
+          value={search.test ?? null}
+          onChange={(o) => onSearchChange({ test: o?.value })}
+          aria-label={t('examples.filters.test')}
         />
       </div>
       <PageFill scroll>
@@ -93,7 +93,7 @@ export function ExamplesPage({
                 <Button
                   variant="secondary"
                   icon="times"
-                  onClick={() => onSearchChange({ use: undefined, pack: undefined })}
+                  onClick={() => onSearchChange({ use: undefined, test: undefined })}
                 >
                   {t('common.empty.clearFilters')}
                 </Button>

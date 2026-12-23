@@ -1,0 +1,20 @@
+{
+  "title": "stroppy",
+  "about": "The load generator: runs a script, reads its report, shows its progress.",
+  "inputs.vus": "Virtual users",
+  "inputs.duration": "Measurement",
+  "measures.errors": "Errors",
+  "failures.stroppy_failed": "stroppy exited with an error",
+  "failures.no_report": "stroppy left no report",
+  "measures.tps": "Transactions per second",
+  "measures.qps": "Queries per second",
+  "measures.queries_per_hour": "Queries per hour",
+  "metrics.cpu": "Processor load, %",
+  "metrics.errors": "Errors per second",
+  "metrics.latency": "Latency, ms",
+  "metrics.memory": "Memory",
+  "metrics.qps": "Queries per second",
+  "metrics.tps": "Transactions per second",
+  "metrics.transactions": "Transactions per second, by type",
+  "measures.latency_p99_ms": "Latency, 99th percentile"
+}

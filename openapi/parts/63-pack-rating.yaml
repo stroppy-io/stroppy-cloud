@@ -1,40 +1,38 @@
 paths:
-  /api/v1/t/{slug}/packs/rating:
+  /api/v1/t/{slug}/tests/rating:
     get:
-      operationId: listPackRating
-      tags: [Packages]
+      operationId: listTestRating
+      tags: [Tests]
       parameters:
         - $ref: '#/components/parameters/slug'
-        - $ref: '#/components/parameters/packOwner'
-        - $ref: '#/components/parameters/packName'
-        - $ref: '#/components/parameters/packTest'
+        - $ref: '#/components/parameters/testOwner'
+        - $ref: '#/components/parameters/testName'
         - $ref: '#/components/parameters/packRank'
         - $ref: '#/components/parameters/ratingPeriod'
         - $ref: '#/components/parameters/resultOrigin'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
-      summary: Rating of one package line's versions by the rank declarations of their pinned tests over the tenant's completed runs opted into `rating.tenant`.
+      summary: Rating of one test's versions by their rank declarations over the tenant's completed runs opted into `rating.tenant`.
       responses:
         '200':
-          description: One entry per version per table (same test, rank, row labels, compare_by and partition values); places count inside a table.
+          description: One entry per version per table (same rank, row labels, compare_by and partition values); places count inside a table.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PackRatingPage' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/packs/rating:
+  /api/v1/public/tests/rating:
     get:
-      operationId: listPublicPackRating
+      operationId: listPublicTestRating
       tags: [Public]
       security: []
       parameters:
-        - $ref: '#/components/parameters/packName'
-        - $ref: '#/components/parameters/packTest'
+        - $ref: '#/components/parameters/testName'
         - $ref: '#/components/parameters/packRank'
         - $ref: '#/components/parameters/ratingPeriod'
         - $ref: '#/components/parameters/resultOrigin'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
-      summary: Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`.
+      summary: Global rating of a system test (`stroppy/<name>`) by its rank declarations over the completed runs every tenant published with `rating.global`.
       responses:
         '200':
           description: Entries as the tenant rating, each with the public name of the tenant that ran it.
@@ -42,17 +40,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRatingPage' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/packs/rated:
+  /api/v1/public/tests/rated:
     get:
-      operationId: listPublicRatedPacks
+      operationId: listPublicRatedTests
       tags: [Public]
       security: []
       parameters:
         - $ref: '#/components/parameters/ratingPeriod'
-      summary: The system package lines (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show.
+      summary: The system tests (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show.
       responses:
         '200':
-          description: Lines by name.
+          description: Tests by name.
           content:
             application/json:
               schema:
@@ -61,21 +59,21 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/PublicRatedPack' }
+                    items: { $ref: '#/components/schemas/PublicRatedTest' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/packs/texts:
+  /api/v1/public/tests/texts:
     get:
-      operationId: getPublicPackTexts
+      operationId: getPublicTestTexts
       tags: [Public]
       security: []
       parameters:
-        - $ref: '#/components/parameters/packName'
+        - $ref: '#/components/parameters/testName'
         - name: version
           in: query
           required: true
           description: The release, as a public rating entry names it after `@`.
           schema: { type: string, maxLength: 64 }
-      summary: The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the public rating shows.
+      summary: The words of a system test's release (`stroppy/<name>@<version>`) by language — the titles the public rating shows.
       responses:
         '200':
           description: Words by language.
@@ -93,23 +91,18 @@ paths:
         default: { $ref: '#/components/responses/Problem' }
 components:
   parameters:
-    packOwner:
+    testOwner:
       name: owner
       in: query
       required: true
-      description: Owner of the package line.
+      description: Owner of the test.
       schema: { type: string, pattern: '^[a-z][a-z0-9_-]{0,61}$' }
-    packName:
+    testName:
       name: name
       in: query
       required: true
-      description: Name of the package line.
+      description: Name of the test.
       schema: { type: string, pattern: '^[a-z][a-z0-9_-]{0,61}$' }
-    packTest:
-      name: test
-      in: query
-      description: Only this test's ranks.
-      schema: { type: string }
     packRank:
       name: rank
       in: query
@@ -121,21 +114,20 @@ components:
       description: Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out.
       schema: { type: string, enum: [provisioned, brought] }
   schemas:
-    PublicRatedPack:
+    PublicRatedTest:
       type: object
       required: [name, runs]
       properties:
-        name: { type: string, description: 'The line under `stroppy/`.' }
+        name: { type: string, description: 'The test under `stroppy/`.' }
         runs: { type: integer, description: Runs published to the global rating in the period. }
     PackRatingEntry:
       type: object
-      required: [rank, table_id, partition, pack, test, key, measure, aggregate, unit, better, value, median, runs, last_run_at, run_id, run_at, origin, labels, compare]
+      required: [rank, table_id, partition, test, key, measure, aggregate, unit, better, value, median, runs, last_run_at, run_id, run_at, origin, labels, compare]
       properties:
         rank: { type: integer, description: Place inside the entry's table. }
         table_id: { type: string, description: Stable opaque key for the comparison table. }
         partition: { type: object, additionalProperties: { type: string }, description: Values of the declared hardware partitions. }
-        pack: { type: string, description: "owner/name@version of the release the run pinned." }
-        test: { type: string }
+        test: { type: string, description: "owner/name@version of the test's release the run pinned." }
         key: { type: string, description: The rank declaration's key. }
         measure: { type: string }
         aggregate: { type: string, enum: [best, median, latest] }

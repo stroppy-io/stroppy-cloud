@@ -1,22 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
 
-const address = { owner: 'stroppy', name: 'postgres-tpcc', version: '1.2.3-rc.1' }
+const address = { owner: 'stroppy', name: 'tpcc-server', version: '1.2.3-rc.1' }
 
-describe('package launch', () => {
+describe('test launch', () => {
   it('pins the shown release and preserves structured and falsy inputs', () => {
-    expect(
-      packRunInput(address, 'tpcc', 'profile', { stock: false, tiers: [], warmup: '0s' })
-    ).toEqual({
-      test: 'stroppy/postgres-tpcc@1.2.3-rc.1/tpcc',
+    expect(packRunInput(address, 'profile', { stock: false, tiers: [], warmup: '0s' })).toEqual({
+      test: 'stroppy/tpcc-server@1.2.3-rc.1',
       inputs: { stock: false, tiers: [], warmup: '0s' },
       provider_profile_id: 'profile',
     })
   })
 
   it('bounds the run when the launch names a limit, and leaves it to the installation otherwise', () => {
-    expect(packRunInput(address, 'tpcc', 'profile', {}, {}, ' 36h ').run_timeout).toBe('36h')
-    expect(packRunInput(address, 'tpcc', 'profile', {}, {}, '')).not.toHaveProperty('run_timeout')
+    expect(packRunInput(address, 'profile', {}, {}, ' 36h ').run_timeout).toBe('36h')
+    expect(packRunInput(address, 'profile', {}, {}, '')).not.toHaveProperty('run_timeout')
   })
 
   it('names a choice value in the package words when it wrote one, and keeps the value otherwise', () => {

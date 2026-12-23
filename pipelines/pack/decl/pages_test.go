@@ -26,7 +26,7 @@ def run(ctx, i, st):
 func pagesOf(t *testing.T, pages string) map[string]*abi.Widget {
 	t.Helper()
 
-	src := pagesSrc + `x = test("x", inputs = [], stand = stand, steps = [s], measures = [m1, m2, m3, m4], run = run` + pages + ")"
+	src := pagesSrc + `x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [m1, m2, m3, m4], run = run` + pages + ")"
 	test, ok := TestOf(exec(t, src)["x"])
 	require.True(t, ok)
 
@@ -91,7 +91,7 @@ def stand(i, env):
     return [role("db")]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
-x = test("x", inputs = [], stand = stand, steps = [s], measures = [a, b, c, d], run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, steps = [s], measures = [a, b, c, d], run = run)
 `
 	test, ok := TestOf(exec(t, src)["x"])
 	require.True(t, ok)

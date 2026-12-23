@@ -26,11 +26,6 @@
     "empty": "No completed runs yet.",
     "viewAll": "All runs"
   },
-  "packageLeaders": {
-    "title": "Leaders by group: {{package}}",
-    "open": "Package rating",
-    "empty": "No ranked results for this test yet."
-  },
   "matrixRuns": {
     "title": "Recent matrix runs",
     "empty": "No matrix runs yet.",
@@ -123,5 +118,10 @@
       "run_deleted": "run deleted",
       "run_unknown": "no such run"
     }
+  },
+  "testLeaders": {
+    "title": "Leaders by group: {{test}}",
+    "open": "Test rating",
+    "empty": "No ranked results for this test yet."
   }
 }

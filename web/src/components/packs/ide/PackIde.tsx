@@ -24,6 +24,7 @@ import {
   useStyles2,
 } from '@grafana/ui'
 import { initialsOf } from '@helpers/initials'
+import { wordIn } from '@helpers/pack-texts'
 import { useQuery } from '@tanstack/react-query'
 import {
   type PointerEvent,
@@ -86,7 +87,7 @@ function shortcutOf(action: ShellAction): string {
 }
 
 export function PackIde({ controller, onVersion, onPublished, onReconnect }: PackIdeProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const state = useIde(controller)
   const chrome = useStyles2(getChrome)
   const styles = useStyles2(getStyles)
@@ -266,7 +267,7 @@ export function PackIde({ controller, onVersion, onPublished, onReconnect }: Pac
       <PageHeader
         lead={<span className={styles.avatar}>{initialsOf(session.name)}</span>}
         title={`${session.owner}/${session.name}`}
-        subtitle={detail.data?.description || t('packs.ide.noDescription')}
+        subtitle={detail.data && wordIn(detail.data.title, i18n.language)}
         badge={
           <>
             <Dropdown overlay={versionMenu} placement="bottom-start">

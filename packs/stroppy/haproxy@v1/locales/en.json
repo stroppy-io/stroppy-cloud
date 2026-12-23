@@ -1,0 +1,4 @@
+{
+  "title": "HAProxy",
+  "about": "A balancer that asks each server whether it is alive."
+}

@@ -98,12 +98,6 @@ export function packText(
   return test ? rows.pages.get(test)?.texts[key] : undefined
 }
 
-// The test's key in its address, owner/name@vN/version/key: what the
-// package's words name it by.
-export function packTestKey(test: string): string {
-  return test.slice(test.lastIndexOf('/') + 1)
-}
-
 // The widget a test's page puts in a column of the run table, at its path
 // in the page; none when the page has no cell there.
 export function packCell(page: Page | undefined, column: string): PackCell | undefined {

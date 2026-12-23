@@ -39,11 +39,11 @@ func item(t *testing.T, items []CompletionItem, label string) CompletionItem {
 // type, default and documentation; the given ones are left out.
 func TestCompleteCallKeywords(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
 	// efficiency = measure("efficiency", unit = "percent", better = ...) on
 	// line 42 leaves series, result and by open; the cursor is on unit's value.
-	items := ws.Complete("tpcc.star", find(t, texts, "tpcc.star", "percent", 42))
+	items := ws.Complete("test.star", find(t, texts, "test.star", "percent", 42))
 	require.NotEmpty(t, items)
 
 	require.Contains(t, labels(items), "result=", "%v", labels(items))
@@ -57,10 +57,10 @@ func TestCompleteCallKeywords(t *testing.T) {
 // After a dot on an ABI record: the record's builtins.
 func TestCompleteRecordMembers(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
 	// `input.int("warehouses"...)` on line 17: the cursor on `int`.
-	items := ws.Complete("tpcc.star", find(t, texts, "tpcc.star", "int", 17))
+	items := ws.Complete("test.star", find(t, texts, "test.star", "int", 17))
 	require.Contains(t, labels(items), "duration")
 	require.Contains(t, labels(items), "choice")
 	require.NotContains(t, labels(items), "step")
@@ -69,12 +69,12 @@ func TestCompleteRecordMembers(t *testing.T) {
 // After a dot on a dependency record: the dependency's top-level names.
 func TestCompleteDependencyMembers(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
 	// STROPPY = stroppy.release(...) at line 11: the cursor on the member
 	// names the fields of the std record.
-	at := find(t, texts, "tpcc.star", "release", 11)
-	items := ws.Complete("tpcc.star", at)
+	at := find(t, texts, "test.star", "release", 11)
+	items := ws.Complete("test.star", at)
 	require.Contains(t, labels(items), "release")
 	require.Contains(t, labels(items), "args")
 }
@@ -82,11 +82,11 @@ func TestCompleteDependencyMembers(t *testing.T) {
 // After `i.`: the test's own input keys.
 func TestCompleteInputs(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
 	// `i.duration` on line 25 (the lambda): the inputs of the file.
-	at := find(t, texts, "tpcc.star", "duration", 25)
-	items := ws.Complete("tpcc.star", at)
+	at := find(t, texts, "test.star", "duration", 25)
+	items := ws.Complete("test.star", at)
 	require.Contains(t, labels(items), "warehouses")
 	require.NotContains(t, labels(items), "s_measure")
 }
@@ -95,9 +95,9 @@ func TestCompleteInputs(t *testing.T) {
 // parameter.
 func TestSignatureHelp(t *testing.T) {
 	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
+	ws, texts := fixture(t)
 
-	sig, ok := ws.SignatureHelp("tpcc.star", find(t, texts, "tpcc.star", "measure", 25))
+	sig, ok := ws.SignatureHelp("test.star", find(t, texts, "test.star", "measure", 25))
 	require.True(t, ok)
 	require.Equal(t, "step", sig.Builtin.Name)
 	require.Equal(t, 0, sig.Active)
@@ -107,9 +107,9 @@ func TestSignatureHelp(t *testing.T) {
 // ABI call in the file, placed before the call's closing parenthesis.
 func TestInlays(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 
-	inlays := ws.Inlays("tpcc.star")
+	inlays := ws.Inlays("test.star")
 	// efficiency's measure(...) leaves series, result and by open.
 	require.Contains(t, itemsText(inlays), "series = None, ")
 	require.Contains(t, itemsText(inlays), "by = [], ")
@@ -129,11 +129,11 @@ func itemsText(inlays []Inlay) []string {
 // separator the real argument would carry.
 func TestInlayHintsOnTheWire(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	ws, _ := fixture(t)
 	session := &Session{ws: ws, Root: "/p"}
 
 	hints, err := session.InlayHint(context.Background(), &protocol.InlayHintParams{
-		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/test.star")},
 	})
 	require.NoError(t, err)
 

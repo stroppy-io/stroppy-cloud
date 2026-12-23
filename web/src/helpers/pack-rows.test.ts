@@ -10,7 +10,6 @@ import {
   packRowsOf,
   packRowTitle,
   packRunColumnKeys,
-  packTestKey,
   packTile,
 } from './pack-rows'
 
@@ -145,12 +144,12 @@ describe('pack rows of the run table', () => {
   it('unions the columns of the packages in the order of their pages', () => {
     const rows = packRowsOf({
       pages: {
-        'a/x@v0/1/x': page(cell('subject', stat()), cell('result', stat('tps'))),
-        'a/y@v0/1/y': page(cell('result', stat('qps')), cell('extra', stat())),
+        'a/x@1.0.0': page(cell('subject', stat()), cell('result', stat('tps'))),
+        'a/y@1.0.0': page(cell('result', stat('qps')), cell('extra', stat())),
       },
       runs: {},
     })
-    expect([...rows.pages.keys()]).toEqual(['a/x@v0/1/x', 'a/y@v0/1/y'])
+    expect([...rows.pages.keys()]).toEqual(['a/x@1.0.0', 'a/y@1.0.0'])
     expect(packRowKeys(rows)).toEqual(['subject', 'result', 'extra'])
     // The title is the first package's text for the column, or the key.
     expect(packRowTitle(rows, 'result')).toBe('Result')
@@ -159,8 +158,8 @@ describe('pack rows of the run table', () => {
 
   it('names a cell by its column and its path in the page', () => {
     const [first, second] = [cell('subject', stat()), cell('result', stat('tps'))]
-    const rows = packRowsOf({ pages: { 'a/x@v0/1/x': page(first, second) }, runs: {} })
-    const the = rows.pages.get('a/x@v0/1/x')
+    const rows = packRowsOf({ pages: { 'a/x@1.0.0': page(first, second) }, runs: {} })
+    const the = rows.pages.get('a/x@1.0.0')
     expect(packCell(the, 'result')).toEqual({ widget: second, path: 'row/1' })
     expect(packCell(the, 'subject')).toEqual({ widget: first, path: 'row/0' })
     expect(packCell(the, 'missing')).toBeUndefined()
@@ -171,15 +170,8 @@ describe('pack rows of the run table', () => {
     ['a single widget', stat('tps'), { widget: stat('tps'), path: 'row' }],
     ['an empty grid', { kind: 'grid', children: [] }, undefined],
   ])('reads a page that is %s as the result cell', (_name, widget, want) => {
-    const rows = packRowsOf({ pages: { 'a/x@v0/1/x': { texts: {}, widget } }, runs: {} })
-    expect(packCell(rows.pages.get('a/x@v0/1/x'), 'result')).toEqual(want)
-    expect(packCell(rows.pages.get('a/x@v0/1/x'), 'subject')).toBeUndefined()
-  })
-})
-
-describe('the key of a test', () => {
-  it('is the last part of its address', () => {
-    expect(packTestKey('stroppy/postgres-tpcc@v0/0.12.0/tpcc')).toBe('tpcc')
-    expect(packTestKey('tpcc')).toBe('tpcc')
+    const rows = packRowsOf({ pages: { 'a/x@1.0.0': { texts: {}, widget } }, runs: {} })
+    expect(packCell(rows.pages.get('a/x@1.0.0'), 'result')).toEqual(want)
+    expect(packCell(rows.pages.get('a/x@1.0.0'), 'subject')).toBeUndefined()
   })
 })

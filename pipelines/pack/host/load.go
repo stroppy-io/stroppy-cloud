@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"go.starlark.net/starlark"
@@ -20,8 +19,8 @@ var (
 	// ErrLoadFailed is a package that did not evaluate: the LoadError's
 	// diagnostics say where.
 	ErrLoadFailed = errors.New("the package did not load")
-	// ErrNoSuchTest is a test key the package does not export.
-	ErrNoSuchTest = errors.New("no such test")
+	// ErrNotTest is a package asked to run: a run is of a test.
+	ErrNotTest = errors.New("is a package, not a test")
 )
 
 // Loaded is a package loaded for a run (the pipeline interpreter's): the
@@ -67,9 +66,6 @@ func (e *LoadError) Unwrap() error { return ErrLoadFailed }
 // traceback opens the call stack an evaluation error's diagnostic ends with.
 const traceback = " (Traceback (most recent call last)"
 
-// failedToEvaluate is the diagnostic of a file the host could not evaluate.
-func failedToEvaluate(diag check.Diagnostic) bool { return diag.Code == check.CodeEvalFailed }
-
 // Summary is the failure as a launch is told of it: every diagnostic at its
 // position, without the call stacks a package author reads in the editor.
 func (e *LoadError) Summary() string {
@@ -80,15 +76,15 @@ func (e *LoadError) Summary() string {
 		msgs = append(msgs, fmt.Sprintf("%s:%d:%d: %s: %s", diag.File, diag.Line, diag.Col, diag.Code, message))
 	}
 
-	return "the package did not evaluate: " + strings.Join(msgs, "; ")
+	return "the test did not evaluate: " + strings.Join(msgs, "; ")
 }
 
-// Load evaluates the package of a closure and returns the test named by
-// key, with the inputs record built from plain values (the launch form's
-// JSON). The stand is evaluated once on the reference profile — what does
-// not evaluate there does not run anywhere; the run binds it itself.
+// Load evaluates a test of a closure, with the inputs record built from
+// plain values (the launch form's JSON). The stand is evaluated once on the
+// reference profile — what does not evaluate there does not run anywhere;
+// the run binds it itself.
 func (h *Host) Load(
-	ctx context.Context, closure Closure, pkg version.Module, key string, values map[string]any,
+	ctx context.Context, closure Closure, pkg version.Module, values map[string]any,
 ) (*Loaded, error) {
 	h.reset()
 
@@ -96,42 +92,24 @@ func (h *Host) Load(
 		return nil, err
 	}
 
-	res := &EvalResult{Stands: map[string]map[string]any{}}
+	res := &EvalResult{}
 
-	manifest, ok := h.evalPack(ctx, closure, pkg, res)
+	manifest, ok := h.open(ctx, closure, pkg, res)
 	if !ok {
 		return nil, &LoadError{Diagnostics: res.Diagnostics}
 	}
 
-	mod := closure[pkg.String()]
-	if mod == nil || mod.Version.String() != manifest.Version {
-		return nil, fmt.Errorf("%w: the manifest's version differs from the closure's", ErrLoadFailed)
+	if manifest.Kind != abi.KindTest {
+		return nil, fmt.Errorf("%s %w", pkg, ErrNotTest)
 	}
 
-	_, diags := readLocales(manifest, mod.Files)
-	res.Diagnostics = append(res.Diagnostics, diags...)
-
-	tests, thread, err := h.evalExports(ctx, closure, pkg, manifest, res)
+	test, thread, err := h.evalTest(ctx, closure, pkg, manifest, res)
 	if err != nil {
 		return nil, err
 	}
 
-	var test *abi.Test
-
-	for _, candidate := range tests {
-		if candidate.Key == key {
-			test = candidate
-		}
-	}
-
 	if test == nil {
-		// An export that did not evaluate leaves no test to find: a launch
-		// is told why the file failed, as any other load failure is.
-		if slices.ContainsFunc(res.Diagnostics, failedToEvaluate) {
-			return nil, &LoadError{Diagnostics: res.Diagnostics}
-		}
-
-		return nil, fmt.Errorf("%w %q in %s", ErrNoSuchTest, key, pkg)
+		return nil, &LoadError{Diagnostics: res.Diagnostics}
 	}
 
 	inputs, err := decl.InputsFrom(test, values)

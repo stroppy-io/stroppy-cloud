@@ -1,0 +1,134 @@
+# stroppy: runs any of its scripts and reads the report. TPC-C, TPC-DS and
+# the rest are packages over it.
+load("@source", "metric")
+load("@test", "failure", "input", "measure", "minutes", "pick", "progress")
+
+IMAGE = "ghcr.io/stroppy-io/stroppy:v6.7.1.79"
+_out, _report, _config = "/out", "/report.json", "/stroppy/config.json"
+# What the platform must not read whole: the histogram of every stream and
+# the rows each query returned. The file a test saves is stroppy's own.
+_heavy = ["metrics.*.series", "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows"]
+
+failed = failure("stroppy_failed")
+no_report = failure("no_report")
+failures = [failed, no_report]
+
+# -- What its loads share --
+fields = struct(
+    vus = input.int("vus", min = 1, max = 100000, default = 64, facet = "workload"),
+    duration = input.duration("duration", default = minutes(10), facet = "workload"),
+)
+tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
+qps = measure("qps", unit = "reqps", better = "higher", series = metric("sum(stroppy_queries_per_second)"))
+errors = measure("errors", unit = "short", better = "lower", series = metric("sum(stroppy_terminal_errors_total)"))
+# The tail of one iteration, which is one transaction.
+latency = measure("latency_p99_ms", unit = "ms", better = "lower", series = metric("histogram_quantile(0.99, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))"))
+# How fast an analytic benchmark goes while it runs; its score comes from the
+# report alone.
+queries_per_hour = measure("queries_per_hour", unit = "short", better = "higher", series = metric("sum(stroppy_queries_per_second) * 3600"))
+
+# -- What the Metrics tab of a run opens with. A test adds its database's own. --
+def _line(expr, label, value):
+    """An expression as one named line of a panel."""
+    return 'label_replace(%s, "%s", "%s", "", "")' % (expr, label, value)
+
+_iteration = "sum by (le) (rate(stroppy_iteration_duration_bucket[1m]))"
+_machines = [pick("cpu", name = "docker.container.cpu.percent"), pick("memory", name = "docker.container.memory.bytes")]
+_errors = pick("errors", expr = " or ".join([
+    _line("sum(rate(stroppy_terminal_errors_total[1m]))", "errors", "terminal"),
+    _line("sum(rate(stroppy_failed_queries_total[1m]))", "errors", "failed query"),
+]))
+_qps = pick("qps", name = "stroppy_queries_per_second")
+transaction_metrics = [
+    pick("tps", name = "stroppy_tps"), _qps, pick("transactions", name = "stroppy_transactions_total", fn = "rate", by = ["tx_name"]),
+    pick("latency", expr = " or ".join([_line("histogram_quantile(%s, %s)" % (q, _iteration), "quantile", q) for q in ["0.5", "0.95", "0.99"]])),
+    _errors,
+] + _machines
+query_metrics = [_qps, _errors] + _machines
+
+def progress_of(key):
+    """How far a step is: step("work", progress = progress_of("work")). By the
+    step's own series: an earlier invocation's stays at its end."""
+    return progress(ratio = metric('max(stroppy_progress_ratio{stroppy_step="%s"})' % key),
+                    activities = metric('stroppy_progress_current{stroppy_step="%s"} and stroppy_progress_activity_active{stroppy_step="%s"} > 0' % (key, key)))
+
+def stroppy(ctx, on, script, args, step, env = {}, name = None):
+    """One invocation on the machine `on`. Answers struct(data, path): the
+    report, and where the file lies on the machine for ctx.save. Its metrics
+    go to the agent of the machine."""
+    config = {"version": "1"}
+    agent = ctx.collector(on).endpoint
+    if agent != "":
+        config["global"] = {"exporter": {"name": "otlp", "otlpExport": {"otlpHttpEndpoint": agent.removeprefix("http://"), "otlpEndpointInsecure": True}}}
+    result = ctx.container(on, IMAGE, args = ["run", script] + args + ["--log-mode", "production", "--no-save-report", "--report-file", _out + _report, "-f", _config],
+                           files = {_config: json.encode(config)}, out = _out, env = env, step = step, name = name)
+    read = ctx.file.read(on, result.out + _report, omit = _heavy) if result.out else None
+    data = json.decode(read.text, default = None) if read != None and read.ok else None
+    if not result.ok:
+        ctx.fail(failed, cause = result)
+    if type(data) != "dict":
+        ctx.fail(no_report)
+    return struct(data = data, path = result.out + _report)
+
+# The driver's names for the size of its pool, by the family of the driver.
+_pool = {"postgres": ["postgres.maxConns", "postgres.minConns"], "sql": ["sql.maxOpenConns", "sql.maxIdleConns"]}
+
+def target(client, url, connections):
+    """The arguments that point stroppy at a database: the product's client,
+    its address and how many connections to hold."""
+    out = ["-d", client.driver, "-D", "url=" + url]
+    for name in _pool.get(client.pool, []):
+        out += ["-D", "%s=%d" % (name, connections)]
+    for name in sorted(client.options):
+        out += ["-D", "%s=%s" % (name, client.options[name])]
+    return out
+
+def query_seconds(report, prefix):
+    """The time of one pass over a query set: tpch_q, tpcds_query_."""
+    total = 0.0
+    for name, one in report.data.get("metrics", {}).items():
+        if name.startswith(prefix) and name.endswith("_duration") and one.get("count", 0) > 0:
+            total += one["average"]
+    return total / 1000
+
+def part(report, kind):
+    """What one benchmark wrote into the report; None without it."""
+    for one in report.data.get("workload_reports", []):
+        if one.get("kind") == kind and one.get("status") == "ok":
+            return one.get("data")
+    return None
+
+def at_rate(ctx, on, script, args, url, client, vus, duration, step):
+    """A load that fills its tables and works at once: `vus` users for
+    `duration`."""
+    return stroppy(ctx, on, script, target(client, url, vus) + args + ["--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
+
+def _p99(report):
+    """Within the bucket the 99th percentile falls into, as
+    histogram_quantile reads it; None without iterations."""
+    found = report.data.get("metrics", {}).get("iteration_duration", {})
+    edges, counts = found.get("bounds", []), found.get("bucket_counts", [])
+    total = 0
+    for count in counts:
+        total += count
+    if not edges or len(counts) != len(edges) + 1 or total == 0:
+        return found.get("percentiles", {}).get("p99")
+    rank, seen = 0.99 * total, 0
+    for i, count in enumerate(counts[:-1]):
+        if count and seen + count >= rank:
+            lower = edges[i - 1] if i > 0 else 0
+            return lower + (edges[i] - lower) * (rank - seen) / count
+        seen += count
+    return edges[-1]
+
+def values(report):
+    """What a load of transactions yields: ctx.record(values(report))."""
+    out = {errors: report.data.get("errors", {}).get("terminal_errors", 0)}
+    for name, m in [("tps", tps), ("queries_per_second", qps)]:
+        found = report.data.get("metrics", {}).get(name)
+        if found != None:
+            out[m] = found["total"]
+    p99 = _p99(report)
+    if p99:
+        out[latency] = p99
+    return out

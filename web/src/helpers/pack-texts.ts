@@ -85,27 +85,8 @@ export function packFailureText(
   return { title: fillText(texts?.[`failures.${failure.key}`] ?? failure.key, failure.params) }
 }
 
-// A test's words: its inputs are named by the package that declared each
-// of them, under "<test>/"; everything else is the package's own word.
-export function testTexts(
-  texts: ReadonlyMap<string, string>,
-  test: string
-): ReadonlyMap<string, string> {
-  const prefix = `${test}/`
-  // The package's words first: a test's own word wins whatever order they came in.
-  const own = new Map([...texts].filter(([word]) => !word.includes('/')))
-  for (const [word, text] of texts) {
-    if (word.startsWith(prefix)) own.set(word.slice(prefix.length), text)
-  }
-  return own
-}
-
-// The package's word for one input of a test, or the key while the words are
-// not read or the package has none.
-export function inputWord(
-  texts: ReadonlyMap<string, string> | undefined,
-  test: string,
-  key: string
-): string {
-  return (texts && testTexts(texts, test).get(`inputs.${key}`)) ?? key
+// A text a release carries in several languages, in the reader's: the
+// language asked for, else English.
+export function wordIn(words: Readonly<Record<string, string>>, language: string): string {
+  return words[language.split('-')[0]] || words.en || ''
 }

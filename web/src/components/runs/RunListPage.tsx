@@ -26,6 +26,7 @@ import { isTerminal, keepActionBlocker } from '@helpers/run-status'
 import { parseTestAddress } from '@helpers/test-address'
 import { useCopy } from '@hooks/useCopy'
 import { useNow } from '@hooks/useNow'
+import { useRunTitle } from '@hooks/useRunTitle'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -42,7 +43,7 @@ import { useTranslation } from 'react-i18next'
 
 const FILTER_KEYS = [
   'q',
-  'name',
+  'test',
   'status',
   'provider',
   'trigger',
@@ -73,6 +74,7 @@ export function RunListPage({
 }) {
   const { t } = useTranslation()
   const { slug, can } = useTenant()
+  const runTitle = useRunTitle()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const query = useMemo(() => toRunListQuery(search), [search])
@@ -130,7 +132,7 @@ export function RunListPage({
     mutationFn: ({ run, body }: { run: Run; body: RerunBody }) =>
       runMutations.rerun(slug, run.id, body),
     onSuccess: (created) => {
-      toast.success(t('runs.toasts.rerunStarted', { name: created.name }))
+      toast.success(t('runs.toasts.rerunStarted', { name: runTitle(created) }))
       void invalidate()
       setDialog({ kind: 'none' })
       void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: created.id } })
@@ -164,7 +166,7 @@ export function RunListPage({
   const remove = useMutation({
     mutationFn: (run: Run) => runMutations.remove(slug, run.id),
     onSuccess: (_r, run) => {
-      toast.success(t('runs.toasts.deleted', { name: run.name }))
+      toast.success(t('runs.toasts.deleted', { name: runTitle(run) }))
       void invalidate()
       setDialog({ kind: 'none' })
     },
@@ -189,7 +191,7 @@ export function RunListPage({
     try {
       const page = await qc.fetchInfiniteQuery(
         runQueries.list(slug, {
-          pack_test: r.pack.test,
+          test: r.pack.test,
           created_before: r.created_at,
           sort: 'created_at',
           order: 'desc',
@@ -221,8 +223,9 @@ export function RunListPage({
     const openTest = () => {
       if (pack) {
         void navigate({
-          to: '/t/$slug/packs/$owner/$name/$version',
-          params: { slug, owner: pack.owner, name: pack.name, version: pack.line },
+          to: '/t/$slug/tests/$owner/$name',
+          params: { slug, owner: pack.owner, name: pack.name },
+          search: { version: pack.line },
         })
       }
     }
@@ -367,7 +370,7 @@ export function RunListPage({
         maxWidth: 560,
         hideable: false,
         sortOptions: [
-          { key: 'name', label: t('runs.columns.name') },
+          { key: 'test', label: t('runs.columns.test') },
           { key: 'status', label: t('runs.columns.status') },
           { key: 'started_at', label: t('runs.sort.started') },
           { key: 'finished_at', label: t('runs.sort.finished') },
@@ -392,6 +395,17 @@ export function RunListPage({
         minWidth: 400,
         maxWidth: 820,
         hideable: false,
+        filter: {
+          kind: 'checklist',
+          single: true,
+          options: facet('test').map((v) => ({
+            value: v.value,
+            label: v.label ?? v.value,
+            count: v.count,
+          })),
+          value: search.test ? [search.test] : undefined,
+          onChange: (v) => onSearchChange({ test: v?.[0] }),
+        },
         cell: (r) => <SetupCell run={r} slug={slug} />,
       }),
       col.custom<Run>({
@@ -442,9 +456,9 @@ export function RunListPage({
           onChange: (v) => onSearchChange({ author: v }),
         },
       }),
-      col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
+      col.actions<Run>({ title: runTitle, actions: rowActions }),
     ],
-    [t, slug, search, onSearchChange, now, rowActions, facet]
+    [t, slug, search, onSearchChange, now, rowActions, facet, runTitle]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -454,8 +468,8 @@ export function RunListPage({
     onRemove: () => onSearchChange(patch),
   })
   const pills: ActivePill[] = [
-    ...(search.name
-      ? [pill('name', `${t('runs.columns.name')}: ${search.name}`, { name: undefined })]
+    ...(search.test
+      ? [pill('test', `${t('runs.columns.test')}: ${search.test}`, { test: undefined })]
       : []),
     ...(search.status ?? []).map((v) =>
       pill(`status:${v}`, `${t('runs.filters.status')}: ${t(`common.status.${v}`)}`, {
@@ -659,7 +673,7 @@ export function RunListPage({
       )}
       {dialog.kind === 'release' && (
         <KeepReleaseModal
-          name={dialog.run.name}
+          name={runTitle(dialog.run)}
           pending={keepRelease.isPending}
           onClose={() => setDialog({ kind: 'none' })}
           onConfirm={() => keepRelease.mutate(dialog.run)}
@@ -669,7 +683,7 @@ export function RunListPage({
         <ShareModal
           isOpen
           onClose={() => setDialog({ kind: 'none' })}
-          defaultTitle={dialog.run.name}
+          defaultTitle={runTitle(dialog.run)}
           configs={!dialog.run.pack}
           onCreate={async (input) => {
             const share = await runMutations.share(slug, dialog.run.id, {
@@ -685,7 +699,7 @@ export function RunListPage({
       <ConfirmModal
         isOpen={dialog.kind === 'delete'}
         title={t('common.confirm.deleteTitle', {
-          name: dialog.kind === 'delete' ? dialog.run.name : '',
+          name: dialog.kind === 'delete' ? runTitle(dialog.run) : '',
         })}
         body={t('runs.actions.deleteBody')}
         confirmText={t('common.confirm.yesDelete')}

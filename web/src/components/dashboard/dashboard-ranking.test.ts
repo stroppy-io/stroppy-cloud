@@ -1,20 +1,20 @@
 import { expect, it } from 'vitest'
 import { dashboardRatingTarget, rankLeaders } from './dashboard-ranking'
 
-it('chooses the latest eligible package test, not a failed or opted-out run', () => {
+it('chooses the latest eligible test, not a failed or opted-out run', () => {
   const eligible = {
     status: 'completed',
     rating: { tenant: true, global: false },
-    pack: { test: 'demo/x@0.1.2/x', closure_sha256: 'test' },
+    pack: { test: 'demo/x@0.1.2', title: { en: 'X' }, closure_sha256: 'test' },
   } as const
   expect(
     dashboardRatingTarget([
       { ...eligible, status: 'failed' },
       { ...eligible, rating: { tenant: false, global: false } },
       eligible,
-      { ...eligible, pack: { ...eligible.pack, test: 'demo/other@1.0.0/other' } },
+      { ...eligible, pack: { ...eligible.pack, test: 'demo/other@1.0.0' } },
     ])
-  ).toEqual({ owner: 'demo', name: 'x', line: '0.1.2', key: 'x' })
+  ).toEqual({ owner: 'demo', name: 'x', line: '0.1.2' })
   expect(dashboardRatingTarget([{ ...eligible, pack: undefined }])).toBeUndefined()
 })
 

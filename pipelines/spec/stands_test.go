@@ -70,7 +70,7 @@ func TestBroughtStandMachine(t *testing.T) {
 // validRun is a run the interpreter accepts: a test with every input set.
 func validRun() PackRun {
 	return PackRun{
-		RunID: "8f1c3f2a-0000-4000-8000-000000000001", Tenant: "acme", Test: "acme/x@v0/0.1.0/x",
+		RunID: "8f1c3f2a-0000-4000-8000-000000000001", Tenant: "acme", Test: "acme/x@0.1.0",
 		Closure: ClosureRef{SHA256: "sha256:" + strings.Repeat("0", 64)}, Registry: Registry{URL: "https://cloud.test", TokenSecret: "t"},
 		Machines: MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		Lineup:   DefaultLineup(),

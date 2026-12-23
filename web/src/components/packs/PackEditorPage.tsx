@@ -38,7 +38,12 @@ export const editorSearchSchema = z.object({
   version: z.string().optional().catch(undefined),
 })
 
+// The section the code belongs to: its editor's address.
+const EDITORS = { tests: '/t/$slug/tests/edit', packs: '/t/$slug/packs/edit' } as const
+export type EditorSection = keyof typeof EDITORS
+
 export interface PackEditorPageProps {
+  section: EditorSection
   slug: string
   owner: string
   name: string
@@ -47,7 +52,7 @@ export interface PackEditorPageProps {
 
 // PackEditorPage resolves the version (the latest when the URL names none);
 // the session is keyed by it: a new version is a new session.
-export function PackEditorPage({ slug, owner, name, version }: PackEditorPageProps) {
+export function PackEditorPage({ section, slug, owner, name, version }: PackEditorPageProps) {
   const detail = useQuery(packQueries.detail(slug, owner, name))
   const ver = version ?? (detail.data && browseVersion(detail.data))
   const versions = useMemo(
@@ -58,6 +63,7 @@ export function PackEditorPage({ slug, owner, name, version }: PackEditorPagePro
     <Page fill width="wide">
       <EditorSession
         key={ver ?? 'none'}
+        section={section}
         slug={slug}
         owner={owner}
         name={name}
@@ -71,6 +77,7 @@ export function PackEditorPage({ slug, owner, name, version }: PackEditorPagePro
 }
 
 interface SessionProps {
+  section: EditorSection
   slug: string
   owner: string
   name: string
@@ -115,7 +122,7 @@ function layoutStore(owner: string, name: string): PackSession['layout'] {
 }
 
 function EditorSession(props: SessionProps) {
-  const { slug, owner, name, version, latest, versions, shared } = props
+  const { section, slug, owner, name, version, latest, versions, shared } = props
   const { t: translate, i18n } = useTranslation()
   const t = useMemo<Translate>(() => (key, options) => translate(key, options), [translate])
   const navigate = useNavigate()
@@ -210,7 +217,11 @@ function EditorSession(props: SessionProps) {
           publish: async (fileMap) => {
             const result = await publishPack(slug, { name: `${owner}/${name}`, files: fileMap })
             if (result.ok)
-              await queryClient.invalidateQueries({ queryKey: [...keys.t(slug), 'packs'] })
+              await Promise.all(
+                ['packs', 'tests'].map((kind) =>
+                  queryClient.invalidateQueries({ queryKey: [...keys.t(slug), kind] })
+                )
+              )
             return result
           },
           layout: layoutStore(owner, name),
@@ -362,14 +373,14 @@ function EditorSession(props: SessionProps) {
         onReconnect={reconnect}
         onVersion={(other) =>
           void navigate({
-            to: '/t/$slug/packs/edit',
+            to: EDITORS[section],
             params: { slug },
             search: { owner, name, version: other },
           })
         }
         onPublished={(published) =>
           void navigate({
-            to: '/t/$slug/packs/edit',
+            to: EDITORS[section],
             params: { slug },
             search: { owner, name, version: published },
             replace: true,

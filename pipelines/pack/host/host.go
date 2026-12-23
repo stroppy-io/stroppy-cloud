@@ -57,6 +57,7 @@ var (
 	errCycle               = errors.New("cycle")
 	errNoFile              = errors.New("no")
 	errNoPackCall          = errors.New("does not call pack(...)")
+	errTestInPackage       = errors.New("a test is declared in test.star alone; a package declares none")
 )
 
 // Limits bound one evaluation.
@@ -97,6 +98,16 @@ func (c Closure) Get(addr string) (*Module, bool) {
 	return mod, found
 }
 
+// ManifestFile is the file a module of the closure is described in.
+func (c Closure) ManifestFile(mod version.Module) string {
+	module, found := c.Get(mod.String())
+	if !found {
+		return PackFile
+	}
+
+	return ManifestFile(module.Files)
+}
+
 // Put adds or replaces a module (the package under test joins its deps).
 func (c Closure) Put(mod version.Module, v version.Version, files map[string]File) {
 	c[mod.String()] = &Module{Version: v, Files: files}
@@ -125,13 +136,9 @@ type Host struct {
 	// call from a loaded run then refuses.
 	Ctx builtins.Impls
 	// Clock times the test cases; New sets the wall clock, a test its own.
-	Clock func() time.Time
-	// manifest is the package's pack(...) once its pack.star ran: tests
-	// loaded later (a *_test.star loading its package) take their pack
-	// from it.
-	manifest *abi.Manifest
-	cache    map[string]starlark.StringDict
-	loading  map[string]bool
+	Clock   func() time.Time
+	cache   map[string]starlark.StringDict
+	loading map[string]bool
 }
 
 // New builds a host over the ABI with the given providers, limits and
@@ -311,7 +318,7 @@ func (reader *Host) loadFile(thread *starlark.Thread, closure Closure, addr stri
 
 	globals.Freeze()
 
-	if err := reader.finalize(globals, mod, file); err != nil {
+	if err := refuseTest(globals, file); err != nil {
 		return nil, err
 	}
 
@@ -352,31 +359,24 @@ func (reader *Host) execFile(
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 
-	if err := reader.finalize(globals, mod, file); err != nil {
+	if err := refuseTest(globals, file); err != nil {
 		return nil, err
 	}
 
 	return globals, nil
 }
 
-// finalize completes every test a file exports: its pack (from the
-// manifest), its address and its form.
-func (reader *Host) finalize(globals starlark.StringDict, mod version.Module, file string) error {
-	if reader.manifest == nil {
+// refuseTest refuses a test(...) outside test.star: a package is a part a
+// test is built of, and declares none. A *_test.star may declare one to check
+// a package on.
+func refuseTest(globals starlark.StringDict, file string) error {
+	if file == TestFile || strings.HasSuffix(file, testSuffix) {
 		return nil
 	}
 
-	for _, v := range globals {
-		test, found := decl.TestOf(v)
-		if !found || test.Pack != nil {
-			continue
-		}
-
-		test.Pack = reader.manifest
-
-		test.Module = mod.Path() + "@" + reader.manifest.Version + "/" + file
-		if err := decl.BuildSchema(test); err != nil {
-			return err
+	for _, name := range sortedKeys(globals) {
+		if test, found := decl.TestOf(globals[name]); found && stdpath.Base(test.Pos.File) == stdpath.Base(file) {
+			return fmt.Errorf("%s: %s: %w", file, name, errTestInPackage)
 		}
 	}
 
@@ -396,7 +396,6 @@ func currentModule(thread *starlark.Thread) string {
 func (reader *Host) reset() {
 	reader.cache = map[string]starlark.StringDict{}
 	reader.loading = map[string]bool{}
-	reader.manifest = nil
 }
 
 // dialect is the Starlark every package file is written in: sets, while
@@ -449,46 +448,6 @@ func validateClosure(c Closure) error {
 	}
 
 	return nil
-}
-
-// ReadManifest evaluates a package's pack.star alone and returns its
-// manifest: the resolver needs the dependencies before anything else
-// can run.
-func ReadManifest(ctx context.Context, files map[string]File) (*abi.Manifest, error) {
-	source, found := files[PackFile]
-	if !found {
-		return nil, fmt.Errorf("%w %s", errNoFile, PackFile)
-	}
-
-	reader := New(nil, Limits{MaxSteps: manifestSteps, Timeout: manifestWindow}, nil)
-
-	packBuiltin, err := builtins.Module(reader.Reg, decl.Impls(), abi.ModPack)
-	if err != nil {
-		return nil, err
-	}
-
-	thread, stop, err := reader.thread(ctx, PackFile, Closure{}, starlark.StringDict{"pack": packBuiltin["pack"]})
-	if err != nil {
-		return nil, err
-	}
-	defer stop()
-
-	var manifest *abi.Manifest
-	defer decl.WithManifest(thread, &manifest)()
-
-	pre := copyDict(thread.Local(predeclaredKey))
-
-	if _, err := starlark.ExecFileOptions(dialect(), thread, PackFile, source.Content, pre); err != nil {
-		diag := errorDiagnostic(err)
-
-		return nil, fmt.Errorf("%s:%d:%d: %w", diag.File, diag.Line, diag.Col, err)
-	}
-
-	if manifest == nil {
-		return nil, fmt.Errorf("%s %w", PackFile, errNoPackCall)
-	}
-
-	return manifest, nil
 }
 
 // errorDiagnostic is the position of an evaluation error, as a diagnostic.

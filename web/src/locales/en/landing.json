@@ -120,14 +120,14 @@
     "metric": "Throughput",
     "embedFooter": "Full rating on Stroppy Cloud",
     "off": "The rating is switched off on this installation",
-    "noPackages": "No rated packages yet",
-    "noEntries": "No published runs of this package in the period",
+    "noEntries": "No published runs of this test in the period",
     "unavailable": "The rating is unavailable",
-    "package": "Package",
     "ratedRuns": {
       "one": "{{count}} published run",
       "other": "{{count}} published runs"
-    }
+    },
+    "noTests": "No rated tests yet",
+    "test": "Test"
   },
   "cue": {
     "how": "How it works",

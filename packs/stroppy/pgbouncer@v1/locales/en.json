@@ -1,0 +1,4 @@
+{
+  "title": "PgBouncer",
+  "about": "A pooler in front of PostgreSQL: many clients over a few server connections."
+}

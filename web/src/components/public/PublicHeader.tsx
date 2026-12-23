@@ -14,6 +14,7 @@ import {
   Text,
   useStyles2,
 } from '@grafana/ui'
+import { wordIn } from '@helpers/pack-texts'
 import { formatDateTime } from '@helpers/time'
 import { downloadText } from '@lib/download'
 import { type Lang, setLang } from '@lib/i18n'
@@ -76,7 +77,12 @@ export function PublicHeader({ token, snapshot }: { token: string; snapshot?: Sh
   const exp = useMutation({
     mutationFn: (format: ExportFormat) => publicMutations.export(token, format),
     onSuccess: ({ text, mime }, format) => {
-      const base = (snapshot?.title ?? snapshot?.run?.name ?? snapshot?.matrix_run?.name ?? token)
+      const base = (
+        snapshot?.title ||
+        (snapshot?.run && wordIn(snapshot.run.title, i18n.language)) ||
+        snapshot?.matrix_run?.name ||
+        token
+      )
         .replace(/[^\w\d-]+/g, '-')
         .replace(/^-+|-+$/g, '')
         .toLowerCase()

@@ -5,6 +5,7 @@ import { SYMBOL_KIND } from './symbols'
 describe('fileIcon', () => {
   it.each([
     ['pack.star', 'file-manifest'],
+    ['test.star', 'file-manifest'],
     ['tpcc_test.star', 'file-bazel'],
     ['lib/tpcc.star', 'file-bazel'],
     ['locales/en.json', 'file-i18n'],

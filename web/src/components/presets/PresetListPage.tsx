@@ -13,8 +13,8 @@ import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { Button, ConfirmModal } from '@grafana/ui'
 import { inputSummary, parseTestAddress } from '@helpers/test-address'
 import { toYaml } from '@helpers/yaml'
-import { useInputWords } from '@hooks/useInputWords'
 import { useTenant } from '@hooks/useTenant'
+import { useInputWords } from '@hooks/useTestWords'
 import { downloadText, safeFilename } from '@lib/download'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -79,7 +79,7 @@ export function PresetListPage({
     onError: (e) => toast.error(e),
   })
 
-  const inputName = useInputWords(
+  const inputWord = useInputWords(
     slug,
     rows.map((preset) => preset.test)
   )
@@ -101,7 +101,10 @@ export function PresetListPage({
         cell: (preset) => {
           const at = parseTestAddress(preset.test)
           return at ? (
-            <AppLink to="/t/$slug/packs" params={{ slug }} search={{ q: `${at.owner}/${at.name}` }}>
+            <AppLink
+              to="/t/$slug/tests/$owner/$name"
+              params={{ slug, owner: at.owner, name: at.name }}
+            >
               {preset.test}
             </AppLink>
           ) : (
@@ -114,7 +117,7 @@ export function PresetListPage({
         header: t('presets.form.inputs'),
         minWidth: 220,
         cell: (preset) =>
-          inputSummary(preset.inputs, 3, (key) => inputName(preset.test, key)) || '—',
+          inputSummary(preset.inputs, 3, (text) => inputWord(preset.test, text)) || '—',
       }),
       col.text<Preset>({
         id: 'profile',
@@ -205,7 +208,7 @@ export function PresetListPage({
     [
       t,
       slug,
-      inputName,
+      inputWord,
       list.data?.items.length,
       providers.data,
       writable,

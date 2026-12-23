@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,38 +19,33 @@ import (
 var clock = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 
 type fakeRepo struct {
+	// test is the owner/name every row is of.
+	test    string
 	rows    []Row
 	scopes  []Scope
 	filters []Filter
-	lines   []Line
-	asked   []linesQuery
+	rated   []Rated
+	asked   []ratedQuery
 }
 
-type linesQuery struct {
+type ratedQuery struct {
 	owner string
 	since time.Time
 }
 
-func (f *fakeRepo) Lines(_ context.Context, owner string, since time.Time) ([]Line, error) {
-	f.asked = append(f.asked, linesQuery{owner: owner, since: since})
+func (f *fakeRepo) Rated(_ context.Context, owner string, since time.Time) ([]Rated, error) {
+	f.asked = append(f.asked, ratedQuery{owner: owner, since: since})
 
-	return f.lines, nil
+	return f.rated, nil
 }
 
-func (f *fakeRepo) Packs(_ context.Context, scope Scope) ([]Pack, error) {
+func (f *fakeRepo) Versions(_ context.Context, scope Scope) ([]string, error) {
 	f.scopes = append(f.scopes, scope)
 
-	seen := map[Pack]bool{}
-	out := []Pack{}
+	out := []string{}
 	for _, row := range f.rows {
-		if !inScope(row, scope) {
-			continue
-		}
-
-		pack := Pack{Address: row.Pack, Test: row.Test}
-		if !seen[pack] {
-			seen[pack] = true
-			out = append(out, pack)
+		if f.inScope(row, scope) && !slices.Contains(out, row.Version) {
+			out = append(out, row.Version)
 		}
 	}
 
@@ -62,34 +58,22 @@ func (f *fakeRepo) Rows(_ context.Context, scope Scope, filter Filter) ([]Row, e
 
 	out := []Row{}
 	for _, row := range f.rows {
-		if !inScope(row, scope) || row.Test != filter.Test || row.Measure != filter.Measure {
+		if !f.inScope(row, scope) || row.Measure != filter.Measure || !slices.Contains(filter.Versions, row.Version) {
 			continue
 		}
 
-		if filter.Origin != "" && row.Origin != filter.Origin {
-			continue
-		}
-
-		for _, pack := range filter.Packs {
-			if pack == row.Pack {
-				out = append(out, row)
-
-				break
-			}
+		if filter.Origin == "" || row.Origin == filter.Origin {
+			out = append(out, row)
 		}
 	}
 
 	return out, nil
 }
 
-// inScope keeps the line prefix, the window and the test of a scope; the
-// tenant and status guards are SQL and the integration test proves them.
-func inScope(row Row, scope Scope) bool {
-	if len(row.Pack) < len(scope.Line) || row.Pack[:len(scope.Line)] != scope.Line || row.RecordedAt.Before(scope.Since) {
-		return false
-	}
-
-	return scope.Test == "" || row.Test == scope.Test
+// inScope keeps the test and the window of a scope; the tenant and status
+// guards are SQL and the integration test proves them.
+func (f *fakeRepo) inScope(row Row, scope Scope) bool {
+	return scope.Test == f.test && !row.RecordedAt.Before(scope.Since)
 }
 
 type fakeReleases struct {
@@ -116,7 +100,6 @@ func (f *fakeReleases) ReleaseOf(_ context.Context, tenantID *uuid.UUID, owner, 
 
 func manifest() *abi.TestManifest {
 	return &abi.TestManifest{
-		Key:    "x",
 		Schema: json.RawMessage(`{"fields":[{"name":"warehouses","int64":{}},{"name":"boom","bool":{}}]}`),
 		Inputs: []abi.InputM{{Key: "warehouses", Default: float64(10)}, {Key: "boom"}},
 		Ranks: []abi.RankM{
@@ -128,8 +111,8 @@ func manifest() *abi.TestManifest {
 
 func releases() map[string]packages.Release {
 	return map[string]packages.Release{
-		"acme/x@0.1.0": {Owner: "acme", Name: "x", Version: "0.1.0", Tests: []*abi.TestManifest{manifest()}},
-		"acme/x@0.2.0": {Owner: "acme", Name: "x", Version: "0.2.0", Tests: []*abi.TestManifest{manifest()}},
+		"acme/x@0.1.0": {Owner: "acme", Name: "x", Version: "0.1.0", Test: manifest()},
+		"acme/x@0.2.0": {Owner: "acme", Name: "x", Version: "0.2.0", Test: manifest()},
 	}
 }
 
@@ -141,7 +124,7 @@ var ids = map[string]uuid.UUID{
 	"E": uuid.MustParse("00000000-0000-0000-0000-00000000000e"),
 }
 
-func row(id, pack, measure string, at time.Time, value float64, inputs map[string]any, class, origin string) Row {
+func row(id, ver, measure string, at time.Time, value float64, inputs map[string]any, class, origin string) Row {
 	better, unit := "higher", "reqps"
 	if measure == "lat_ms" {
 		better, unit = "lower", "ms"
@@ -149,7 +132,7 @@ func row(id, pack, measure string, at time.Time, value float64, inputs map[strin
 
 	hour := at
 	return Row{
-		Pack: pack, Test: "x", Measure: measure, Unit: unit, Better: better, Value: value, Labels: map[string]string{},
+		Version: ver, Measure: measure, Unit: unit, Better: better, Value: value, Labels: map[string]string{},
 		Class: class, Hardware: "fp-" + class, Origin: origin, Provider: "yandex", Region: "ru-central1",
 		RunID: ids[id], RecordedAt: hour, FinishedAt: hour, TenantName: "Acme", Inputs: inputs,
 	}
@@ -158,20 +141,20 @@ func row(id, pack, measure string, at time.Time, value float64, inputs map[strin
 func fixture() (*fakeRepo, *fakeReleases) {
 	at := func(hours float64) time.Time { return clock.Add(time.Duration(hours * float64(time.Hour))) }
 
-	return &fakeRepo{rows: []Row{
-		row("A", "acme/x@0.1.0", "tps", at(10), 20, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
-		row("B", "acme/x@0.1.0", "tps", at(10.5), 30, map[string]any{}, "s", OriginProvisioned),
-		row("C", "acme/x@0.2.0", "tps", at(11), 50, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
-		row("D", "acme/x@0.2.0", "tps", at(11.5), 90, map[string]any{"warehouses": float64(2)}, "xl", OriginProvisioned),
-		row("E", "acme/x@0.2.0", "tps", at(12), 70, map[string]any{"warehouses": float64(2)}, "s", OriginBrought),
-		row("A", "acme/x@0.1.0", "lat_ms", at(10), 5, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
-		row("C", "acme/x@0.2.0", "lat_ms", at(11), 7, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
-		row("D", "acme/x@0.2.0", "lat_ms", at(11.5), 3, map[string]any{"warehouses": float64(2)}, "xl", OriginProvisioned),
+	return &fakeRepo{test: "acme/x", rows: []Row{
+		row("A", "0.1.0", "tps", at(10), 20, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
+		row("B", "0.1.0", "tps", at(10.5), 30, map[string]any{}, "s", OriginProvisioned),
+		row("C", "0.2.0", "tps", at(11), 50, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
+		row("D", "0.2.0", "tps", at(11.5), 90, map[string]any{"warehouses": float64(2)}, "xl", OriginProvisioned),
+		row("E", "0.2.0", "tps", at(12), 70, map[string]any{"warehouses": float64(2)}, "s", OriginBrought),
+		row("A", "0.1.0", "lat_ms", at(10), 5, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
+		row("C", "0.2.0", "lat_ms", at(11), 7, map[string]any{"warehouses": float64(2)}, "s", OriginProvisioned),
+		row("D", "0.2.0", "lat_ms", at(11.5), 3, map[string]any{"warehouses": float64(2)}, "xl", OriginProvisioned),
 	}}, &fakeReleases{releases: releases()}
 }
 
 type place struct {
-	pack  string
+	test  string
 	key   string
 	rank  int
 	value float64
@@ -180,7 +163,7 @@ type place struct {
 func places(entries []Entry) []place {
 	out := []place{}
 	for _, e := range entries {
-		out = append(out, place{e.Pack, e.Key, e.Rank, e.Value})
+		out = append(out, place{e.Test, e.Key, e.Rank, e.Value})
 	}
 
 	return out
@@ -194,7 +177,7 @@ func TestTenantTables(t *testing.T) {
 	page, err := NewService(repo, rel, func() time.Time { return clock }).Tenant(context.Background(), tenant, Query{Owner: "acme", Name: "x"})
 	require.NoError(t, err)
 
-	require.Equal(t, Scope{Line: "acme/x", TenantID: tenant.String(), Since: clock.AddDate(0, 0, -30)}, repo.scopes[0])
+	require.Equal(t, Scope{Test: "acme/x", TenantID: tenant.String(), Since: clock.AddDate(0, 0, -30)}, repo.scopes[0])
 	require.Len(t, repo.scopes, 3)
 	require.Len(t, rel.viewers, 2)
 	require.Equal(t, &tenant, rel.viewers[0])
@@ -211,7 +194,7 @@ func TestTenantTables(t *testing.T) {
 	}, places(page.Entries))
 
 	top := page.Entries[3]
-	require.Equal(t, "x", top.Test)
+	require.Equal(t, "acme/x@0.2.0", top.Test)
 	require.Equal(t, "tps", top.Measure)
 	require.Equal(t, "best", top.Aggregate)
 	require.Equal(t, "reqps", top.Unit)
@@ -287,17 +270,16 @@ func TestPublicScope(t *testing.T) {
 	t.Parallel()
 
 	repo, rel := fixture()
-	rel.releases["stroppy/x@0.1.0"] = packages.Release{Owner: SystemOwner, Name: "x", Version: "0.1.0", Tests: []*abi.TestManifest{manifest()}}
+	repo.test = "stroppy/x"
+	rel.releases["stroppy/x@0.1.0"] = packages.Release{Owner: SystemOwner, Name: "x", Version: "0.1.0", Test: manifest()}
 	for i := range repo.rows {
-		if repo.rows[i].Pack == "acme/x@0.2.0" || repo.rows[i].Pack == "acme/x@0.1.0" {
-			repo.rows[i].Pack = "stroppy/x@0.1.0"
-		}
+		repo.rows[i].Version = "0.1.0"
 	}
 
-	// The owner of a public query is ignored: the global rating is the system packages.
+	// The owner of a public query is ignored: the global rating is the system tests.
 	page, err := NewService(repo, rel, func() time.Time { return clock }).Public(context.Background(), Query{Owner: "acme", Name: "x", Period: "all"})
 	require.NoError(t, err)
-	require.Equal(t, Scope{Line: "stroppy/x", Since: time.Time{}}, repo.scopes[0])
+	require.Equal(t, Scope{Test: "stroppy/x", Since: time.Time{}}, repo.scopes[0])
 	require.Len(t, rel.viewers, 1)
 	require.Nil(t, rel.viewers[0])
 	require.Equal(t, []place{
@@ -313,9 +295,10 @@ func TestPublicRatingDoesNotExposeSecretComparisonInputs(t *testing.T) {
 	repo, rel := fixture()
 	view := manifest()
 	view.Schema = json.RawMessage(`{"fields":[{"name":"warehouses","int64":{},"secret":true}]}`)
-	rel.releases["stroppy/x@0.1.0"] = packages.Release{Owner: SystemOwner, Name: "x", Version: "0.1.0", Tests: []*abi.TestManifest{view}}
+	repo.test = "stroppy/x"
+	rel.releases["stroppy/x@0.1.0"] = packages.Release{Owner: SystemOwner, Name: "x", Version: "0.1.0", Test: view}
 	for i := range repo.rows {
-		repo.rows[i].Pack = "stroppy/x@0.1.0"
+		repo.rows[i].Version = "0.1.0"
 		repo.rows[i].Inputs = map[string]any{"warehouses": "synthetic-private-value"}
 	}
 	page, err := NewService(repo, rel, func() time.Time { return clock }).Public(t.Context(), Query{Name: "x", Period: "all"})
@@ -416,9 +399,9 @@ func TestAggregatePicksTheRun(t *testing.T) {
 
 	at := clock
 	base := []Row{
-		row("A", "acme/x@0.1.0", "tps", at, 20, nil, "s", OriginProvisioned),
-		row("B", "acme/x@0.1.0", "tps", at.Add(time.Hour), 20, nil, "s", OriginProvisioned),
-		row("C", "acme/x@0.1.0", "tps", at.Add(2*time.Hour), 10, nil, "s", OriginProvisioned),
+		row("A", "0.1.0", "tps", at, 20, nil, "s", OriginProvisioned),
+		row("B", "0.1.0", "tps", at.Add(time.Hour), 20, nil, "s", OriginProvisioned),
+		row("C", "0.1.0", "tps", at.Add(2*time.Hour), 10, nil, "s", OriginProvisioned),
 	}
 	rows := []*Row{&base[0], &base[1], &base[2]}
 
@@ -434,9 +417,9 @@ func TestAggregatePicksTheRun(t *testing.T) {
 	require.Equal(t, at.Add(2*time.Hour), agg.lastRunAt)
 }
 
-// The public lines are the system packages with globally published results
+// The public tests are the system ones with globally published results
 // in the period; a bad period is refused before the store is asked.
-func TestPublicLines(t *testing.T) {
+func TestPublicTests(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -453,8 +436,8 @@ func TestPublicLines(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			repo := &fakeRepo{lines: []Line{{Name: "postgres-tpcc", Runs: 3}, {Name: "ydb", Runs: 1}}}
-			lines, err := NewService(repo, &fakeReleases{}, func() time.Time { return clock }).PublicLines(context.Background(), tc.period)
+			repo := &fakeRepo{rated: []Rated{{Name: "tpcc-server", Runs: 3}, {Name: "tpcc-ydb", Runs: 1}}}
+			rated, err := NewService(repo, &fakeReleases{}, func() time.Time { return clock }).PublicTests(context.Background(), tc.period)
 			if tc.err {
 				require.Error(t, err)
 				require.Empty(t, repo.asked)
@@ -463,8 +446,8 @@ func TestPublicLines(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			require.Equal(t, repo.lines, lines)
-			require.Equal(t, []linesQuery{{owner: SystemOwner, since: tc.since}}, repo.asked)
+			require.Equal(t, repo.rated, rated)
+			require.Equal(t, []ratedQuery{{owner: SystemOwner, since: tc.since}}, repo.asked)
 		})
 	}
 }

@@ -185,17 +185,12 @@ func hasResult(raw json.RawMessage) bool {
 func (s *Service) pinned(ctx context.Context, tenantID uuid.UUID, input *spec.PackRun) (packages.Release,
 	*abi.TestManifest, error,
 ) {
-	addr, err := input.Address()
+	mod, ver, err := input.Address()
 	if err != nil {
 		return packages.Release{}, nil, errs.Wrap(errs.CodeInternal, "invalid pinned test", err)
 	}
 
-	mod, err := version.ParseModule(addr.Module)
-	if err != nil {
-		return packages.Release{}, nil, errs.Wrap(errs.CodeInternal, "invalid pinned module", err)
-	}
-
-	release, err := s.registry.ReleaseOf(ctx, &tenantID, mod.Owner, mod.Name, addr.Version)
+	release, err := s.registry.ReleaseOf(ctx, &tenantID, mod.Owner, mod.Name, ver.String())
 	if err != nil {
 		return packages.Release{}, nil, fmt.Errorf("read pinned release: %w", err)
 	}
@@ -205,13 +200,11 @@ func (s *Service) pinned(ctx context.Context, tenantID uuid.UUID, input *spec.Pa
 			"release does not match the pinned closure").Because("pinned_closure_mismatch")
 	}
 
-	for _, test := range release.Tests {
-		if test != nil && test.Key == addr.Key {
-			return release, test, nil
-		}
+	if release.Test == nil {
+		return packages.Release{}, nil, errs.NotFound("pinned test").Because("pinned_test_not_found")
 	}
 
-	return packages.Release{}, nil, errs.NotFound("pinned test").Because("pinned_test_not_found")
+	return release, release.Test, nil
 }
 
 func limit(detail string) error {

@@ -29,7 +29,11 @@ func TestParseAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 3, m.Major)
 	require.Equal(t, "sub/dir/x.star", path)
-	for _, bad := range []string{"stroppy/std@v0", "stroppy/std/star.star", "stroppy/std@v0/", "stroppy/std@v0/../x.star", "@v0/x.star"} {
+	m, path, err = ParseAddress("stroppy/pg-noop@v1")
+	require.NoError(t, err)
+	require.Equal(t, Module{Owner: "stroppy", Name: "pg-noop", Major: 1}, m)
+	require.Equal(t, "pg_noop.star", path)
+	for _, bad := range []string{"stroppy/std", "stroppy/std@", "stroppy/std/star.star", "stroppy/std@v0/", "stroppy/std@v0/../x.star", "@v0/x.star"} {
 		_, _, err := ParseAddress(bad)
 		require.Error(t, err, bad)
 	}

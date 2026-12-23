@@ -8,6 +8,7 @@ paths:
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/packLibrarySearch'
+        - { name: test, in: query, schema: { type: string, maxLength: 256 }, description: 'Only presets of this test (owner/name).' }
       responses:
         '200':
           description: Tenant presets, newest first.
@@ -340,7 +341,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 128 }
         description: { type: string, maxLength: 2048 }
-        test: { type: string, maxLength: 256, description: 'owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.' }
+        test: { type: string, maxLength: 256, description: 'owner/name@vN tracks stable releases; owner/name@X.Y.Z[-rc.N] pins a version.' }
         inputs: { type: object, additionalProperties: true }
         bind: { $ref: '#/components/schemas/PackRunBinding' }
         provider_profile_id: { type: string, format: uuid }
@@ -358,7 +359,7 @@ components:
       type: object
       required: [test, closure_sha256, manifest]
       properties:
-        test: { type: string, description: 'The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.' }
+        test: { type: string, description: 'The exact release: owner/name@X.Y.Z[-rc.N].' }
         closure_sha256: { type: string }
         manifest: { $ref: '#/components/schemas/PackTestManifest' }
     PresetPage:

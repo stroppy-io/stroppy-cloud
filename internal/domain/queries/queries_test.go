@@ -21,7 +21,7 @@ func row(at int, value float64, inputs map[string]string, labels map[string]stri
 	id := uuid.New()
 
 	return Row{
-		Pack: "acme/x@1.0.0", Test: "smoke", Value: value, Unit: "reqps", Better: BetterHigher,
+		Test: "acme/smoke", Version: "1.0.0", Value: value, Unit: "reqps", Better: BetterHigher,
 		Labels: labels, Provider: "yc", RunID: id, RecordedAt: recorded, Inputs: inputs,
 	}
 }
@@ -138,11 +138,11 @@ func TestDimension(t *testing.T) {
 	t.Parallel()
 
 	r := Row{
-		Pack: "acme/x@1.2.3-rc.1", Test: "smoke", Class: "standard-v3", Origin: "provisioned",
+		Test: "acme/smoke", Version: "1.2.3-rc.1", Class: "standard-v3", Origin: "provisioned",
 		Labels: map[string]string{"tx": "read"}, Inputs: map[string]string{"warehouses": "10"},
 	}
 	for name, want := range map[string]string{
-		DimTest: "smoke", DimPack: "acme/x@1.2.3-rc.1", DimVersion: "1.2.3-rc.1",
+		DimTest: "acme/smoke", DimVersion: "1.2.3-rc.1",
 		DimClass: "standard-v3", DimOrigin: "provisioned",
 		"label.tx": "read", "input.warehouses": "10",
 	} {
@@ -169,12 +169,12 @@ func TestSpecValidate(t *testing.T) {
 		"no aggregate":     {Measure: "tps", Window: Window7d},
 		"an odd window":    {Measure: "tps", Aggregate: AggregateBest, Window: "2h"},
 		"no window":        {Measure: "tps", Aggregate: AggregateBest},
-		"an odd test":      {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Test: "a/b"},
+		"an odd test":      {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Test: "smoke"},
 		"an odd dimension": {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Rows: []string{"nope"}},
 		"an odd filter":    {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Where: map[string][]string{"nope": {"x"}}},
 		"an empty filter":  {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Where: map[string][]string{"provider": {}}},
 		"an empty value":   {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Where: map[string][]string{"provider": {""}}},
-		"four columns":     {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Rows: []string{"test", "pack", "class", "origin"}},
+		"four columns":     {Measure: "tps", Aggregate: AggregateBest, Window: WindowAll, Rows: []string{"test", "version", "class", "origin"}},
 		"too many in a filter": {
 			Measure: "tps", Aggregate: AggregateBest, Window: WindowAll,
 			Where: map[string][]string{"provider": slices.Repeat([]string{"a"}, maxValues+1)},
@@ -224,13 +224,13 @@ func TestJSON(t *testing.T) {
 	t.Parallel()
 
 	spec := Spec{
-		Measure: "tps", Test: "smoke", Aggregate: AggregateMedian, Window: Window30d,
+		Measure: "tps", Test: "acme/smoke", Aggregate: AggregateMedian, Window: Window30d,
 		Rows: []string{"input.warehouses"}, Where: map[string][]string{"provider": {"yc"}},
 	}
 	raw, err := json.Marshal(spec)
 	require.NoError(t, err)
 	require.JSONEq(t, `{
-		"measure": "tps", "test": "smoke", "aggregate": "median", "window": "30d",
+		"measure": "tps", "test": "acme/smoke", "aggregate": "median", "window": "30d",
 		"rows": ["input.warehouses"], "where": {"provider": ["yc"]}
 	}`, string(raw))
 
@@ -241,7 +241,7 @@ func TestJSON(t *testing.T) {
 	raw, err = json.Marshal(Aggregate(example, spec))
 	require.NoError(t, err)
 	require.JSONEq(t, `{
-		"measure": "tps", "test": "smoke", "unit": "reqps", "better": "higher", "aggregate": "median",
+		"measure": "tps", "test": "acme/smoke", "unit": "reqps", "better": "higher", "aggregate": "median",
 		"columns": ["input.warehouses"],
 		"rows": [
 			{"key": {"input.warehouses": "20"}, "value": 295, "median": 295, "runs": 2,
@@ -394,7 +394,7 @@ func TestServiceDescribe(t *testing.T) {
 		"odd dims":   {Measure: "tps", Window: WindowAll, Dimensions: []string{"nope"}},
 		"seven of them": {
 			Measure: "tps", Window: WindowAll,
-			Dimensions: []string{"test", "pack", "version", "class", "origin", "provider", "region"},
+			Dimensions: []string{"test", "version", "class", "origin", "provider", "region", "hardware"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -28,8 +28,8 @@ func ratingFiles(t *testing.T, module string) map[string][]byte {
 		{"def stand(i, env):", "broken = failure(\"broken\")\ndef stand(i, env):"},
 		{"    ctx.sleep(seconds(0), step = s_run)", "    ctx.sleep(seconds(0), step = s_run)\n    ctx.record({tps: i.warehouses * 10})\n    if i.boom:\n        ctx.fail(broken)"},
 		{
-			"x = test(\"x\", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)",
-			"x = test(\"x\", inputs = [warehouses, boom], stand = stand, steps = [s_run], measures = [tps], failures = [broken], run = run, score = tps,\n" +
+			"x = test(\"acropack/x\", \"0.1.0\", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)",
+			"x = test(\"acropack/x\", \"0.1.0\", inputs = [warehouses, boom], stand = stand, steps = [s_run], measures = [tps], failures = [broken], run = run, score = tps,\n" +
 				"    ranks = [rank(\"tps_best\", tps, aggregate = \"best\", compare_by = [warehouses], partition = [hw_class()])])",
 		},
 	} {
@@ -37,17 +37,16 @@ func ratingFiles(t *testing.T, module string) map[string][]byte {
 		source = bytes.Replace(source, []byte(pair[0]), []byte(pair[1]), 1)
 	}
 
-	files["x.star"] = source
-	files["locales/en.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","inputs.boom":"b","steps.run":"r","measures.tps":"t","failures.broken":"broken","ranks.tps_best":"best"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","inputs.boom":"б","steps.run":"r","measures.tps":"t","failures.broken":"сломан","ranks.tps_best":"лучший"}`)
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+module+"\""))
+	files["test.star"] = source
+	files["locales/en.json"] = []byte(`{"title":"x","inputs.warehouses":"w","inputs.boom":"b","steps.run":"r","measures.tps":"t","failures.broken":"broken","ranks.tps_best":"best"}`)
+	files["locales/ru.json"] = []byte(`{"title":"x","inputs.warehouses":"w","inputs.boom":"б","steps.run":"r","measures.tps":"t","failures.broken":"сломан","ranks.tps_best":"лучший"}`)
+	files["test.star"] = bytes.ReplaceAll(files["test.star"], []byte(`"acropack/x"`), []byte("\""+module+"\""))
 
 	return files
 }
 
 type ratingEntry struct {
 	Rank       int               `json:"rank"`
-	Pack       string            `json:"pack"`
 	Test       string            `json:"test"`
 	Key        string            `json:"key"`
 	Measure    string            `json:"measure"`
@@ -102,7 +101,7 @@ func TestIntegrationPackRating(t *testing.T) {
 			e.problem(r, http.StatusConflict, "conflict", "pack_already_published")
 		}
 	}
-	share("stroppy/std", treeFiles(t, "../../../packs/stroppy/std@v0"))
+	share("stroppy/stroppy", partFiles(t))
 	share("stroppy/x", ratingFiles(t, "stroppy/x"))
 
 	var res packRelease
@@ -132,18 +131,18 @@ func TestIntegrationPackRating(t *testing.T) {
 	}
 	tenantRating := func(token, query string) ratingPage {
 		var page ratingPage
-		e.want(e.req(http.MethodGet, base+"/packs/rating?"+query, nil, token), http.StatusOK, &page)
+		e.want(e.req(http.MethodGet, base+"/tests/rating?"+query, nil, token), http.StatusOK, &page)
 
 		return page
 	}
 	publicRating := func(query string) ratingPage {
 		var page ratingPage
-		e.want(e.req(http.MethodGet, "/api/v1/public/packs/rating?"+query, nil, ""), http.StatusOK, &page)
+		e.want(e.req(http.MethodGet, "/api/v1/public/tests/rating?"+query, nil, ""), http.StatusOK, &page)
 
 		return page
 	}
 
-	tenantTest := slug + "/x@v0/0.1.0/x"
+	tenantTest := slug + "/x@0.1.0"
 	first := launch(tenantTest, map[string]any{"warehouses": 2})
 	second := launch(tenantTest, map[string]any{"warehouses": 2})
 	// Its author never opts it in: the warehouses-2 median counts two runs.
@@ -164,8 +163,7 @@ func TestIntegrationPackRating(t *testing.T) {
 
 		top := page.Data[0]
 		require.Equal(t, 1, top.Rank)
-		require.Equal(t, slug+"/x@0.1.0", top.Pack)
-		require.Equal(t, "x", top.Test)
+		require.Equal(t, slug+"/x@0.1.0", top.Test)
 		require.Equal(t, "tps_best", top.Key)
 		require.Equal(t, "tps", top.Measure)
 		require.Equal(t, "best", top.Aggregate)
@@ -241,26 +239,25 @@ func TestIntegrationPackRating(t *testing.T) {
 	t.Run("filters narrow the rating and refusals name the input", func(t *testing.T) {
 		require.Len(t, tenantRating(tok, "owner="+slug+"&name=x&rank=tps_best&period=all").Data, 2)
 		require.Len(t, tenantRating(tok, "owner="+slug+"&name=x&rank=nope").Data, 0)
-		require.Len(t, tenantRating(tok, "owner="+slug+"&name=x&test=nope").Data, 0)
 		require.Len(t, tenantRating(tok, "owner="+slug+"&name=x&origin=brought").Data, 0)
 		require.Len(t, tenantRating(tok, "owner="+slug+"&name=y").Data, 0)
 
-		e.problem(e.req(http.MethodGet, base+"/packs/rating?owner=Bad&name=x", nil, tok), http.StatusUnprocessableEntity, "invalid")
+		e.problem(e.req(http.MethodGet, base+"/tests/rating?owner=Bad&name=x", nil, tok), http.StatusUnprocessableEntity, "invalid")
 
 		outsider := e.person("dev@outsider.test", "Outsider")
 		foreign := e.tenant(outsider, "Foreign")
 		foreignTok := e.token(outsider, foreign)
 
 		var foreignPage ratingPage
-		e.want(e.req(http.MethodGet, "/api/v1/t/"+foreign.Slug+"/packs/rating?owner="+slug+"&name=x", nil, foreignTok), http.StatusOK, &foreignPage)
+		e.want(e.req(http.MethodGet, "/api/v1/t/"+foreign.Slug+"/tests/rating?owner="+slug+"&name=x", nil, foreignTok), http.StatusOK, &foreignPage)
 		require.Len(t, foreignPage.Data, 0)
-		e.problem(e.req(http.MethodGet, base+"/packs/rating?owner="+slug+"&name=x", nil, foreignTok), http.StatusNotFound, "not_found", "tenant_not_found")
+		e.problem(e.req(http.MethodGet, base+"/tests/rating?owner="+slug+"&name=x", nil, foreignTok), http.StatusNotFound, "not_found", "tenant_not_found")
 	})
 
 	t.Run("public rating: published runs of a system package only", func(t *testing.T) {
 		require.Len(t, publicRating("name=x").Data, 0)
 
-		systemTest := "stroppy/x@v0/0.1.0/x"
+		systemTest := "stroppy/x@0.1.0"
 		shown := launch(systemTest, map[string]any{"warehouses": 5})
 		// The author's own link for chosen readers, configs included: the
 		// rating never hands it out.
@@ -271,12 +268,12 @@ func TestIntegrationPackRating(t *testing.T) {
 		e.want(e.req(http.MethodPost, base+"/runs/"+shown+":share", map[string]any{"scope": "configs"}, tok), http.StatusCreated, &private)
 		publish(shown, true)
 		launch(systemTest, map[string]any{"warehouses": 5})
-		publish(launch("stroppy/x@v0/0.1.0/x", map[string]any{"warehouses": 5}), false)
+		publish(launch("stroppy/x@0.1.0", map[string]any{"warehouses": 5}), false)
 
 		page := publicRating("name=x")
 		require.Len(t, page.Data, 1)
 		entry := page.Data[0]
-		require.Equal(t, "stroppy/x@0.1.0", entry.Pack)
+		require.Equal(t, "stroppy/x@0.1.0", entry.Test)
 		require.Equal(t, "tps_best", entry.Key)
 		require.InDelta(t, 50, entry.Value, 0)
 		require.Equal(t, 1, entry.Runs)
@@ -318,22 +315,22 @@ func TestIntegrationPackRating(t *testing.T) {
 				Runs int    `json:"runs"`
 			} `json:"data"`
 		}
-		e.want(e.req(http.MethodGet, "/api/v1/public/packs/rated?period=7d", nil, ""), http.StatusOK, &rated)
+		e.want(e.req(http.MethodGet, "/api/v1/public/tests/rated?period=7d", nil, ""), http.StatusOK, &rated)
 		runs := map[string]int{}
 		for _, line := range rated.Data {
 			runs[line.Name] = line.Runs
 		}
 		require.Equal(t, 1, runs["x"], "%+v", rated)
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated?period=2w", nil, ""), http.StatusUnprocessableEntity, "invalid")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/rated?period=2w", nil, ""), http.StatusUnprocessableEntity, "invalid")
 
 		// The words of the ranked release read without a tenant.
 		var words struct {
 			Texts map[string]map[string]string `json:"texts"`
 		}
-		e.want(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=0.1.0", nil, ""), http.StatusOK, &words)
+		e.want(e.req(http.MethodGet, "/api/v1/public/tests/texts?name=x&version=0.1.0", nil, ""), http.StatusOK, &words)
 		require.Equal(t, "лучший", words.Texts["ru"]["ranks.tps_best"])
 		require.Equal(t, "best", words.Texts["en"]["ranks.tps_best"])
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=9.9.9", nil, ""), http.StatusNotFound, "not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/texts?name=x&version=9.9.9", nil, ""), http.StatusNotFound, "not_found")
 	})
 
 	t.Run("the public switch closes the global rating", func(t *testing.T) {
@@ -342,9 +339,9 @@ func TestIntegrationPackRating(t *testing.T) {
 		}
 		rtok := e.token(root, ten)
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": false}, rtok), http.StatusOK, &settings)
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rating?name=x", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
-		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=0.1.0", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/rating?name=x", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/rated", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/tests/texts?name=x&version=0.1.0", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": true}, rtok), http.StatusOK, &settings)
 		require.True(t, settings.PublicRatingEnabled)
 	})

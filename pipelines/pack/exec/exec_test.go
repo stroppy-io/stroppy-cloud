@@ -58,8 +58,6 @@ func f(tb testing.TB, path, content string) host.File {
 	return file
 }
 
-const packSrc = `pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")`
-
 func goodPackage(tb testing.TB) host.Closure {
 	tb.Helper()
 
@@ -67,8 +65,7 @@ func goodPackage(tb testing.TB) host.Closure {
 	v, _ := version.Parse("0.1.0")
 	m, _ := version.ParseModule("stroppy/x@v0")
 	c.Put(m, v, map[string]host.File{
-		"pack.star": f(tb, "pack.star", packSrc),
-		"x.star": f(tb, "x.star", `
+		"test.star": f(tb, "test.star", `
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run")
 tps = measure("tps", unit = "reqps", better = "higher")
@@ -77,17 +74,17 @@ def stand(i, env):
     return [db]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
+x = test("stroppy/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
 `),
 		"x_test.star": f(tb, "x_test.star", `
 load("@testing", "t")
-load("x.star", "x")
+load("test.star", "x")
 def test_one_node():
     st = t.stand(x)
     t.eq(st.db.count, 1)
 `),
-		"locales/en.json": f(tb, "locales/en.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
-		"locales/ru.json": f(tb, "locales/ru.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/en.json": f(tb, "locales/en.json", `{"title": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/ru.json": f(tb, "locales/ru.json", `{"title": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
 	})
 	return c
 }
@@ -104,7 +101,7 @@ func TestPoolEvaluate(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, resp.OK, "error=%q eval=%+v", resp.Error, resp.Eval)
 	require.Equal(t, "stroppy/x", resp.Eval.Pack.Name)
-	require.Len(t, resp.Eval.Tests, 1)
+	require.NotNil(t, resp.Eval.Test)
 	require.Equal(t, "0.1.0", resp.Eval.Pack.Version)
 
 	resp, err = p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(t), Package: pkg()})
@@ -115,10 +112,10 @@ func TestPoolEvaluate(t *testing.T) {
 
 	// A bad package answers with diagnostics, not an error.
 	c := goodPackage(t)
-	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
+	c["stroppy/x@v0"].Files["test.star"] = f(t, "test.star", `
 def stand(i, env):
     return []
-x = test("x", inputs = [], stand = stand, run = stand, steps = [step("Bad Key")])
+x = test("stroppy/x", "0.1.0", inputs = [], stand = stand, run = stand, steps = [step("Bad Key")])
 `)
 	resp, err = p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg()})
 	require.NoError(t, err)
@@ -157,11 +154,12 @@ func TestPoolTimeoutReplacesWorker(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 1, DefaultMemoryMB, 2*time.Second)
 	c := goodPackage(t)
-	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
+	c["stroppy/x@v0"].Files["test.star"] = f(t, "test.star", `
 def spin():
     while True:
         pass
 spin()
+x = test("stroppy/x", "0.1.0", inputs = [], stand = spin, run = spin)
 `)
 	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg(), Limits: host.Limits{MaxSteps: 0, Timeout: time.Hour}})
 	require.ErrorContains(t, err, "context deadline")
@@ -212,11 +210,14 @@ func TestPoolMemoryLimit(t *testing.T) {
 	}
 	p := pool(t, 1, 512, time.Minute)
 	c := goodPackage(t)
-	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
+	c["stroppy/x@v0"].Files["test.star"] = f(t, "test.star", `
 # 200 x 64 MiB kept alive: far past the bound, in plain steps.
 big = []
 for i in range(200):
     big.append("x" * (64 * 1024 * 1024))
+def stand(i, env):
+    return []
+x = test("stroppy/x", "0.1.0", inputs = [], stand = stand, run = stand)
 `)
 	// The Go runtime dies on a failed mmap (not a panic), so the worker
 	// exits and the pool reports it; a surviving worker answers with an
@@ -241,8 +242,7 @@ func privilegedPackage(tb testing.TB) host.Closure {
 	v, _ := version.Parse("0.1.0")
 	m := pkg()
 	c.Put(m, v, map[string]host.File{
-		"pack.star": f(tb, "pack.star", packSrc),
-		"x.star": f(tb, "x.star", `
+		"test.star": f(tb, "test.star", `
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run")
 tps = measure("tps", unit = "reqps", better = "higher")
@@ -252,10 +252,10 @@ def stand(i, env):
     return [db, svc]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
+x = test("stroppy/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
 `),
-		"locales/en.json": f(tb, "locales/en.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
-		"locales/ru.json": f(tb, "locales/ru.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/en.json": f(tb, "locales/en.json", `{"title": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/ru.json": f(tb, "locales/ru.json", `{"title": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
 	})
 
 	return c
@@ -268,7 +268,7 @@ func TestPreviewTellsWhyTheStandCannotBind(t *testing.T) {
 
 	run := &spec.PackRun{
 		Provider: spec.Provider{Kind: spec.ProviderYandex},
-		Test:     "stroppy/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10},
+		Test:     "stroppy/x@0.1.0", Inputs: map[string]any{"warehouses": 10},
 		Lineup: spec.DefaultLineup(), Limits: spec.PackLimits{MaxMachines: 4},
 		Keep:    spec.Duration(time.Minute),
 		Binding: spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 4, RAMGB: 16}}},
@@ -288,7 +288,7 @@ func TestRolesNameWhatTheLaunchHasToGive(t *testing.T) {
 
 	run := &spec.PackRun{
 		Provider: spec.Provider{Kind: spec.ProviderYandex},
-		Test:     "stroppy/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10},
+		Test:     "stroppy/x@0.1.0", Inputs: map[string]any{"warehouses": 10},
 	}
 	resp := perform(context.Background(), Request{
 		Op: OpRoles, Closure: privilegedPackage(t), Package: pkg(), Run: run, Limits: host.DefaultLimits(),

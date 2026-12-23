@@ -1,0 +1,5 @@
+{
+  "title": "MariaDB",
+  "about": "One server, replicas or Galera, with exporters.",
+  "inputs.version": "Version"
+}

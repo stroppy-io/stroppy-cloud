@@ -86,7 +86,6 @@ export function packLaunchValues(inputs: Schemas['PackInput'][]): Values {
 
 export function packRunInput(
   release: { owner: string; name: string; version: string },
-  test: string,
   profile: string,
   inputs: Values,
   bind: Schemas['PackRunBinding'] = {},
@@ -94,7 +93,7 @@ export function packRunInput(
   runTimeout = ''
 ): Schemas['PackRunInput'] {
   return {
-    test: `${release.owner}/${release.name}@${release.version}/${test}`,
+    test: `${release.owner}/${release.name}@${release.version}`,
     inputs,
     provider_profile_id: profile,
     ...(Object.keys(bind).length > 0 ? { bind } : {}),

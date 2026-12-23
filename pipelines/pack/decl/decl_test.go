@@ -66,7 +66,7 @@ func listOf(vs ...starlark.Value) starlark.Value { return starlark.NewList(vs) }
 
 // tpccSrc is the shape of §21 with the std parts inlined.
 const tpccSrc = `
-pack(name = "stroppy/postgres-tpcc", version = "0.4.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["tpcc.star"], locales = "locales")
+pack(name = "stroppy/postgres-tpcc", version = "0.4.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, locales = "locales")
 version = input.choice("version", ["17", "18"], default = "17", facet = "system")
 replicas = input.int("replicas", min = 0, max = 4, default = 2, facet = "topology")
 warehouses = input.int("warehouses", min = 1, max = 10000, facet = "scale")
@@ -96,8 +96,7 @@ def can_start(i, st):
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_load)
     ctx.record({tpmc: 1.5})
-tpcc = test("tpcc",
-    inputs = [version, replicas, warehouses, warmup, token], stand = stand, can_start = can_start,
+tpcc = test("stroppy/postgres-tpcc", "0.1.0", inputs = [version, replicas, warehouses, warmup, token], stand = stand, can_start = can_start,
     steps = [s_load, s_measure], measures = [tps, tpmc], alerts = [lag_high], files = [report],
     failures = [consistency_failed], refusals = [disk_too_small], run = run, score = tpmc, system = "PostgreSQL",
     pages = pages(row = {column("subject"): fmt("subject", version = version)},
@@ -120,7 +119,7 @@ func TestModuleEvaluates(t *testing.T) {
 	g := exec(t, tpccSrc)
 	tpcc, ok := TestOf(g["tpcc"])
 	require.True(t, ok)
-	require.Equal(t, "tpcc", tpcc.Key)
+	require.Equal(t, "stroppy/postgres-tpcc@0.1.0", tpcc.Address())
 	require.Len(t, tpcc.Inputs, 5)
 	require.Len(t, tpcc.Steps, 2)
 	require.Equal(t, "avg", tpcc.Measures[0].Result.Fn)
@@ -154,7 +153,7 @@ func TestSchemaAndRecord(t *testing.T) {
 	require.NotNil(t, tpcc.Pack)
 	require.NoError(t, BuildSchema(tpcc))
 	require.Equal(t, "pack", tpcc.Schema.GetId().GetNamespace())
-	require.Equal(t, "stroppy.postgres-tpcc.tpcc", tpcc.Schema.GetId().GetName())
+	require.Equal(t, "stroppy.postgres-tpcc", tpcc.Schema.GetId().GetName())
 	def, err := Defaults(tpcc)
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"version": "17", "replicas": int64(2), "warmup": 5 * time.Minute}, def)
@@ -184,20 +183,17 @@ func TestSchemaAndRecord(t *testing.T) {
 	raw, err := SchemaJSON(tpcc)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"warehouses"`)
-	tpcc.Schema = nil
-	_, _, err = Validate(tpcc, nil)
-	require.Error(t, err)
 }
 
 func TestJSONInputKeepsNestedValues(t *testing.T) {
 	t.Parallel()
-	globals := exec(t, `pack(name="acme/json",version="0.1.0",abi=1,exports=["x.star"])
+	globals := exec(t, `pack(name="acme/json",version="0.1.0",abi=1)
 tiers = input.json("tiers", default=[{"name":"default","replicas":1}])
 def stand(i,env):
     return []
 def run(ctx,i,st):
     pass
-x=test("x",inputs=[tiers],stand=stand,run=run)`)
+x=test("stroppy/postgres-tpcc", "0.1.0", inputs=[tiers],stand=stand,run=run)`)
 	test, ok := TestOf(globals["x"])
 	require.True(t, ok)
 	test.Pack, _ = PackOf(globals["@pack"])
@@ -214,15 +210,8 @@ func TestManifest(t *testing.T) {
 	t.Parallel()
 	g := exec(t, tpccSrc)
 	tpcc, _ := TestOf(g["tpcc"])
-	tpcc.Module = "stroppy/postgres-tpcc@0.4.0/tpcc.star"
-	tpcc.Pack, _ = PackOf(g["@pack"])
-	require.NotNil(t, tpcc.Pack)
-	_, err := ManifestOf(tpcc)
-	require.Error(t, err)
-	require.NoError(t, BuildSchema(tpcc))
 	m, err := ManifestOf(tpcc)
 	require.NoError(t, err)
-	require.Equal(t, "tpcc", m.Key)
 	require.Len(t, m.Inputs, 5)
 	require.Equal(t, "fn", m.Steps[0].Expected)
 	require.Equal(t, "30m0s", m.Steps[1].Expected)
@@ -264,7 +253,7 @@ func TestManifest(t *testing.T) {
 	require.Equal(t, map[string]string{"version": "system", "replicas": "topology", "warehouses": "scale", "warmup": "", "token": ""}, facets)
 	raw, err := json.Marshal(m)
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"pack":{"name":"stroppy/postgres-tpcc"`)
+	require.Contains(t, string(raw), `"pack":{"kind":"test","name":"stroppy/postgres-tpcc"`)
 }
 
 func TestStand(t *testing.T) {
@@ -471,12 +460,10 @@ func TestErrors(t *testing.T) {
 	cases := []struct {
 		name, src, want string
 	}{
-		{"pack name", `pack(name = "nope", version = "1.0.0", abi = 1, exports = ["a.star"])`, "want owner/name"},
-		{"pack exports", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = [])`, "at least one file"},
-		{"pack export path", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["/x.star"])`, "bad package path"},
-		{"pack deps", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = {"x@v0": "1.0.0"})`, "want owner/name@vN"},
-		{"pack dep version", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = {"a/b@v0": "1.0"})`, `version "1.0"`},
-		{"pack deps type", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = "x")`, "deps: got string"},
+		{"pack name", `pack(name = "nope", version = "1.0.0", abi = 1)`, "want owner/name"},
+		{"pack deps", `pack(name = "a/b", version = "1.0.0", abi = 1, deps = {"x@v0": "1.0.0"})`, "want owner/name@vN"},
+		{"pack dep version", `pack(name = "a/b", version = "1.0.0", abi = 1, deps = {"a/b@v0": "1.0"})`, `version "1.0"`},
+		{"pack deps type", `pack(name = "a/b", version = "1.0.0", abi = 1, deps = "x")`, "deps: got string"},
 		{"measure result without series", `m = measure("m", unit = "x", better = "higher", result = last(over = step("s")))`, "result needs a series"},
 		{"alert both", `alert("a", measure("m", unit = "x", better = "higher"), above = 1, below = 1)`, "exactly one of above or below"},
 		{"alert none", `alert("a", measure("m", unit = "x", better = "higher"))`, "exactly one of above or below"},
@@ -507,11 +494,11 @@ func TestErrors(t *testing.T) {
 		{"tls value", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", tls = \"g\")", "want tls"},
 		{"fmt params", `fmt("k", x = column("c"))`, "want an input, measure"},
 		{"kv fields", `kv({"a": "b"})`, "got string, want source"},
-		{"test steps", `test("t", inputs = [], stand = role, run = role, steps = [role("db")])`, "steps"},
-		{"score not a measure", `test("t", inputs = [], stand = role, run = role, score = role("db"))`, "score: got"},
+		{"test steps", `test("stroppy/postgres-tpcc", "0.1.0", inputs = [], stand = role, run = role, steps = [role("db")])`, "steps"},
+		{"score not a measure", `test("stroppy/postgres-tpcc", "0.1.0", inputs = [], stand = role, run = role, score = role("db"))`, "score: got"},
 		{
 			"score not among the measures",
-			"m = measure(\"m\", unit = \"x\", better = \"higher\")\ntest(\"t\", inputs = [], stand = role, run = role, score = m)",
+			"m = measure(\"m\", unit = \"x\", better = \"higher\")\ntest(\"acme/t\", \"0.1.0\", inputs = [], stand = role, run = role, score = m)",
 			`score "m": the score is not among the test's measures`,
 		},
 		{"facet unknown", `input.int("w", facet = "size")`, "facet"},

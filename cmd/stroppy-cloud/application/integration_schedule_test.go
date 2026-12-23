@@ -64,14 +64,14 @@ func TestLegacyRunsAreNotQueued(t *testing.T) {
 	suiteID := uuid.New()
 	cell := run.Run{
 		ID: uuid.New(), TenantID: tenant.ID, GrapheneNamespace: tenant.GrapheneNamespace,
-		Name: "old cell", Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.Trigger("suite"),
+		Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.Trigger("suite"),
 		SuiteRunID: &suiteID, CellID: "old", CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
 	profile, err := uuid.Parse(e.yandexProfile(e.token(actor, tenant), tenant.Slug))
 	require.NoError(t, err)
 	cell.Snapshot.ProviderProfile = run.Ref{ID: profile}
 	standalone := cell
-	standalone.ID, standalone.Name, standalone.Trigger = uuid.New(), "old run", run.TriggerAPI
+	standalone.ID, standalone.Trigger = uuid.New(), run.TriggerAPI
 	standalone.SuiteRunID, standalone.CellID = nil, ""
 	require.NoError(t, repo.Insert(t.Context(), cell, ""))
 	require.NoError(t, repo.Insert(t.Context(), standalone, ""))

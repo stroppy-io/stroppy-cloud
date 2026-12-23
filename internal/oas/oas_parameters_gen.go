@@ -9953,149 +9953,6 @@ func decodeGetProviderQuotasParams(args [2]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
-// GetPublicPackTextsParams is parameters of getPublicPackTexts operation.
-type GetPublicPackTextsParams struct {
-	// Name of the package line.
-	Name string
-	// The release, as a public rating entry names it after `@`.
-	Version string
-}
-
-func unpackGetPublicPackTextsParams(packed middleware.Parameters) (params GetPublicPackTextsParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "name",
-			In:   "query",
-		}
-		params.Name = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "version",
-			In:   "query",
-		}
-		params.Version = packed[key].(string)
-	}
-	return params
-}
-
-func decodeGetPublicPackTextsParams(args [0]string, argsEscaped bool, r *http.Request) (params GetPublicPackTextsParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: name.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Name = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Name)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: version.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "version",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Version = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     64,
-					MaxLengthSet:  true,
-					Email:         false,
-					Hostname:      false,
-					Regex:         nil,
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Version)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "version",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // GetPublicShareParams is parameters of getPublicShare operation.
 type GetPublicShareParams struct {
 	Token string
@@ -10822,6 +10679,149 @@ func decodeGetPublicShareMetricSeriesParams(args [1]string, argsEscaped bool, r 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "end",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetPublicTestTextsParams is parameters of getPublicTestTexts operation.
+type GetPublicTestTextsParams struct {
+	// Name of the test.
+	Name string
+	// The release, as a public rating entry names it after `@`.
+	Version string
+}
+
+func unpackGetPublicTestTextsParams(packed middleware.Parameters) (params GetPublicTestTextsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "name",
+			In:   "query",
+		}
+		params.Name = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "version",
+			In:   "query",
+		}
+		params.Version = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetPublicTestTextsParams(args [0]string, argsEscaped bool, r *http.Request) (params GetPublicTestTextsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: name.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Name = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Name)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "name",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Version = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Version)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "version",
 			In:   "query",
 			Err:  err,
 		}
@@ -13640,6 +13640,198 @@ func decodeGetTenantSettingsParams(args [1]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// GetTestParams is parameters of getTest operation.
+type GetTestParams struct {
+	// Tenant slug.
+	Slug  string
+	Owner string
+	Name  string
+}
+
+func unpackGetTestParams(packed middleware.Parameters) (params GetTestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "slug",
+			In:   "path",
+		}
+		params.Slug = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "owner",
+			In:   "path",
+		}
+		params.Owner = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "name",
+			In:   "path",
+		}
+		params.Name = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetTestParams(args [3]string, argsEscaped bool, r *http.Request) (params GetTestParams, _ error) {
+	// Decode path: slug.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "slug",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Slug = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z0-9][a-z0-9-]{1,62}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Slug)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "slug",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: owner.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "owner",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Owner = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "owner",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: name.
+	if err := func() error {
+		param := args[2]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[2])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "name",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Name = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "name",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ImportPresetParams is parameters of importPreset operation.
 type ImportPresetParams struct {
 	// Tenant slug.
@@ -14160,18 +14352,18 @@ func decodeLaunchPresetParams(args [2]string, argsEscaped bool, r *http.Request)
 
 // ListExamplesParams is parameters of listExamples operation.
 type ListExamplesParams struct {
-	// Only the examples of this package (owner/name).
-	Pack OptString `json:",omitempty,omitzero"`
+	// Only the examples of this test (owner/name).
+	Test OptString `json:",omitempty,omitzero"`
 }
 
 func unpackListExamplesParams(packed middleware.Parameters) (params ListExamplesParams) {
 	{
 		key := middleware.ParameterKey{
-			Name: "pack",
+			Name: "test",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Pack = v.(OptString)
+			params.Test = v.(OptString)
 		}
 	}
 	return params
@@ -14179,17 +14371,17 @@ func unpackListExamplesParams(packed middleware.Parameters) (params ListExamples
 
 func decodeListExamplesParams(args [0]string, argsEscaped bool, r *http.Request) (params ListExamplesParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: pack.
+	// Decode query: test.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "pack",
+			Name:    "test",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPackVal string
+				var paramsDotTestVal string
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -14201,18 +14393,18 @@ func decodeListExamplesParams(args [0]string, argsEscaped bool, r *http.Request)
 						return err
 					}
 
-					paramsDotPackVal = c
+					paramsDotTestVal = c
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Pack.SetTo(paramsDotPackVal)
+				params.Test.SetTo(paramsDotTestVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Pack.Get(); ok {
+				if value, ok := params.Test.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
 							MinLength:     0,
@@ -14242,7 +14434,7 @@ func decodeListExamplesParams(args [0]string, argsEscaped bool, r *http.Request)
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "pack",
+			Name: "test",
 			In:   "query",
 			Err:  err,
 		}
@@ -15156,29 +15348,15 @@ func decodeListMembersParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
-// ListPackRatingParams is parameters of listPackRating operation.
-type ListPackRatingParams struct {
+// ListPacksParams is parameters of listPacks operation.
+type ListPacksParams struct {
 	// Tenant slug.
 	Slug string
-	// Owner of the package line.
-	Owner string
-	// Name of the package line.
-	Name string
-	// Only this test's ranks.
-	Test OptString `json:",omitempty,omitzero"`
-	// Only this rank key.
-	Rank OptString `json:",omitempty,omitzero"`
-	// The window a configuration's runs are taken from. 30 days by default, so runs of older engine and
-	// tool versions age out.
-	Period OptRatingPeriod `json:",omitempty,omitzero"`
-	// Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the
-	// rest unless filtered out.
-	Origin OptResultOrigin `json:",omitempty,omitzero"`
-	Cursor OptString       `json:",omitempty,omitzero"`
-	Limit  OptInt          `json:",omitempty,omitzero"`
+	// Only packages or only tests.
+	Kind OptPackKind `json:",omitempty,omitzero"`
 }
 
-func unpackListPackRatingParams(packed middleware.Parameters) (params ListPackRatingParams) {
+func unpackListPacksParams(packed middleware.Parameters) (params ListPacksParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "slug",
@@ -15188,76 +15366,17 @@ func unpackListPackRatingParams(packed middleware.Parameters) (params ListPackRa
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "owner",
-			In:   "query",
-		}
-		params.Owner = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "name",
-			In:   "query",
-		}
-		params.Name = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "test",
+			Name: "kind",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Test = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "rank",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Rank = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "period",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Period = v.(OptRatingPeriod)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "origin",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptResultOrigin)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "cursor",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Cursor = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "limit",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Limit = v.(OptInt)
+			params.Kind = v.(OptPackKind)
 		}
 	}
 	return params
 }
 
-func decodeListPackRatingParams(args [1]string, argsEscaped bool, r *http.Request) (params ListPackRatingParams, _ error) {
+func decodeListPacksParams(args [1]string, argsEscaped bool, r *http.Request) (params ListPacksParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode path: slug.
 	if err := func() error {
@@ -15324,129 +15443,17 @@ func decodeListPackRatingParams(args [1]string, argsEscaped bool, r *http.Reques
 			Err:  err,
 		}
 	}
-	// Decode query: owner.
+	// Decode query: kind.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "owner",
+			Name:    "kind",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Owner = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Owner)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "owner",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: name.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Name = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Name)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: test.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "test",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotTestVal string
+				var paramsDotKindVal PackKind
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -15458,105 +15465,18 @@ func decodeListPackRatingParams(args [1]string, argsEscaped bool, r *http.Reques
 						return err
 					}
 
-					paramsDotTestVal = c
+					paramsDotKindVal = PackKind(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Test.SetTo(paramsDotTestVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "test",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: rank.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "rank",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRankVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRankVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Rank.SetTo(paramsDotRankVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "rank",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: period.
-	{
-		val := RatingPeriod("30d")
-		params.Period.SetTo(val)
-	}
-	// Decode query: period.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPeriodVal RatingPeriod
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotPeriodVal = RatingPeriod(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Period.SetTo(paramsDotPeriodVal)
+				params.Kind.SetTo(paramsDotKindVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Period.Get(); ok {
+				if value, ok := params.Kind.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -15574,289 +15494,8 @@ func decodeListPackRatingParams(args [1]string, argsEscaped bool, r *http.Reques
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "period",
+			Name: "kind",
 			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: origin.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "origin",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal ResultOrigin
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = ResultOrigin(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Origin.SetTo(paramsDotOriginVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Origin.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "origin",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: cursor.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "cursor",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotCursorVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotCursorVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Cursor.SetTo(paramsDotCursorVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Cursor.Get(); ok {
-					if err := func() error {
-						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
-							MaxLength:     1024,
-							MaxLengthSet:  true,
-							Email:         false,
-							Hostname:      false,
-							Regex:         nil,
-							MinNumeric:    0,
-							MinNumericSet: false,
-							MaxNumeric:    0,
-							MaxNumericSet: false,
-						}).Validate(string(value)); err != nil {
-							return errors.Wrap(err, "string")
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "cursor",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: limit.
-	{
-		val := int(50)
-		params.Limit.SetTo(val)
-	}
-	// Decode query: limit.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotLimitVal int
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToInt(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotLimitVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Limit.SetTo(paramsDotLimitVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Limit.Get(); ok {
-					if err := func() error {
-						if err := (validate.Int{
-							MinSet:        true,
-							Min:           1,
-							MaxSet:        true,
-							Max:           200,
-							MinExclusive:  false,
-							MaxExclusive:  false,
-							MultipleOfSet: false,
-							MultipleOf:    0,
-							Pattern:       nil,
-						}).Validate(int64(value)); err != nil {
-							return errors.Wrap(err, "int")
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ListPacksParams is parameters of listPacks operation.
-type ListPacksParams struct {
-	// Tenant slug.
-	Slug string
-}
-
-func unpackListPacksParams(packed middleware.Parameters) (params ListPacksParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "slug",
-			In:   "path",
-		}
-		params.Slug = packed[key].(string)
-	}
-	return params
-}
-
-func decodeListPacksParams(args [1]string, argsEscaped bool, r *http.Request) (params ListPacksParams, _ error) {
-	// Decode path: slug.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "slug",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Slug = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^[a-z0-9][a-z0-9-]{1,62}$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Slug)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "slug",
-			In:   "path",
 			Err:  err,
 		}
 	}
@@ -15870,6 +15509,8 @@ type ListPresetsParams struct {
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt    `json:",omitempty,omitzero"`
 	Q      OptString `json:",omitempty,omitzero"`
+	// Only presets of this test (owner/name).
+	Test OptString `json:",omitempty,omitzero"`
 }
 
 func unpackListPresetsParams(packed middleware.Parameters) (params ListPresetsParams) {
@@ -15905,6 +15546,15 @@ func unpackListPresetsParams(packed middleware.Parameters) (params ListPresetsPa
 		}
 		if v, ok := packed[key]; ok {
 			params.Q = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "test",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Test = v.(OptString)
 		}
 	}
 	return params
@@ -16184,6 +15834,74 @@ func decodeListPresetsParams(args [1]string, argsEscaped bool, r *http.Request) 
 			Err:  err,
 		}
 	}
+	// Decode query: test.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "test",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTestVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTestVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Test.SetTo(paramsDotTestVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Test.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     256,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "test",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -16273,12 +15991,284 @@ func decodeListProviderProfilesParams(args [1]string, argsEscaped bool, r *http.
 	return params, nil
 }
 
-// ListPublicPackRatingParams is parameters of listPublicPackRating operation.
-type ListPublicPackRatingParams struct {
-	// Name of the package line.
+// ListPublicRatedTestsParams is parameters of listPublicRatedTests operation.
+type ListPublicRatedTestsParams struct {
+	// The window a configuration's runs are taken from. 30 days by default, so runs of older engine and
+	// tool versions age out.
+	Period OptRatingPeriod `json:",omitempty,omitzero"`
+}
+
+func unpackListPublicRatedTestsParams(packed middleware.Parameters) (params ListPublicRatedTestsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "period",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Period = v.(OptRatingPeriod)
+		}
+	}
+	return params
+}
+
+func decodeListPublicRatedTestsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListPublicRatedTestsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: period.
+	{
+		val := RatingPeriod("30d")
+		params.Period.SetTo(val)
+	}
+	// Decode query: period.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "period",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPeriodVal RatingPeriod
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPeriodVal = RatingPeriod(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Period.SetTo(paramsDotPeriodVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Period.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "period",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListPublicShareMetricNamesParams is parameters of listPublicShareMetricNames operation.
+type ListPublicShareMetricNamesParams struct {
+	Token string
+	Start OptDateTime `json:",omitempty,omitzero"`
+	End   OptDateTime `json:",omitempty,omitzero"`
+}
+
+func unpackListPublicShareMetricNamesParams(packed middleware.Parameters) (params ListPublicShareMetricNamesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "token",
+			In:   "path",
+		}
+		params.Token = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "start",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Start = v.(OptDateTime)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "end",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.End = v.(OptDateTime)
+		}
+	}
+	return params
+}
+
+func decodeListPublicShareMetricNamesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListPublicShareMetricNamesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: token.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "token",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Token = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     32,
+					MinLengthSet:  true,
+					MaxLength:     128,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Token)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "token",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: start.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "start",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStartVal time.Time
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToDateTime(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStartVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Start.SetTo(paramsDotStartVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "start",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: end.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "end",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotEndVal time.Time
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToDateTime(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotEndVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.End.SetTo(paramsDotEndVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "end",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListPublicTestRatingParams is parameters of listPublicTestRating operation.
+type ListPublicTestRatingParams struct {
+	// Name of the test.
 	Name string
-	// Only this test's ranks.
-	Test OptString `json:",omitempty,omitzero"`
 	// Only this rank key.
 	Rank OptString `json:",omitempty,omitzero"`
 	// The window a configuration's runs are taken from. 30 days by default, so runs of older engine and
@@ -16291,22 +16281,13 @@ type ListPublicPackRatingParams struct {
 	Limit  OptInt          `json:",omitempty,omitzero"`
 }
 
-func unpackListPublicPackRatingParams(packed middleware.Parameters) (params ListPublicPackRatingParams) {
+func unpackListPublicTestRatingParams(packed middleware.Parameters) (params ListPublicTestRatingParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "name",
 			In:   "query",
 		}
 		params.Name = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "test",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Test = v.(OptString)
-		}
 	}
 	{
 		key := middleware.ParameterKey{
@@ -16356,7 +16337,7 @@ func unpackListPublicPackRatingParams(packed middleware.Parameters) (params List
 	return params
 }
 
-func decodeListPublicPackRatingParams(args [0]string, argsEscaped bool, r *http.Request) (params ListPublicPackRatingParams, _ error) {
+func decodeListPublicTestRatingParams(args [0]string, argsEscaped bool, r *http.Request) (params ListPublicTestRatingParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: name.
 	if err := func() error {
@@ -16410,47 +16391,6 @@ func decodeListPublicPackRatingParams(args [0]string, argsEscaped bool, r *http.
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: test.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "test",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotTestVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotTestVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Test.SetTo(paramsDotTestVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "test",
 			In:   "query",
 			Err:  err,
 		}
@@ -16748,280 +16688,6 @@ func decodeListPublicPackRatingParams(args [0]string, argsEscaped bool, r *http.
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ListPublicRatedPacksParams is parameters of listPublicRatedPacks operation.
-type ListPublicRatedPacksParams struct {
-	// The window a configuration's runs are taken from. 30 days by default, so runs of older engine and
-	// tool versions age out.
-	Period OptRatingPeriod `json:",omitempty,omitzero"`
-}
-
-func unpackListPublicRatedPacksParams(packed middleware.Parameters) (params ListPublicRatedPacksParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "period",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Period = v.(OptRatingPeriod)
-		}
-	}
-	return params
-}
-
-func decodeListPublicRatedPacksParams(args [0]string, argsEscaped bool, r *http.Request) (params ListPublicRatedPacksParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Set default value for query: period.
-	{
-		val := RatingPeriod("30d")
-		params.Period.SetTo(val)
-	}
-	// Decode query: period.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPeriodVal RatingPeriod
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotPeriodVal = RatingPeriod(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Period.SetTo(paramsDotPeriodVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Period.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "period",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ListPublicShareMetricNamesParams is parameters of listPublicShareMetricNames operation.
-type ListPublicShareMetricNamesParams struct {
-	Token string
-	Start OptDateTime `json:",omitempty,omitzero"`
-	End   OptDateTime `json:",omitempty,omitzero"`
-}
-
-func unpackListPublicShareMetricNamesParams(packed middleware.Parameters) (params ListPublicShareMetricNamesParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "token",
-			In:   "path",
-		}
-		params.Token = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "start",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Start = v.(OptDateTime)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "end",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.End = v.(OptDateTime)
-		}
-	}
-	return params
-}
-
-func decodeListPublicShareMetricNamesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListPublicShareMetricNamesParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: token.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "token",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Token = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     32,
-					MinLengthSet:  true,
-					MaxLength:     128,
-					MaxLengthSet:  true,
-					Email:         false,
-					Hostname:      false,
-					Regex:         nil,
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Token)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "token",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode query: start.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "start",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotStartVal time.Time
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToDateTime(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotStartVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Start.SetTo(paramsDotStartVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "start",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: end.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "end",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotEndVal time.Time
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToDateTime(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotEndVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.End.SetTo(paramsDotEndVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "end",
 			In:   "query",
 			Err:  err,
 		}
@@ -17991,8 +17657,8 @@ type ListRunsParams struct {
 	Favorites       OptBool     `json:",omitempty,omitzero"`
 	Status          []RunStatus `json:",omitempty"`
 	ProviderProfile []uuid.UUID `json:",omitempty"`
-	// Exact pinned package test address.
-	PackTest OptString `json:",omitempty,omitzero"`
+	// Only runs of this test: owner/name is every version of it, owner/name@X.Y.Z that one.
+	Test OptString `json:",omitempty,omitzero"`
 	// Only runs created strictly before this time.
 	CreatedBefore OptDateTime `json:",omitempty,omitzero"`
 	PresetID      OptUUID     `json:",omitempty,omitzero"`
@@ -18086,11 +17752,11 @@ func unpackListRunsParams(packed middleware.Parameters) (params ListRunsParams) 
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "pack_test",
+			Name: "test",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.PackTest = v.(OptString)
+			params.Test = v.(OptString)
 		}
 	}
 	{
@@ -18651,17 +18317,17 @@ func decodeListRunsParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 			Err:  err,
 		}
 	}
-	// Decode query: pack_test.
+	// Decode query: test.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "pack_test",
+			Name:    "test",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPackTestVal string
+				var paramsDotTestVal string
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -18673,18 +18339,18 @@ func decodeListRunsParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 						return err
 					}
 
-					paramsDotPackTestVal = c
+					paramsDotTestVal = c
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.PackTest.SetTo(paramsDotPackTestVal)
+				params.Test.SetTo(paramsDotTestVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.PackTest.Get(); ok {
+				if value, ok := params.Test.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
 							MinLength:     0,
@@ -18714,7 +18380,7 @@ func decodeListRunsParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "pack_test",
+			Name: "test",
 			In:   "query",
 			Err:  err,
 		}
@@ -21914,6 +21580,661 @@ func unpackListTenantTokensParams(packed middleware.Parameters) (params ListTena
 }
 
 func decodeListTenantTokensParams(args [1]string, argsEscaped bool, r *http.Request) (params ListTenantTokensParams, _ error) {
+	// Decode path: slug.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "slug",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Slug = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z0-9][a-z0-9-]{1,62}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Slug)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "slug",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListTestRatingParams is parameters of listTestRating operation.
+type ListTestRatingParams struct {
+	// Tenant slug.
+	Slug string
+	// Owner of the test.
+	Owner string
+	// Name of the test.
+	Name string
+	// Only this rank key.
+	Rank OptString `json:",omitempty,omitzero"`
+	// The window a configuration's runs are taken from. 30 days by default, so runs of older engine and
+	// tool versions age out.
+	Period OptRatingPeriod `json:",omitempty,omitzero"`
+	// Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the
+	// rest unless filtered out.
+	Origin OptResultOrigin `json:",omitempty,omitzero"`
+	Cursor OptString       `json:",omitempty,omitzero"`
+	Limit  OptInt          `json:",omitempty,omitzero"`
+}
+
+func unpackListTestRatingParams(packed middleware.Parameters) (params ListTestRatingParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "slug",
+			In:   "path",
+		}
+		params.Slug = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "owner",
+			In:   "query",
+		}
+		params.Owner = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "name",
+			In:   "query",
+		}
+		params.Name = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "rank",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Rank = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "period",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Period = v.(OptRatingPeriod)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "origin",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptResultOrigin)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "cursor",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Cursor = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptInt)
+		}
+	}
+	return params
+}
+
+func decodeListTestRatingParams(args [1]string, argsEscaped bool, r *http.Request) (params ListTestRatingParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: slug.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "slug",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Slug = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z0-9][a-z0-9-]{1,62}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Slug)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "slug",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: owner.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "owner",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Owner = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Owner)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "owner",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: name.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Name = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[a-z][a-z0-9_-]{0,61}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Name)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "name",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: rank.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "rank",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotRankVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRankVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Rank.SetTo(paramsDotRankVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "rank",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: period.
+	{
+		val := RatingPeriod("30d")
+		params.Period.SetTo(val)
+	}
+	// Decode query: period.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "period",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPeriodVal RatingPeriod
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPeriodVal = RatingPeriod(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Period.SetTo(paramsDotPeriodVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Period.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "period",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: origin.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "origin",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal ResultOrigin
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = ResultOrigin(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "origin",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: cursor.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "cursor",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCursorVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCursorVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Cursor.SetTo(paramsDotCursorVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Cursor.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     1024,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "cursor",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: limit.
+	{
+		val := int(50)
+		params.Limit.SetTo(val)
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLimitVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           200,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+							Pattern:       nil,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListTestsParams is parameters of listTests operation.
+type ListTestsParams struct {
+	// Tenant slug.
+	Slug string
+}
+
+func unpackListTestsParams(packed middleware.Parameters) (params ListTestsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "slug",
+			In:   "path",
+		}
+		params.Slug = packed[key].(string)
+	}
+	return params
+}
+
+func decodeListTestsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListTestsParams, _ error) {
 	// Decode path: slug.
 	if err := func() error {
 		param := args[0]

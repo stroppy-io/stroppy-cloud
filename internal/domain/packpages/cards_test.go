@@ -19,21 +19,21 @@ import (
 )
 
 const (
-	pinnedSmoke = "acme/check@1.2.3/smoke"
-	smokeLine   = "acme/check@v1/smoke"
+	pinnedSmoke = "acme/check@1.2.3"
+	smokeName   = "acme/check"
 )
 
-// fixtureHistory answers the earlier runs it holds and remembers the lines
+// fixtureHistory answers the earlier runs it holds and remembers the tests
 // it was asked for.
 type fixtureHistory struct {
 	runs  []ScoredRun
 	asked *[][]string
 }
 
-func (h fixtureHistory) ScoredBefore(_ context.Context, _ uuid.UUID, lines []string, _ time.Time, _ int) (
+func (h fixtureHistory) ScoredBefore(_ context.Context, _ uuid.UUID, tests []string, _ time.Time, _ int) (
 	[]ScoredRun, error,
 ) {
-	*h.asked = append(*h.asked, lines)
+	*h.asked = append(*h.asked, tests)
 
 	return h.runs, nil
 }
@@ -64,7 +64,7 @@ func TestFaceCard(t *testing.T) {
 
 	shown := face{
 		test: &abi.TestManifest{
-			Key: "smoke", System: "PostgreSQL", Score: "tps",
+			Pack: &abi.Manifest{Name: smokeName}, System: "PostgreSQL", Score: "tps",
 			Inputs: []abi.InputM{
 				{Key: "version", Facet: abi.FacetSystem},
 				{Key: "ha", Facet: abi.FacetOption, Default: "none"},
@@ -73,13 +73,17 @@ func TestFaceCard(t *testing.T) {
 				{Key: "tuning"},
 				{Key: "warehouses", Facet: abi.FacetScale},
 				{Key: "streams", Facet: abi.FacetWorkload},
+				{Key: "length", Kind: abi.TDuration, Facet: abi.FacetWorkload},
 			},
-			Steps:    []abi.StepM{{Key: "load"}, {Key: "measure"}},
-			Measures: []abi.MeasureM{{Key: "tps", Unit: "reqps", Better: "higher"}},
+			Steps: []abi.StepM{{Key: "load"}, {Key: "measure"}},
+			Measures: []abi.MeasureM{
+				{Key: "tps", Unit: "reqps", Better: "higher"},
+				{Key: "qps", Unit: "reqps", Better: "higher", Series: &abi.Source{Kind: abi.SrcMetric, Expr: "sum(qps)"}},
+			},
 		},
 		words: map[string]string{
-			"tests.smoke": "Smoke on PostgreSQL", "inputs.version": "PostgreSQL version", "inputs.ha": "High availability",
-			"inputs.ha.patroni": "Patroni", "inputs.warehouses": "Warehouses", "steps.load": "Load", "measures.tps": "Rate", "needs.tps": "one clean pass",
+			"title": "Smoke on PostgreSQL", "inputs.version": "PostgreSQL version", "inputs.ha": "High availability",
+			"inputs.ha.patroni": "Patroni", "inputs.warehouses": "Warehouses", "steps.load": "Load", "measures.tps": "Rate", "needs.tps": "one clean pass", "measures.qps": "Queries",
 		},
 	}
 
@@ -108,12 +112,14 @@ func TestFaceCard(t *testing.T) {
 		})
 	}
 
-	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "tuning": "auto"}, nil)
+	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "length": "5400s", "tuning": "auto"}, nil)
 	require.Equal(t, "Smoke on PostgreSQL", card.Title)
 	require.Equal(t, []CardChip{{"warehouses", "Warehouses", "100"}}, card.Scale)
-	require.Equal(t, []CardChip{{"streams", "streams", "4"}}, card.Workload)
+	require.Equal(t, []CardChip{{"streams", "streams", "4"}, {"length", "length", "1h30m"}}, card.Workload)
 	require.Equal(t, []CardStep{{"load", "Load"}, {"measure", "measure"}}, card.Steps)
 	require.Equal(t, &CardScore{Measure: "tps", Label: "Rate", Unit: "reqps", Better: "higher", Needs: "one clean pass"}, card.Score)
+	require.Equal(t, &CardScore{Measure: "qps", Label: "Queries", Unit: "reqps", Better: "higher"}, card.Live,
+		"the score has no series: the first measure that has one stands for it")
 	require.Equal(t, []string{"version", "ha", "pooler", "replicas", "warehouses"}, shown.compared(),
 		"runs of other topologies are not compared")
 }
@@ -121,22 +127,12 @@ func TestFaceCard(t *testing.T) {
 func TestFaceCardWithoutASystemNameNamesTheInput(t *testing.T) {
 	t.Parallel()
 
-	shown := face{test: &abi.TestManifest{Key: "x", Inputs: []abi.InputM{{Key: "storage", Facet: abi.FacetSystem}}}}
+	shown := face{test: &abi.TestManifest{Pack: &abi.Manifest{Name: "acme/x"}, Inputs: []abi.InputM{{Key: "storage", Facet: abi.FacetSystem}}}}
 	card := shown.card(map[string]string{"storage": "minio"}, nil)
 	require.Equal(t, []CardChip{{"storage", "storage", "minio"}}, card.System)
+	require.Equal(t, "acme/x", card.Title, "a test without a title goes by its name")
 	require.Nil(t, card.Score)
-}
-
-func TestParsePinned(t *testing.T) {
-	t.Parallel()
-
-	pinned, err := parsePinned(pinnedSmoke)
-	require.NoError(t, err)
-	require.Equal(t, smokeLine, pinned.line())
-	require.Equal(t, "1.2.3", pinned.version)
-
-	_, err = parsePinned("acme/check")
-	require.Error(t, err)
+	require.Nil(t, card.Live)
 }
 
 // The runs of every release of a line are shown by its newest release, read
@@ -145,9 +141,9 @@ func TestListCardsShowsALineByItsNewestRelease(t *testing.T) {
 	t.Parallel()
 
 	r, release := smoke(t, map[string]string{"engine": "pg"})
-	newest := *release.Tests[0]
+	newest := *release.Test
 	newest.System, newest.Inputs = "PostgreSQL", []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}}
-	latest := packages.Release{Version: "1.9.0", Tests: []*abi.TestManifest{&newest}}
+	latest := packages.Release{Version: "1.9.0", Test: &newest}
 
 	var asked []string
 
@@ -169,9 +165,9 @@ func TestListCardsShowsALineByItsNewestRelease(t *testing.T) {
 func TestListCardsFallsBackToThePinnedRelease(t *testing.T) {
 	t.Parallel()
 
-	gone := packages.Release{Version: "1.9.0", Tests: []*abi.TestManifest{{Key: "other"}}}
+	gone := packages.Release{Version: "1.9.0"}
 
-	for name, latest := range map[string]*packages.Release{"no stable release": nil, "the test is gone": &gone} {
+	for name, latest := range map[string]*packages.Release{"no stable release": nil, "no test in it": &gone} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -190,33 +186,33 @@ func TestListCardsFindsThePreviousComparableRun(t *testing.T) {
 	r, release := smoke(t, map[string]string{"scale": "10", "streams": "1"})
 	r.CreatedAt = time.Unix(1000, 0)
 	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
-	release.Tests[0].Score = "rate"
-	release.Tests[0].Inputs = []abi.InputM{{Key: "scale", Facet: abi.FacetScale}, {Key: "streams", Facet: abi.FacetWorkload}}
+	release.Test.Score = "rate"
+	release.Test.Inputs = []abi.InputM{{Key: "scale", Facet: abi.FacetScale}, {Key: "streams", Facet: abi.FacetWorkload}}
 
-	earlier := func(at int64, line, scale, measure string) ScoredRun {
+	earlier := func(at int64, test, scale, measure string) ScoredRun {
 		return ScoredRun{
-			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: line, Inputs: map[string]string{"scale": scale, "streams": "4"},
+			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Test: test, Inputs: map[string]string{"scale": scale, "streams": "4"},
 			Measures: map[string]run.PackMeasureResult{measure: {Value: 3}},
 		}
 	}
-	match := earlier(500, smokeLine, "10", "rate")
+	match := earlier(500, smokeName, "10", "rate")
 
 	var asked [][]string
 
 	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, fixtureHistory{
 		asked: &asked, runs: []ScoredRun{
-			earlier(2000, smokeLine, "10", "rate"),            // later than the run
-			earlier(900, "acme/other@v1/smoke", "10", "rate"), // another test
-			earlier(800, smokeLine, "100", "rate"),            // another scale
-			earlier(700, smokeLine, "10", "latency"),          // no such score
-			match, earlier(400, smokeLine, "10", "rate"),
+			earlier(2000, smokeName, "10", "rate"),   // later than the run
+			earlier(900, "acme/other", "10", "rate"), // another test
+			earlier(800, smokeName, "100", "rate"),   // another scale
+			earlier(700, smokeName, "10", "latency"), // no such score
+			match, earlier(400, smokeName, "10", "rate"),
 		},
 	}, time.Now)
 	require.NoError(t, err)
 
 	cards := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")
 	require.Equal(t, PreviousRun{RunID: match.ID, Value: 3}, cards[r.ID].Previous)
-	require.Equal(t, [][]string{{smokeLine}}, asked, "one read for the page")
+	require.Equal(t, [][]string{{smokeName}}, asked, "one read for the page")
 }
 
 // What the test named at the launch is the system line; a run of another
@@ -228,8 +224,8 @@ func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	r.CreatedAt = time.Unix(1000, 0)
 	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
 	r.Snapshot.Pack.Topology = &bind.Plan{System: []decl.SystemPart{{Name: "Trino", Version: "484"}, {Name: "Ranger", Version: "2.9.0"}}}
-	release.Tests[0].Score = "rate"
-	release.Tests[0].Inputs = []abi.InputM{
+	release.Test.Score = "rate"
+	release.Test.Inputs = []abi.InputM{
 		{Key: "engine", Facet: abi.FacetSystem},
 		{Key: "copies", Facet: abi.FacetOption, Default: "none"},
 		{Key: "audit", Facet: abi.FacetOption, Default: "off"},
@@ -237,7 +233,7 @@ func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 
 	earlier := func(at int64, version string) ScoredRun {
 		return ScoredRun{
-			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: smokeLine,
+			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Test: smokeName,
 			Inputs:   map[string]string{"engine": "pg", "copies": "group", "audit": "off"},
 			System:   []decl.SystemPart{{Name: "Trino", Version: version}, {Name: "Ranger", Version: "2.9.0"}},
 			Measures: map[string]run.PackMeasureResult{"rate": {Value: 3}},
@@ -291,8 +287,8 @@ func TestListCardsReadsAFinishedTrendOnce(t *testing.T) {
 
 			r, release := smoke(t, nil)
 			r.GrapheneNamespace = "t-acme"
-			release.Tests[0].Score = "rate"
-			release.Tests[0].Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
+			release.Test.Score = "rate"
+			release.Test.Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
 
 			finished := r.StartedAt.Add(time.Minute)
 			r.FinishedAt = &finished
@@ -373,5 +369,15 @@ func BenchmarkTrendIn(b *testing.B) {
 
 	for b.Loop() {
 		trendIn(frames)
+	}
+}
+
+func TestDurationText(t *testing.T) {
+	t.Parallel()
+
+	for given, want := range map[string]string{
+		"600s": "10m", "10m0s": "10m", "1h0m0s": "1h", "5400s": "1h30m", "90s": "1m30s", "1h0m5s": "1h0m5s", "0s": "0s", "soon": "soon",
+	} {
+		require.Equal(t, want, durationText(given), given)
 	}
 }

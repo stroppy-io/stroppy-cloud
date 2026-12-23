@@ -1,7 +1,7 @@
 import type { Schemas } from '@api/types'
 import { createDataFrame, createTheme, FieldType } from '@grafana/data'
 import { describe, expect, it } from 'vitest'
-import report from '../../../../packs/acme/s3-compat@v0/testdata/report.json'
+import report from '../../../../tests/testdata/s3-compat/testdata/report.json'
 import { codeContent, keyValues } from './content'
 import { sourceKey } from './sources'
 

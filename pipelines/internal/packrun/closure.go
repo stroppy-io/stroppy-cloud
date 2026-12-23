@@ -34,7 +34,7 @@ type loadedPack struct {
 // load fetches the closure from the registry and loads the test on a host
 // whose @ctx bodies are this run's (they read the run as it fills in).
 func (r *run) load(ctx pipeline.Context) (*loadedPack, error) {
-	address, err := r.in.Address()
+	module, _, err := r.in.Address()
 	if err != nil {
 		return nil, platform(spec.FailRefused, err, "", nil)
 	}
@@ -50,11 +50,6 @@ func (r *run) load(ctx pipeline.Context) (*loadedPack, error) {
 		return nil, platform(spec.FailClosure, err, "", map[string]string{"sha256": r.in.Closure.SHA256})
 	}
 
-	module, err := version.ParseModule(address.Module)
-	if err != nil {
-		return nil, platform(spec.FailRefused, err, "", nil)
-	}
-
 	files, err := hostClosure(fetched.Closure)
 	if err != nil {
 		return nil, platform(spec.FailClosure, err, "", nil)
@@ -65,7 +60,7 @@ func (r *run) load(ctx pipeline.Context) (*loadedPack, error) {
 
 	// The workflow has no Go context to cancel the thread with; the run's
 	// end stops the goroutine the thread runs in.
-	test, err := h.Load(context.Background(), files, module, address.Key, r.in.Inputs)
+	test, err := h.Load(context.Background(), files, module, r.in.Inputs)
 	if err != nil {
 		return nil, packageFailure(err)
 	}

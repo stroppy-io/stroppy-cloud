@@ -2,7 +2,7 @@ import type { Comparison, Run, Share } from '@api/types'
 import { noContent, notFound, problem, route } from '../router'
 import { launchPackRun } from '../run-factory'
 import { sortRuns } from '../run-sort'
-import { measuresOf, testOf } from '../seed'
+import { measuresOf, runName, testOf } from '../seed'
 import { getSimulation } from '../simulation'
 import { treeOf } from '../tree'
 import { facet, iso, matchesSearch, multi, paginate, parseListQuery, uuid } from '../util'
@@ -13,7 +13,7 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
   const status = multi(q, 'status')
   const provider = multi(q, 'provider_profile')
   const trigger = multi(q, 'trigger')
-  const packTest = q.get('pack_test')
+  const test = q.get('test')
   const createdBefore = q.get('created_before')
   const presetId = q.get('preset_id')
   const matrixRunId = q.get('matrix_run_id')
@@ -28,7 +28,7 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
     if (status.length && !status.includes(r.status)) return false
     if (provider.length && !provider.includes(r.snapshot.provider_profile.id)) return false
     if (trigger.length && !trigger.includes(r.trigger)) return false
-    if (packTest && r.pack?.test !== packTest) return false
+    if (test && r.pack?.test.split('@')[0] !== test) return false
     if (createdBefore && Date.parse(r.created_at) >= Date.parse(createdBefore)) return false
     if (presetId && r.trigger_ref?.schedule_id !== presetId) return false
     if (matrixRunId && r.trigger_ref?.parent_run_id !== matrixRunId) return false
@@ -45,7 +45,7 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
     }
     if (
       !matchesSearch(
-        `${r.name} ${r.pack?.test ?? ''} ${r.author.display_name ?? ''}`,
+        `${runName(r)} ${r.pack?.test ?? ''} ${r.author.display_name ?? ''}`,
         search ?? undefined
       )
     )
@@ -127,21 +127,9 @@ route('PATCH', '/api/v1/t/:slug/runs/:id', ({ store, params, body }) => {
   const { t, run } = getRun(store, params.slug, params.id)
   if (!t || !run) return notFound('run')
   const b = body as {
-    name?: string
     notes?: string
     labels?: Record<string, string>
     rating?: LibraryRun['rating']
-  }
-  if (b.name !== undefined) {
-    if (!b.name.trim())
-      return problem(400, 'validation_failed', 'name required', {
-        validation: {
-          errors: [
-            { path: 'name', code: 'REQUIRED', severity: 'ERROR', message: 'Name cannot be empty' },
-          ],
-        },
-      })
-    run.name = b.name.trim()
   }
   if (b.notes !== undefined) run.notes = b.notes
   if (b.labels !== undefined) run.labels = b.labels
@@ -156,7 +144,7 @@ route('DELETE', '/api/v1/t/:slug/runs/:id', ({ store, params }) => {
     return problem(409, 'run_not_terminal', 'Cancel the run before deleting it.')
   t.runs = t.runs.filter((r) => r.id !== run.id)
   delete t.runLive[run.id]
-  store.audit(params.slug, 'run.delete', { kind: 'run', id: run.id, name: run.name })
+  store.audit(params.slug, 'run.delete', { kind: 'run', id: run.id, name: runName(run) })
   return noContent()
 })
 
@@ -444,7 +432,7 @@ route('GET', '/api/v1/t/:slug/runs/:id/export', ({ store, params, query }) => {
   if (!run) return notFound('run')
   const format = query.get('format') ?? 'json'
   if (format === 'json') return { json: run }
-  const md = `# ${run.name}\n\n- status: ${run.status}\n- test: ${run.pack?.test ?? '—'}\n- started: ${run.started_at ?? '—'}\n- duration: ${run.duration ?? '—'}\n`
+  const md = `# ${runName(run)}\n\n- status: ${run.status}\n- test: ${run.pack?.test ?? '—'}\n- started: ${run.started_at ?? '—'}\n- duration: ${run.duration ?? '—'}\n`
   return { json: { format, content: md } }
 })
 
@@ -458,7 +446,7 @@ route('POST', '/api/v1/t/:slug/runs/:id:cancel', ({ store, params }) => {
     run.status_reason = 'cancelled before start'
     run.finished_at = iso()
   } else getSimulation(store).cancelRun(params.slug, run)
-  store.audit(params.slug, 'run.cancel', { kind: 'run', id: run.id, name: run.name })
+  store.audit(params.slug, 'run.cancel', { kind: 'run', id: run.id, name: runName(run) })
   return { json: run }
 })
 
@@ -531,13 +519,13 @@ route('POST', '/api/v1/t/:slug/runs/:id:share', ({ store, params, body }) => {
   const share = createShare(
     t,
     store,
-    { kind: 'run', id: run.id, name: run.name },
+    { kind: 'run', id: run.id, name: runName(run) },
     (body ?? {}) as { ttl?: string; scope?: Share['scope']; title?: string }
   )
   store.audit(params.slug, 'share.create', {
     kind: 'share',
     id: share.id,
-    name: share.title ?? run.name,
+    name: share.title ?? runName(run),
   })
   return { status: 201, json: share }
 })
@@ -556,7 +544,7 @@ export function buildComparison(
   if (runs.length < 2) return undefined
   const base = runs.find((r) => r.id === baseline) ?? runs[0]
   // The measures the pinned tests declare; the runs of one test compare by them.
-  const { test } = testOf(base.pack?.test ?? '')
+  const test = testOf(base.pack?.test ?? '')
   const comparable = runs.filter((r) => r.pack?.test === base.pack?.test)
   const metrics = test.measures.map((def) => {
     const bv = measuresOf(base)[def.key]
@@ -585,7 +573,6 @@ export function buildComparison(
   })
   const columns = runs.map((r) => ({
     run_id: r.id,
-    name: r.name,
     status: r.status,
     summary: r.summary,
     pack: r.pack,

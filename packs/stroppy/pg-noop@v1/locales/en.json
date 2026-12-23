@@ -1,0 +1,4 @@
+{
+  "title": "pg-noop",
+  "about": "Answers the PostgreSQL protocol and stores nothing: the ceiling of the load itself."
+}

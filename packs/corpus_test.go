@@ -1,0 +1,303 @@
+// Package packs_test checks the shipped packages (packs/) and the shipped
+// tests assembled from them (tests/).
+package packs_test
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.starlark.net/starlark"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind/bindtest"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+const testsRoot = "../tests"
+
+// module is a package or a test of the tree with everything it is built of.
+type module struct {
+	name    version.Module
+	dir     string
+	closure host.Closure
+}
+
+// moduleOf resolves the module of a directory over the packages of the tree.
+func moduleOf(t *testing.T, dir string) module {
+	t.Helper()
+
+	name, resolved, err := resolve.Dir(t.Context(), resolve.DirSource{Root: "."}, dir)
+	require.NoError(t, err)
+
+	return module{name: name, dir: dir, closure: resolved.Closure}
+}
+
+func newHost() *host.Host { return host.New(provider.Builtin(), host.DefaultLimits(), nil) }
+
+// shipped are the directories of the packages and of the tests.
+func shipped(t *testing.T) ([]string, []string) {
+	t.Helper()
+
+	packages, err := filepath.Glob("stroppy/*/" + host.PackFile)
+	require.NoError(t, err)
+	tests, err := filepath.Glob(testsRoot + "/*/" + host.TestFile)
+	require.NoError(t, err)
+	require.NotEmpty(t, packages)
+	require.NotEmpty(t, tests)
+
+	for _, found := range [][]string{packages, tests} {
+		for i, file := range found {
+			found[i] = filepath.Dir(file)
+		}
+	}
+
+	return packages, tests
+}
+
+// Every shipped package and test, and the fixture of the documentation, passes
+// the checks of publication and its own *_test.star.
+func TestEverythingPublishes(t *testing.T) {
+	t.Parallel()
+
+	packages, tests := shipped(t)
+	known := stroppySeries(t)
+
+	for _, dir := range slices.Concat(packages, tests, []string{testsRoot + "/testdata/s3-compat"}) {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			t.Parallel()
+
+			mod := moduleOf(t, dir)
+			report, err := newHost().Evaluate(t.Context(), mod.closure, mod.name)
+			require.NoError(t, err)
+
+			for _, diagnostic := range report.Diagnostics {
+				require.NotEqual(t, check.SevError, diagnostic.Severity, "%s", diagnostic)
+			}
+
+			requireSeries(t, known, report.Test)
+
+			root, err := filepath.Abs(dir)
+			require.NoError(t, err)
+			result, err := newHost().TestPackage(t.Context(), mod.closure, mod.name, root, host.Selection{})
+			require.NoError(t, err)
+
+			for _, one := range result.Tests {
+				require.True(t, one.OK, "%s: %s\n%s", one.Name, one.Error, one.Detail)
+			}
+		})
+	}
+}
+
+// variants are the launches of a test whose input changes what stands.
+func variants() map[string][]map[string]any {
+	out := map[string][]map[string]any{
+		"tpcds-trino-s3": {{"storage": "ceph"}, {"storage": "garage"}, {"storage": "s3r"}, {"storage": "seaweedfs"}},
+		"tpcc-cockroach": {{"nodes": "1"}},
+		"tpcc-picodata":  {{"copies": 2, "version": "26.1"}},
+		"tpcc-mysql":     {{"copies": "async", "proxy": true}, {"copies": "semi_sync", "version": "8.0"}, {"copies": "group", "proxy": true}},
+		"tpcc-mariadb":   {{"copies": "async", "proxy": "maxscale"}, {"copies": "semi_sync"}, {"copies": "galera", "proxy": "proxysql"}},
+		"tpch-mpp":       {{"release": "greenplum-6.27.1", "hosts": 3}},
+		"tpcds-mpp":      {{"release": "cloudberry-2.1.0", "hosts": 2, "per_host": 3}},
+		"tpcc-ydb":       {{"erasure": "block-4-2"}},
+	}
+
+	for _, database := range []string{"postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb"} {
+		for _, test := range []string{"tpcc-server", "simple-server"} {
+			out[test] = append(out[test], map[string]any{"database": database})
+		}
+	}
+
+	out["simple-server"] = append(out["simple-server"], map[string]any{"database": "pg-noop"})
+
+	return out
+}
+
+// Every test is observed and drawn whole: each service of its stand answers
+// metrics to the agent, itself or through its exporter, and stands on a
+// link, no port is claimed twice, the test names what is under test, and the
+// files each machine gets are written with the addresses of a bound stand.
+func TestStandsAreObservedAndLinked(t *testing.T) {
+	t.Parallel()
+
+	_, tests := shipped(t)
+
+	for _, dir := range tests {
+		for _, inputs := range append([]map[string]any{nil}, variants()[filepath.Base(dir)]...) {
+			t.Run(fmt.Sprint(filepath.Base(dir), inputs), func(t *testing.T) {
+				t.Parallel()
+
+				loaded, bound := launched(t, newHost(), moduleOf(t, dir), inputs)
+				defer loaded.Stop()
+
+				system, err := decl.SystemOf(loaded.Thread, loaded.Test, loaded.Inputs)
+				require.NoError(t, err)
+				require.NotEmpty(t, system, "the test names nothing under test")
+
+				requireObserved(t, bound)
+				requireWritten(t, loaded.Thread, bound)
+			})
+		}
+	}
+}
+
+// unmetered are the servers without a Prometheus endpoint or an exporter:
+// their containers' own metrics are what there is.
+var unmetered = map[string]bool{"pg_noop": true, "maxscale": true}
+
+// launched is a test with the given inputs, its stand bound to machines that
+// have addresses and answering as on them.
+func launched(t *testing.T, evaluator *host.Host, mod module, inputs map[string]any) (*host.Loaded, *bind.Bound) {
+	t.Helper()
+
+	loaded, err := evaluator.Load(t.Context(), mod.closure, mod.name, inputs)
+	require.NoError(t, err)
+
+	binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
+	require.NoError(t, err)
+
+	bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
+		bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, 1000)
+	require.NoError(t, err)
+
+	for i, machine := range bound.All {
+		machine.Value.IP = fmt.Sprintf("10.77.0.%d", i+10)
+	}
+
+	return loaded, bound
+}
+
+// boundAddresses resolves a stand's references to the machines of a bound
+// stand, as the deploy does.
+type boundAddresses struct{ bound *bind.Bound }
+
+func (a boundAddresses) Instances(_ string, sel *abi.Selector) ([]decl.Instance, error) {
+	machines := decl.Select(a.bound.Roles[sel.Role.Key], sel)
+
+	out := make([]decl.Instance, 0, len(machines))
+	for _, machine := range machines {
+		out = append(out, decl.Instance{IP: machine.Value.IP, Machine: machine.Value, Role: machine.Role})
+	}
+
+	return out, nil
+}
+
+func (a boundAddresses) InstanceIP(service string, sel *abi.Selector) (string, error) {
+	instances, err := a.Instances(service, sel)
+	if err != nil || len(instances) == 0 {
+		return "", err
+	}
+
+	return instances[0].IP, nil
+}
+
+func requireObserved(t *testing.T, bound *bind.Bound) {
+	t.Helper()
+
+	linked, observed := map[string]bool{}, map[string]bool{}
+	for _, service := range bound.Stand.Services {
+		observed[service.Key] = service.Scrape != ""
+	}
+
+	for _, link := range bound.Stand.Links {
+		linked[link.From.Key], linked[link.To.Key] = true, true
+		// An exporter speaks for a server that has no metrics of its own.
+		if link.Label == "metrics" && observed[link.From.Key] {
+			observed[link.To.Key] = true
+		}
+	}
+
+	for _, service := range bound.Stand.Services {
+		// It has no metrics: it is alone on its machine, whose agent tells its load.
+		require.True(t, observed[service.Key] || unmetered[service.Key], "nothing answers the metrics of service %s", service.Key)
+		require.True(t, linked[service.Key], "service %s stands on no link", service.Key)
+	}
+}
+
+// requireWritten evaluates what each machine gets — files, commands,
+// environment — with the addresses of the bound stand.
+func requireWritten(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
+	t.Helper()
+
+	defer decl.WithResolver(thread, boundAddresses{bound})()
+
+	for _, service := range bound.Stand.Services {
+		for _, machine := range decl.Select(bound.Roles[service.On.Role.Key], service.On) {
+			value := decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)
+
+			for _, written := range []starlark.Value{service.Files, service.Cmd, service.Env} {
+				function, isFunction := written.(starlark.Callable)
+				if !isFunction {
+					continue
+				}
+
+				result, err := starlark.Call(thread, function, starlark.Tuple{value}, nil)
+				require.NoError(t, err, "%s on %s", service.Key, machine.Name)
+
+				if os.Getenv("STROPPY_PACK_SHOW_FILES") != "" {
+					t.Logf("%s@%s %s", service.Key, machine.Name, result)
+				}
+			}
+		}
+	}
+}
+
+// stroppyName is a stroppy series name.
+var stroppyName = regexp.MustCompile(`\bstroppy_[a-z0-9_]+`)
+
+// requireSeries finds every stroppy name of a test's metric expressions
+// among the series stroppy writes: a renamed series leaves a chart empty,
+// and nothing says so.
+func requireSeries(t *testing.T, known map[string]bool, test *abi.TestManifest) {
+	t.Helper()
+
+	if test == nil {
+		return
+	}
+
+	raw, err := json.Marshal(test)
+	require.NoError(t, err)
+
+	for _, name := range stroppyName.FindAllString(string(raw), -1) {
+		// A failure of the stroppy package and the label of a step are no series.
+		if name != "stroppy_failed" && name != "stroppy_step" {
+			require.Contains(t, known, name, "names no series stroppy writes")
+		}
+	}
+}
+
+func stroppySeries(t *testing.T) map[string]bool {
+	t.Helper()
+
+	file, err := os.Open(filepath.Join("testdata", "stroppy-series.txt"))
+	require.NoError(t, err)
+
+	defer file.Close()
+
+	known := map[string]bool{}
+
+	lines := bufio.NewScanner(file)
+	for lines.Scan() {
+		if line := lines.Text(); line != "" && !strings.HasPrefix(line, "#") {
+			known[line] = true
+		}
+	}
+
+	require.NoError(t, lines.Err())
+
+	return known
+}

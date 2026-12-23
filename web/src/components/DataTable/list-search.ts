@@ -32,15 +32,6 @@ export function refreshSchema(def: RefreshInterval) {
 // Optional string list (`?status=a&status=b`), invalid → absent.
 export const csvSchema = z.array(z.string()).optional().catch(undefined)
 
-// Free text and the `name` column filter both hit the server `search` param.
-export function joinSearch(...parts: (string | undefined)[]): string | undefined {
-  const s = parts
-    .map((p) => p?.trim() ?? '')
-    .filter(Boolean)
-    .join(' ')
-  return s || undefined
-}
-
 // Number of seconds → Go duration string accepted by `duration_min/max`.
 export function secondsToDuration(sec: number | undefined): string | undefined {
   return sec === undefined ? undefined : `${Math.max(0, Math.round(sec))}s`

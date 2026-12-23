@@ -260,7 +260,7 @@ func (h *Handler) RevokeShare(ctx context.Context, params oas.RevokeShareParams)
 // would be refused by the contract.
 func sharedRunOf(source *share.SharedRun) (oas.SharedRun, error) {
 	out := oas.SharedRun{
-		Name: source.Name, Status: oas.RunStatus(source.Status), Summary: summaryOf(source.Summary),
+		Title: wordsOf(source.Title), Status: oas.RunStatus(source.Status), Summary: summaryOf(source.Summary),
 		Timeline: make([]oas.RunEvent, 0, len(source.Timeline)),
 	}
 

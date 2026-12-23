@@ -29,7 +29,7 @@ def stand(i, env):
     return [db, runner, svc, link(runner, db)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [warehouses], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, run = run)
 `
 
 // A disk that names no need: only the launch can size it.
@@ -38,7 +38,7 @@ def stand(i, env):
     return [role("db", disks = [disk("data", mount = "/data")])]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, run = run)
 `
 
 // machines is the launch's machine for every role of src.
@@ -49,8 +49,6 @@ func machines() spec.Binding {
 	}}
 }
 
-const packSrc = `pack(name = "acme/x", version = "0.1.0", abi = 1, exports = ["x.star"])`
-
 var profile = Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}
 
 // loaded evaluates the fixture as the interpreter would.
@@ -60,13 +58,12 @@ func loaded(t *testing.T, values map[string]any) (*host.Loaded, *host.Host) {
 	return loadedWith(t, src, values)
 }
 
-// loadedWith loads a test module beside the fixture package's manifest, on
-// the given launch values.
+// loadedWith loads a test on the given launch values.
 func loadedWith(t *testing.T, source string, values map[string]any) (*host.Loaded, *host.Host) {
 	t.Helper()
 
 	files := map[string]host.File{}
-	for name, content := range map[string]string{"pack.star": packSrc, "x.star": source} {
+	for name, content := range map[string]string{"test.star": source} {
 		file, err := host.NewFile(name, []byte(content))
 		require.NoError(t, err)
 		files[name] = file
@@ -81,7 +78,7 @@ func loadedWith(t *testing.T, source string, values map[string]any) (*host.Loade
 	closure.Put(mod, ver, files)
 
 	h := host.New(nil, host.DefaultLimits(), nil)
-	l, err := h.Load(context.Background(), closure, mod, "x", values)
+	l, err := h.Load(context.Background(), closure, mod, values)
 	require.NoError(t, err)
 	t.Cleanup(l.Stop)
 
@@ -354,7 +351,7 @@ def stand(i, env):
     return [role("db", count = (env.machine("db").vcpu or 4) // 4)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, run = run)
 `
 	l, _ := loadedWith(t, perCPU, nil)
 	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil,
@@ -380,7 +377,7 @@ def stand(i, env):
     return [role("db"), role("db_replica", count = lambda i: i.replicas)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [input.int("replicas", min = 0, default = 0)], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [input.int("replicas", min = 0, default = 0)], stand = stand, run = run)
 `
 	l, _ := loadedWith(t, replicas, nil)
 	binding := spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 8, RAMGB: 32}}}

@@ -57,7 +57,7 @@ func (r *TenantQueryRepo) QueryRows(
 	for i := range rows {
 		row := &rows[i]
 		out = append(out, queries.Row{
-			Pack: row.Pack, Test: row.Test, Value: row.Value, Unit: row.Unit, Better: row.Better,
+			Test: row.Test, Version: row.Version, Value: row.Value, Unit: row.Unit, Better: row.Better,
 			Labels: stringsOf(row.Labels), Class: row.Class, Hardware: row.Hardware, Origin: row.Origin,
 			Provider: row.Provider, Region: row.Region, RunID: row.RunID, RecordedAt: row.RecordedAt,
 			Inputs: stringsOf(row.Inputs),
@@ -80,7 +80,7 @@ func (r *TenantQueryRepo) Measures(ctx context.Context, tenantID uuid.UUID) ([]q
 	for i := range rows {
 		out = append(out, queries.Measure{
 			Measure: rows[i].Measure, Test: rows[i].Test, Unit: textOf(rows[i].Unit), Better: textOf(rows[i].Better),
-			Rows: int(rows[i].Runs), Pack: textOf(rows[i].Pack),
+			Rows: int(rows[i].Runs), Version: textOf(rows[i].Version),
 		})
 	}
 

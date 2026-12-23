@@ -19,24 +19,23 @@ func TestOwnerOfAnOwnInput(t *testing.T) {
 
 	c := host.Closure{}
 	mod := put(t, c, "acme/y@v0", "0.1.0", map[string]string{
-		"pack.star": `pack(name = "acme/y", version = "0.1.0", abi = 1, exports = ["y.star"], locales = "locales")`,
-		"y.star": `load("@test", "test", "step", "input")
+		"test.star": `load("@test", "test", "step", "input")
 s_run = step("run")
 warehouses = input.int("warehouses", default = 1)
 def stand(i, env):
     return []
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
-y = test("y", inputs = [warehouses], steps = [s_run], stand = stand, run = run)
+y = test("acme/y", "0.1.0", inputs = [warehouses], steps = [s_run], stand = stand, run = run)
 `,
-		"locales/en.json": `{"tests.y": "Y", "steps.run": "Run", "inputs.warehouses": "Warehouses"}`,
-		"locales/ru.json": `{"tests.y": "Y", "steps.run": "Запуск", "inputs.warehouses": "Склады"}`,
+		"locales/en.json": `{"title": "Y", "steps.run": "Run", "inputs.warehouses": "Warehouses"}`,
+		"locales/ru.json": `{"title": "Y", "steps.run": "Запуск", "inputs.warehouses": "Склады"}`,
 	})
 
 	res, err := host.New(nil, host.Limits{}, nil).Evaluate(context.Background(), c, mod)
 	require.NoError(t, err)
 
-	own := res.Tests[0].Inputs
+	own := res.Test.Inputs
 	require.Len(t, own, 1)
 	require.Equal(t, "warehouses", own[0].Key)
 	require.Equal(t, "acme/y@0.1.0", own[0].Owner)
@@ -97,29 +96,27 @@ func TestTextsOfADependency(t *testing.T) {
 
 			c := host.Closure{}
 			put(t, c, "acme/lib@v0", "0.1.0", map[string]string{
-				"pack.star":       `pack(name = "acme/lib", version = "0.1.0", abi = 1, exports = ["lib.star"], locales = "locales")`,
+				"pack.star":       `pack(name = "acme/lib", version = "0.1.0", abi = 1, locales = "locales")`,
 				"lib.star":        "load(\"@test\", \"input\")\nimage = input.string(\"image\", default = \"x\")\n",
 				"locales/en.json": tc.libEN,
 				"locales/ru.json": `{"inputs.image": "Образ"}`,
 			})
 			mod := put(t, c, "acme/y@v0", "0.1.0", map[string]string{
-				"pack.star": `pack(name = "acme/y", version = "0.1.0", abi = 1, exports = ["y.star"], ` +
-					`deps = {"acme/lib@v0": "0.1.0"}, locales = "locales")`,
-				"y.star": `load("@test", "test", "step")
+				"test.star": `load("@test", "test", "step")
 load("acme/lib@v0/lib.star", "image")
 s_run = step("run")
 def stand(i, env):
     return []
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
-y = test("y", inputs = [image], steps = [s_run], stand = stand, run = run)
+y = test("acme/y", "0.1.0", inputs = [image], steps = [s_run], stand = stand, run = run)
 `,
-				"locales/en.json": `{"tests.y": "Y", "steps.run": "Run"}`,
-				"locales/ru.json": `{"tests.y": "Y", "steps.run": "Запуск"}`,
+				"locales/en.json": `{"title": "Y", "steps.run": "Run"}`,
+				"locales/ru.json": `{"title": "Y", "steps.run": "Запуск"}`,
 			})
 			if tc.packageWord != "" {
 				word, fileErr := host.NewFile("locales/en.json",
-					[]byte(`{"tests.y": "Y", "steps.run": "Run", "inputs.image": "`+tc.packageWord+`"}`))
+					[]byte(`{"title": "Y", "steps.run": "Run", "inputs.image": "`+tc.packageWord+`"}`))
 				require.NoError(t, fileErr)
 				c["acme/y@v0"].Files["locales/en.json"] = word
 			}
@@ -143,7 +140,7 @@ y = test("y", inputs = [image], steps = [s_run], stand = stand, run = run)
 			// paths of its words: a reader takes them from that package.
 			require.Equal(t, []abi.InputM{{
 				Key: "image", Kind: "string", Default: "x", Owner: "acme/lib@0.1.0", Paths: []string{"image"},
-			}}, res.Tests[0].Inputs)
+			}}, res.Test.Inputs)
 		})
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -56,17 +57,18 @@ const (
 type ScoredRun struct {
 	ID        uuid.UUID
 	CreatedAt time.Time
-	Line      string
-	Inputs    map[string]string
-	System    []decl.SystemPart
-	Measures  map[string]run.PackMeasureResult
+	// Test is the test it ran, owner/name.
+	Test     string
+	Inputs   map[string]string
+	System   []decl.SystemPart
+	Measures map[string]run.PackMeasureResult
 }
 
 // History reads the earlier runs the scores of a page are compared with.
 type History interface {
-	// ScoredBefore is the tenant's completed runs of the test lines that
-	// recorded measures, created before a moment, newest first.
-	ScoredBefore(ctx context.Context, tenantID uuid.UUID, lines []string, before time.Time, limit int) (
+	// ScoredBefore is the tenant's completed runs of the tests (owner/name)
+	// that recorded measures, created before a moment, newest first.
+	ScoredBefore(ctx context.Context, tenantID uuid.UUID, tests []string, before time.Time, limit int) (
 		[]ScoredRun, error)
 }
 
@@ -81,14 +83,18 @@ func (NoHistory) ScoredBefore(context.Context, uuid.UUID, []string, time.Time, i
 
 // Card is what the run list shows of a package run.
 type Card struct {
-	// Title is the test in its package's words.
+	// Title is the test's title.
 	Title    string     `json:"title"`
 	System   []CardChip `json:"system"`
 	Scale    []CardChip `json:"scale"`
 	Workload []CardChip `json:"workload"`
 	// Steps are the test's steps in the order the run takes them.
-	Steps    []CardStep  `json:"steps"`
-	Score    *CardScore  `json:"score,omitempty"`
+	Steps []CardStep `json:"steps"`
+	Score *CardScore `json:"score,omitempty"`
+	// Live is the measure the trend and the current result show while the
+	// run goes: the score when it is measured over time, otherwise the first
+	// measure of the test that is.
+	Live     *CardScore  `json:"live,omitempty"`
 	Trend    *Trend      `json:"trend,omitempty"`
 	Previous PreviousRun `json:"previous,omitzero"`
 	Failure  *Failure    `json:"failure,omitempty"`
@@ -110,7 +116,8 @@ type CardStep struct {
 	Label string `json:"label"`
 }
 
-// CardScore is the measure that is the test's score.
+// CardScore is a measure a card shows: the test's score, or what stands for
+// it while the run goes.
 type CardScore struct {
 	Measure string `json:"measure"`
 	Label   string `json:"label"`
@@ -121,7 +128,7 @@ type CardScore struct {
 	Needs string `json:"needs,omitempty"`
 }
 
-// Trend is the score's series over the run: the total of its lines at each
+// Trend is the live measure's series over the run: the total of its lines at each
 // moment, thinned to what a small chart shows.
 type Trend struct {
 	Times  []int64   `json:"times"`
@@ -234,7 +241,7 @@ func partChips(parts []decl.SystemPart) []CardChip {
 	return chips
 }
 
-// pinnedTest is the address of the run's test (owner/name@X.Y.Z/key); empty
+// pinnedTest is the address of the run's test (owner/name@X.Y.Z); empty
 // for a run that runs no package test.
 func pinnedTest(row *run.Run) string {
 	if row.Snapshot.Pack == nil || standOp(row) {
@@ -283,44 +290,37 @@ func (s *Service) facesOf(ctx context.Context, tenantID uuid.UUID, rows []run.Ru
 
 // faceOf is the face of a pinned test: the newest stable release of its
 // line shows every run of the line, so the runs of all its releases read the
-// same; the pinned release shows a test the newest one no longer has.
+// same; the pinned release shows a test whose newest one is not readable.
 func (s *Service) faceOf(ctx context.Context, tenantID uuid.UUID, address, locale string) (face, bool) {
-	pinned, err := parsePinned(address)
+	pinned, ver, err := version.ParseRelease(address)
 	if err != nil {
 		return face{}, false
 	}
 
-	newest, err := s.registry.LatestVersion(ctx, &tenantID, pinned.module)
+	newest, err := s.registry.LatestVersion(ctx, &tenantID, pinned)
 	if err == nil {
 		if shown, ok := s.releaseFace(ctx, tenantID, pinned, newest, locale); ok {
 			return shown, true
 		}
 	}
 
-	return s.releaseFace(ctx, tenantID, pinned, pinned.version, locale)
+	return s.releaseFace(ctx, tenantID, pinned, ver.String(), locale)
 }
 
 // releaseFace reads the test of one release. A release never changes, so
 // its face is read once.
-func (s *Service) releaseFace(ctx context.Context, tenantID uuid.UUID, pinned pinnedAddress, ver, locale string) (
+func (s *Service) releaseFace(ctx context.Context, tenantID uuid.UUID, test version.Module, ver, locale string) (
 	face, bool,
 ) {
-	key := strings.Join([]string{tenantID.String(), pinned.module.String(), ver, pinned.key, locale}, " ")
+	key := strings.Join([]string{tenantID.String(), test.Path(), ver, locale}, " ")
 
 	var shown face
 	if s.cards.faces.read(key, &shown) {
 		return shown, true
 	}
 
-	release, err := s.registry.ReleaseOf(ctx, &tenantID, pinned.module.Owner, pinned.module.Name, ver)
-	if err != nil {
-		return face{}, false
-	}
-
-	index := slices.IndexFunc(release.Tests, func(test *abi.TestManifest) bool {
-		return test != nil && test.Key == pinned.key
-	})
-	if index < 0 {
+	release, err := s.registry.ReleaseOf(ctx, &tenantID, test.Owner, test.Name, ver)
+	if err != nil || release.Test == nil {
 		return face{}, false
 	}
 
@@ -329,52 +329,50 @@ func (s *Service) releaseFace(ctx context.Context, tenantID uuid.UUID, pinned pi
 		return face{}, false
 	}
 
-	shown = face{test: release.Tests[index], words: wordsOf(texts, pinned.key)}
+	shown = face{test: release.Test, words: texts}
 	s.cards.faces.put(key, shown)
 
 	return shown, true
 }
 
-// pinnedAddress is a parsed owner/name@X.Y.Z/key.
-type pinnedAddress struct {
-	module  version.Module
-	version string
-	key     string
-}
-
-func parsePinned(address string) (pinnedAddress, error) {
-	name, rest, _ := strings.Cut(address, "@")
-	ver, key, _ := strings.Cut(rest, "/")
-
-	parsed, err := version.Parse(ver)
+// durationText is a duration as people write it: without the zero units Go
+// prints after the last one that counts. Anything else stays as given.
+func durationText(value string) string {
+	length, err := time.ParseDuration(value)
 	if err != nil {
-		return pinnedAddress{}, err
+		return value
 	}
 
-	owner, short, _ := strings.Cut(name, "/")
+	text := length.String()
+	if short, cut := strings.CutSuffix(text, "m0s"); cut {
+		text = short + "m"
+	}
 
-	return pinnedAddress{
-		module: version.Module{Owner: owner, Name: short, Major: parsed.Major}, version: ver, key: key,
-	}, nil
+	if short, cut := strings.CutSuffix(text, "h0m"); cut {
+		text = short + "h"
+	}
+
+	return text
 }
-
-// line is the address without its exact version (owner/name@vN/key): the
-// runs of one major line of a package run the same test.
-func (p pinnedAddress) line() string { return p.module.String() + "/" + p.key }
 
 func (f face) word(key, fallback string) string { return cmp.Or(f.words[key], fallback) }
 
 // card is the run's card out of its test's declarations and its inputs.
 func (f face) card(inputs map[string]string, parts []decl.SystemPart) Card {
 	card := Card{
-		Title: f.word("tests."+f.test.Key, f.test.Key), System: partChips(parts), Scale: []CardChip{},
-		Workload: []CardChip{}, Steps: make([]CardStep, 0, len(f.test.Steps)), Score: f.score(),
+		Title: f.word(check.TextTitle, f.test.Pack.Name), System: partChips(parts), Scale: []CardChip{},
+		Workload: []CardChip{}, Steps: make([]CardStep, 0, len(f.test.Steps)),
+		Score: f.measure(f.test.Score), Live: f.measure(f.live()),
 	}
 
 	for _, input := range f.test.Inputs {
 		value, given := inputs[input.Key]
 		if !given || value == "" {
 			continue
+		}
+
+		if input.Kind == abi.TDuration {
+			value = durationText(value)
 		}
 
 		chip := CardChip{
@@ -413,9 +411,28 @@ func (f face) card(inputs map[string]string, parts []decl.SystemPart) Card {
 	return card
 }
 
-func (f face) score() *CardScore {
-	measure, ok := measuresOf(f.test)[f.test.Score]
-	if !ok || f.test.Score == "" {
+// live is the measure a run shows while it goes: the score when it has a
+// series, otherwise the first measure of the test that has one; empty when
+// nothing is measured over time.
+func (f face) live() string {
+	if measuresOf(f.test)[f.test.Score].Series != nil {
+		return f.test.Score
+	}
+
+	for _, measure := range f.test.Measures {
+		if measure.Series != nil {
+			return measure.Key
+		}
+	}
+
+	return ""
+}
+
+// measure is a measure as the card shows it; nil when the test has none of
+// the key.
+func (f face) measure(key string) *CardScore {
+	measure, ok := measuresOf(f.test)[key]
+	if !ok {
 		return nil
 	}
 
@@ -485,19 +502,18 @@ func (f face) compared() []string {
 }
 
 // previousOf finds, for each scored run of a page, the newest earlier run of
-// the same test line on the same system and scale. The page's candidates are
+// the same test on the same system and scale. The page's candidates are
 // read at once.
 func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run.Run, faces map[string]face,
 ) map[uuid.UUID]PreviousRun {
 	type scored struct {
 		row  *run.Run
-		line string
 		face face
 	}
 
 	var (
 		wanted []scored
-		lines  []string
+		tests  []string
 		before time.Time
 	)
 
@@ -505,7 +521,7 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 		row := &rows[i]
 
 		shown, ok := faces[pinnedTest(row)]
-		if !ok || shown.score() == nil {
+		if !ok || shown.measure(shown.test.Score) == nil {
 			continue
 		}
 
@@ -513,14 +529,9 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 			continue
 		}
 
-		pinned, err := parsePinned(pinnedTest(row))
-		if err != nil {
-			continue
-		}
-
-		wanted = append(wanted, scored{row: row, line: pinned.line(), face: shown})
-		if !slices.Contains(lines, pinned.line()) {
-			lines = append(lines, pinned.line())
+		wanted = append(wanted, scored{row: row, face: shown})
+		if !slices.Contains(tests, row.TestName()) {
+			tests = append(tests, row.TestName())
 		}
 
 		if row.CreatedAt.After(before) {
@@ -532,7 +543,7 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 		return nil
 	}
 
-	candidates, err := s.history.ScoredBefore(ctx, tenantID, lines, before, scoredRuns)
+	candidates, err := s.history.ScoredBefore(ctx, tenantID, tests, before, scoredRuns)
 	if err != nil {
 		return nil // a score without a comparison, not a list without scores
 	}
@@ -540,7 +551,7 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 	out := make(map[uuid.UUID]PreviousRun, len(wanted))
 
 	for _, one := range wanted {
-		if found, ok := newestComparable(candidates, one.row, one.line, one.face); ok {
+		if found, ok := newestComparable(candidates, one.row, one.face); ok {
 			out[one.row.ID] = found
 		}
 	}
@@ -549,15 +560,15 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 }
 
 // newestComparable is the newest candidate a run's score is compared with:
-// earlier, of the same line, with a score, and with the same under test at
+// earlier, of the same test, with a score, and with the same under test at
 // the same scale.
-func newestComparable(candidates []ScoredRun, row *run.Run, line string, shown face) (PreviousRun, bool) {
+func newestComparable(candidates []ScoredRun, row *run.Run, shown face) (PreviousRun, bool) {
 	keys, score := shown.compared(), shown.test.Score
 
 	index := slices.IndexFunc(candidates, func(earlier ScoredRun) bool {
 		_, has := earlier.Measures[score]
 
-		return has && earlier.Line == line && earlier.CreatedAt.Before(row.CreatedAt) &&
+		return has && earlier.Test == row.TestName() && earlier.CreatedAt.Before(row.CreatedAt) &&
 			sameValues(row.Snapshot.Pack.VisibleInputs, earlier.Inputs, keys) &&
 			slices.Equal(systemParts(row), earlier.System)
 	})
@@ -590,13 +601,13 @@ func (s *Service) trendsOf(ctx context.Context, rows []run.Run, faces map[string
 		row := &rows[i]
 
 		shown, ok := faces[pinnedTest(row)]
-		if !ok || shown.test.Score == "" {
+		if !ok {
 			continue
 		}
 
-		// A score without a live series has no trend: one recorded value draws
-		// no line.
-		series := measuresOf(shown.test)[shown.test.Score].Series
+		// A test with nothing measured over time has no trend: one recorded
+		// value draws no line.
+		series := measuresOf(shown.test)[shown.live()].Series
 		if series == nil {
 			continue
 		}

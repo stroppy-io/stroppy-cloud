@@ -28,6 +28,19 @@ export const presetQueries = {
         ),
       staleTime: 15_000,
     }),
+  // The presets of one test, whatever release of it they name.
+  ofTest: (slug: string, test: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'presets', 'test', test],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/presets', {
+            params: { ...path(slug), query: { test, limit: 200 } },
+            signal,
+          })
+        ),
+      staleTime: 15_000,
+    }),
   detail: (slug: string, id: string) =>
     queryOptions({
       queryKey: [...keys.t(slug), 'presets', id],

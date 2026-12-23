@@ -1,0 +1,19 @@
+{
+  "title": "Нагрузка TPC-H",
+  "about": "22 аналитических запроса TPC-H.",
+  "inputs.scale_factor": "Масштаб данных",
+  "hints.scale_factor": "Около 1 ГБ данных на единицу.",
+  "measures.power_seconds": "Фаза power",
+  "measures.throughput_seconds": "Фазы throughput",
+  "inputs.mode": "Режим",
+  "hints.mode": "QphH даёт только полный прогон.",
+  "inputs.mode.full": "Полный",
+  "inputs.mode.power": "Один поток",
+  "inputs.mode.throughput": "Несколько потоков",
+  "inputs.mode.power-query-only": "Один поток, только запросы",
+  "inputs.mode.throughput-query-only": "Несколько потоков, только запросы",
+  "measures.qphh": "Запросов TPC-H в час",
+  "inputs.mode.pass": "Каждый запрос один раз",
+  "rules.tpch_full_scale": "Полному режиму нужен стандартный масштаб: 1, 10, 30, 100, 300, 1000, 3000 или 10000.",
+  "measures.pass_seconds": "Один проход запросов"
+}

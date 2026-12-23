@@ -3,7 +3,6 @@
 package application
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -30,8 +29,7 @@ func TestE2EPackRunMetricPicks(t *testing.T) {
 
 	expression := `label_replace(sum(rate(stroppy_terminal_errors_total[1m])), "errors", "terminal", "", "")`
 	files := xFiles(t)
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/m\""))
-	files["x.star"] = []byte(`
+	files["test.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "pick")
 load("@source", "metric")
 warehouses = input.int("warehouses", min = 1, default = 10)
@@ -42,19 +40,19 @@ def stand(i, env):
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
     ctx.record({tps: 42})
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run,
+x = test("` + slug + `/m", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run,
          metrics = [pick("tx", name = "stroppy_transactions_total", fn = "rate", by = ["tx_name"]),
                     pick("errors", expr = '` + expression + `')])
 `)
-	files["locales/en.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","metrics.tx":"Transactions per second","metrics.errors":"Errors per second"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","metrics.tx":"Транзакций в секунду","metrics.errors":"Ошибок в секунду"}`)
+	files["locales/en.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","metrics.tx":"Transactions per second","metrics.errors":"Errors per second"}`)
+	files["locales/ru.json"] = []byte(`{"title":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","metrics.tx":"Транзакций в секунду","metrics.errors":"Ошибок в секунду"}`)
 	var published packRelease
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/m", files), tok), 200, &published)
 	require.True(t, published.OK, "%+v", published)
 
 	var receipt struct{ ID string }
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/m@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
+		"test": slug + "/m@0.1.0", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID, 30*time.Second).Status)
 

@@ -16,10 +16,7 @@ import (
 // as the diagnostic with the instance's message, and a store that cannot
 // be asked refuses the publish with that cause.
 
-// logsPack is the manifest: the package lives in its tenant's scope.
-const logsPack = `pack(name = "%s/logs", version = "0.1.0", abi = 1, deps = {}, exports = ["logs.star"], locales = "locales")`
-
-// logsSrc is a test with one measure over a logs query.
+// logsSrc is a test of its tenant with one measure over a logs query.
 const logsSrc = `
 errors = measure("errors", unit = "count", better = "lower", series = log_counts(%s))
 s_run = step("run")
@@ -27,20 +24,19 @@ def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
-l = test("l", inputs = [], stand = stand, steps = [s_run], measures = [errors], run = run)
+l = test("%s/logs", "0.1.0", inputs = [], stand = stand, steps = [s_run], measures = [errors], run = run)
 `
 
 var logsLocales = map[string]string{
-	"en": `{"tests.l":"l","steps.run":"r","measures.errors":"e"}`,
-	"ru": `{"tests.l":"l","steps.run":"r","measures.errors":"e"}`,
+	"en": `{"title":"l","steps.run":"r","measures.errors":"e"}`,
+	"ru": `{"title":"l","steps.run":"r","measures.errors":"e"}`,
 }
 
 // logsFiles is the package of the tenant with the given LogsQL query
 // (quoted for Starlark).
 func logsFiles(tenantSlug, query string) map[string][]byte {
 	return map[string][]byte{
-		"pack.star":       []byte(fmt.Sprintf(logsPack, tenantSlug)),
-		"logs.star":       []byte(fmt.Sprintf(logsSrc, fmt.Sprintf("%q", query))),
+		"test.star":       []byte(fmt.Sprintf(logsSrc, fmt.Sprintf("%q", query), tenantSlug)),
 		"locales/en.json": []byte(logsLocales["en"]),
 		"locales/ru.json": []byte(logsLocales["ru"]),
 	}
@@ -87,7 +83,7 @@ func TestIntegrationPublishLogsQL(t *testing.T) {
 		for _, diag := range res.Diagnostics {
 			if diag.Code == "query_invalid" {
 				found = true
-				require.Equal(t, "logs.star", diag.File)
+				require.Equal(t, "test.star", diag.File)
 				require.Positive(t, diag.Line)
 				require.Contains(t, diag.Message, "logs query:")
 				require.NotEmpty(t, diag.Message[len("logs query:"):])

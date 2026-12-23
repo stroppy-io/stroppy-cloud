@@ -16,7 +16,7 @@ import (
 
 // base is a valid package: no diagnostics.
 const base = `
-pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")
+pack(name = "stroppy/x", version = "0.1.0", abi = 1, locales = "locales")
 warehouses = input.int("warehouses", min = 1, default = 10)
 warmup = input.duration("warmup", default = minutes(5))
 s_load = step("load", expected = lambda i: seconds(i.warehouses))
@@ -39,8 +39,7 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_load)
     ctx.fail(broken, check = "c")
     ctx.log.info(fmt("done", warehouses = warehouses))
-x = test("x",
-    inputs = [warehouses, warmup], stand = stand, can_start = can_start, steps = [s_load, s_run],
+x = test("stroppy/x", "0.1.0", inputs = [warehouses, warmup], stand = stand, can_start = can_start, steps = [s_load, s_run],
     measures = [tps, tpmc], alerts = [lag], files = [report], failures = [broken], refusals = [small], run = run,
     pages = pages(row = {subj: fmt("subj", warehouses = warehouses)}, results = section("res", checks(report.at("$.c[?(@.ok != 'x')]"), ok = cel("ok == 'yes'")), table(log_counts("error | stats by (role) count()")))),
     ranks = [rank("best", tpmc, compare_by = [warehouses])],
@@ -48,7 +47,7 @@ x = test("x",
 `
 
 var texts = []string{
-	"tests.x", "inputs.warehouses", "inputs.warmup", "steps.load", "steps.run", "measures.tps", "measures.tpmc",
+	"title", "inputs.warehouses", "inputs.warmup", "steps.load", "steps.run", "measures.tps", "measures.tpmc",
 	"alerts.lag", "files.report", "failures.broken", "refusals.small", "ranks.best", "metrics.rate", "metrics.p95",
 	"columns.subj", "sections.res", "texts.done", "texts.subj",
 }
@@ -175,7 +174,7 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "input field", old: `lambda i: seconds(i.warehouses)`, new: `lambda i: seconds(i.warehouse)`, mut: nil, pre: false, code: CodeFieldUnknown, sev: SevError},
 		{name: "st field", old: `if st.db.count < 1:`, new: `if st.nope:`, mut: nil, pre: false, code: CodeFieldUnknown, sev: SevError},
 		{name: "env field", old: `image = "x:" + env.provider)`, new: `image = "x:" + env.provider + env.nope)`, code: CodeFieldUnknown, sev: SevError, noStand: true},
-		{name: "test key is an input key", old: `warehouses = input.int("warehouses", min = 1, default = 10)`, new: `warehouses = input.int("x", min = 1, default = 10)`, mut: nil, pre: false, code: CodeKeyInvalid, sev: SevError},
+		{name: "missing title", mut: func(in *Input) { delete(in.Locales["ru"], TextTitle) }, code: CodeTextMissing, sev: SevError},
 		{name: "missing text", old: "", new: "", mut: func(in *Input) { delete(in.Locales["ru"], "steps.load") }, pre: false, code: CodeTextMissing, sev: SevError},
 		{name: "missing nested input text", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.object("warmup", fields = [input.int("vus", default = 1)])`, code: CodeTextMissing, sev: SevError},
 		{name: "missing group text", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.duration("warmup", default = minutes(5), group = "load")`, code: CodeTextMissing, sev: SevError},
@@ -346,7 +345,7 @@ func TestDiagnosticString(t *testing.T) {
 	t.Parallel()
 	d := Diagnostic{Severity: SevError, Code: CodeQueryInvalid, File: "f.star", Line: 3, Col: 2, Message: "m"}
 	require.Equal(t, "f.star:3:2: query_invalid: m", d.String())
-	require.Len(t, Codes(), 17)
+	require.Len(t, Codes(), 16)
 }
 
 func BenchmarkRun(b *testing.B) {

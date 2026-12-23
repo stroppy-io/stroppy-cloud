@@ -47,12 +47,11 @@ func (s *Service) Picks(ctx context.Context, actor auth.Actor, tenantID, id uuid
 		return nil, err
 	}
 
-	texts, err := s.texts(ctx, &snap.release, locale)
+	words, err := s.texts(ctx, &snap.release, locale)
 	if err != nil {
 		return nil, err
 	}
 
-	words := wordsOf(texts, snap.test.Key)
 	out := make([]Pick, 0, len(snap.test.Metrics))
 
 	for _, source := range snap.test.Metrics {

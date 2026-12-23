@@ -206,12 +206,8 @@ func columnKey(value starlark.Value) string {
 
 // ManifestOf projects the test to its plain manifest.
 func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
-	if test.Schema == nil {
-		return nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
-	}
-
 	manifest := &abi.TestManifest{
-		Key: test.Key, Module: test.Module, Pack: test.Pack, HasRun: test.Run != nil,
+		Pack: test.Pack, HasRun: test.Run != nil,
 		System: test.System,
 	}
 	if test.Score != nil {

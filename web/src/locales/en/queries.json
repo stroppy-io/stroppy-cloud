@@ -17,7 +17,6 @@
   },
   "dimensions": {
     "test": "Test",
-    "pack": "Package",
     "version": "Version",
     "class": "Machine class",
     "hardware": "Hardware",

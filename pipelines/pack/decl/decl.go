@@ -56,8 +56,6 @@ var (
 	errPackDepsDict     = errors.New("pack: deps: want dict")
 	errVersionShape     = errors.New("is not X.Y.Z or X.Y.Z-rc.N")
 	errPackNameShape    = errors.New("want owner/name")
-	errPackNoExports    = errors.New("pack: exports: at least one file")
-	errPackExportStar   = errors.New("want a .star path inside the package")
 	errMeasureSeries    = errors.New("result needs a series")
 	errAlertBounds      = errors.New("exactly one of above or below")
 	errAtPath           = errors.New("at: one path")
@@ -303,8 +301,8 @@ func pos(thread *starlark.Thread) abi.Position { return builtins.Pos(thread) }
 
 func packBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 	manifest := &abi.Manifest{
-		Name: str(args, "name"), Version: str(args, "version"), ABI: mustInt(args, "abi"),
-		Deps: map[string]string{}, Exports: strList(args["exports"]), Description: str(args, "description"), Pos: pos(thread),
+		Kind: abi.KindPackage, Name: str(args, "name"), Version: str(args, "version"), ABI: mustInt(args, "abi"),
+		Deps: map[string]string{}, Pos: pos(thread),
 	}
 	if !builtins.IsNone(args["locales"]) {
 		manifest.Locales = str(args, "locales")
@@ -317,16 +315,8 @@ func packBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 
 	manifest.Deps = deps
 
-	if err := checkPackName(manifest); err != nil {
-		return nil, err
-	}
-
-	if err := manifest.Check(); err != nil {
+	if err := CheckManifest(manifest); err != nil {
 		return nil, fmt.Errorf("pack: %w", err)
-	}
-
-	if err := checkExports(manifest.Exports); err != nil {
-		return nil, err
 	}
 
 	if manifest.Locales != "" {
@@ -372,33 +362,24 @@ func packDeps(args map[string]starlark.Value) (map[string]string, error) {
 }
 
 // checkPackName requires owner/name, both valid module parts.
+// CheckManifest refuses a name that is no address and a version or an ABI
+// the platform cannot run.
+func CheckManifest(manifest *abi.Manifest) error {
+	if err := checkPackName(manifest); err != nil {
+		return err
+	}
+
+	return manifest.Check()
+}
+
 func checkPackName(manifest *abi.Manifest) error {
 	slash := strings.IndexByte(manifest.Name, '/')
 	if slash <= 0 || slash == len(manifest.Name)-1 || strings.Count(manifest.Name, "/") != 1 {
-		return fmt.Errorf("pack: name %q: %w", manifest.Name, errPackNameShape)
+		return fmt.Errorf("name %q: %w", manifest.Name, errPackNameShape)
 	}
 
 	if _, err := version.ParseModule(manifest.Name + "@v0"); err != nil {
-		return fmt.Errorf("pack: name: %w", err)
-	}
-
-	return nil
-}
-
-// checkExports requires at least one export, every one a .star path.
-func checkExports(exports []string) error {
-	if len(exports) == 0 {
-		return errPackNoExports
-	}
-
-	for _, export := range exports {
-		if _, err := path.ParsePath(export); err != nil {
-			return fmt.Errorf("pack: exports: %q: %w", export, err)
-		}
-
-		if !strings.HasSuffix(export, ".star") {
-			return fmt.Errorf("pack: exports: %q: %w", export, errPackExportStar)
-		}
+		return fmt.Errorf("name: %w", err)
 	}
 
 	return nil
@@ -674,6 +655,8 @@ func pickBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		if len(taken) > 1 {
 			return nil, fmt.Errorf("pick %q: %s take a name: %w", pick.Key, strings.Join(taken, ", "), errPickExpr)
 		}
+
+		pick.Fn, pick.Agg = "", ""
 	}
 
 	return obj(abi.TPick, pick.Key, args, pick, thread), nil
@@ -702,11 +685,20 @@ func durationBuiltin(unit int64) body {
 	}
 }
 
+// TestLocales is the directory of a test's texts.
+const TestLocales = "locales"
+
 func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-	test := &abi.Test{Key: key(args), Stand: args["stand"], Run: args["run"], Pos: pos(thread)}
-	if !builtins.IsNone(args["can_start"]) {
-		test.CanStart = args["can_start"]
+	test := &abi.Test{Name: str(args, "name"), Stand: args["stand"], Run: args["run"], Pos: pos(thread)}
+	test.Pack = &abi.Manifest{
+		Kind: abi.KindTest, Name: test.Name, Version: str(args, "version"), ABI: abi.ABI, Locales: TestLocales, Pos: test.Pos,
 	}
+
+	if err := CheckManifest(test.Pack); err != nil {
+		return nil, fmt.Errorf("test: %w", err)
+	}
+
+	setCanStart(test, args["can_start"])
 
 	var err error
 	if test.Inputs, err = list[*abi.Input](args["inputs"], abi.TInput); err != nil {
@@ -755,25 +747,48 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 
 	setSystem(test, args["system"])
 
-	if !builtins.IsNone(args["pages"]) {
-		pagesObj, _ := builtins.AsObject(args["pages"], abi.TPages)
-
-		pages, err := of[*abi.Pages](pagesObj)
-		if err != nil {
-			return nil, err
-		}
-
-		test.Pages = *pages
+	if err := setPages(test, args["pages"]); err != nil {
+		return nil, err
 	}
 
 	attrs := starlark.StringDict{
-		argKey: starlark.String(test.Key), "inputs": args["inputs"], "steps": args["steps"], "measures": args["measures"],
+		"name": args["name"], "version": args["version"], "inputs": args["inputs"], "steps": args["steps"],
+		"measures": args["measures"],
 		"failures": args["failures"], "refusals": args["refusals"], argFiles: args[argFiles], "alerts": args["alerts"],
 		"ranks": args["ranks"], "metrics": args["metrics"], "can_start": args["can_start"],
 		"run": test.Run, "stand": test.Stand, "score": args["score"], "system": args["system"],
 	}
 
-	return builtins.NewObject(abi.TTest, test.Key, args, attrs, test, test.Pos), nil
+	if err := BuildSchema(test); err != nil {
+		return nil, err
+	}
+
+	return builtins.NewObject(abi.TTest, test.Name, args, attrs, test, test.Pos), nil
+}
+
+// setCanStart takes the check a launch passes before anything stands, or none.
+func setCanStart(test *abi.Test, value starlark.Value) {
+	if !builtins.IsNone(value) {
+		test.CanStart = value
+	}
+}
+
+// setPages takes the pages the test draws, or none.
+func setPages(test *abi.Test, value starlark.Value) error {
+	if builtins.IsNone(value) {
+		return nil
+	}
+
+	declared, _ := builtins.AsObject(value, abi.TPages)
+
+	pages, err := of[*abi.Pages](declared)
+	if err != nil {
+		return err
+	}
+
+	test.Pages = *pages
+
+	return nil
 }
 
 // setScore names the test's score: one of its own measures, or none.

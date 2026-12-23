@@ -116,8 +116,8 @@ components:
       type: object
       readOnly: true
       description: >-
-        What the run list shows of a package run, in the words of the newest
-        stable release of its test's line. Set only when the list was asked
+        What the run list shows of a run, in the words of the newest stable
+        release of its test. Set only when the list was asked
         for cards.
       required: [title, system, scale, workload, steps]
       properties:
@@ -147,16 +147,28 @@ components:
             unit: { type: string }
             better: { type: string, enum: [higher, lower] }
             needs: { type: string, description: 'What a run must do to get the score, in the words of the package.' }
+        live:
+          type: object
+          description: >-
+            The measure the trend shows, and the current result while the run
+            goes: the score when it is measured over time, otherwise the first
+            measure of the test that is; missing when none is.
+          required: [measure, label, unit, better]
+          properties:
+            measure: { type: string }
+            label: { type: string }
+            unit: { type: string }
+            better: { type: string, enum: [higher, lower] }
         trend:
           type: object
-          description: The score's series over the run, thinned for a small chart; missing when there is no line.
+          description: The live measure's series over the run, thinned for a small chart; missing when there is no line.
           required: [times, values]
           properties:
             times: { type: array, items: { type: integer, format: int64 }, description: Unix milliseconds. }
             values: { type: array, items: { type: number, format: double } }
         previous:
           type: object
-          description: The newest earlier completed run of the same test line, system and scale, with its score.
+          description: The newest earlier completed run of the same test, system and scale, with its score.
           required: [run_id, value]
           properties:
             run_id: { type: string, format: uuid }

@@ -59,7 +59,7 @@ func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output *spec.
 
 	platform := results.Platform{
 		Class: output.Class, Hardware: output.Hardware, Origin: "provisioned", Provider: string(input.Provider.Kind),
-		Region: input.Machines.Zone, Pack: release.Address(), Test: test.Key,
+		Region: input.Machines.Zone, Test: release.Owner + "/" + release.Name, Version: release.Version,
 	}
 	if len(input.Stands) != 0 {
 		platform.Origin = "brought"

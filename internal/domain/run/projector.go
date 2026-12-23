@@ -594,7 +594,7 @@ func (p *Projector) publishFinished(ctx context.Context, row *Run, status Status
 	}
 
 	payload := map[string]any{
-		"id": cur.ID, "name": cur.Name, "status": status, "status_reason": reason,
+		"id": cur.ID, "name": cur.Label(), "test": cur.TestName(), "status": status, "status_reason": reason,
 		"summary": cur.Summary, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS,
 	}
 	_ = p.publisher.Publish(ctx, row.TenantID, event, payload) // delivery is best-effort

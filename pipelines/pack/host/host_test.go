@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -46,9 +47,7 @@ def progress(step):
 stroppy = struct(release = release, progress = progress, LOAD_DATA = "load_data", RUN = "run")
 `
 
-const packSrc = `
-pack(name = "stroppy/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")
-`
+const stdPack = `pack(name = "stroppy/std", version = "0.12.0", abi = 1)`
 
 const xSrc = `
 load("stroppy/std@v0/stroppy.star", "stroppy")
@@ -67,7 +66,7 @@ def stand(i, env):
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_run)
     ctx.fail(broken, check = "c")
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
+x = test("stroppy/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
 `
 
 const helperSrc = `
@@ -76,13 +75,13 @@ def double(n):
 `
 
 var locales = map[string]string{
-	"en": `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "run", "steps.extra": "extra", "measures.tps": "tps", "files.report": "r", "failures.broken": "b"}`,
-	"ru": `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "run", "steps.extra": "extra", "measures.tps": "tps", "files.report": "r", "failures.broken": "b"}`,
+	"en": `{"title": "x", "inputs.warehouses": "w", "steps.run": "run", "steps.extra": "extra", "measures.tps": "tps", "files.report": "r", "failures.broken": "b"}`,
+	"ru": `{"title": "x", "inputs.warehouses": "w", "steps.run": "run", "steps.extra": "extra", "measures.tps": "tps", "files.report": "r", "failures.broken": "b"}`,
 }
 
 const xTestSrc = `
 load("@testing", "t")
-load("x.star", "x", "broken")
+load("test.star", "x", "broken")
 def test_stand_two_nodes():
     st = t.stand(x, inputs = {"warehouses": 5})
     t.eq(st.db.count, 2)
@@ -104,9 +103,9 @@ func closure(tb testing.TB) Closure {
 	std, _ := version.ParseModule("stroppy/std@v0")
 	x, _ := version.ParseModule("stroppy/x@v0")
 	c := Closure{}
-	c.Put(std, v0, files(tb, map[string]string{"stroppy.star": stdSrc}))
+	c.Put(std, v0, files(tb, map[string]string{"pack.star": stdPack, "std.star": stdSrc, "stroppy.star": stdSrc}))
 	c.Put(x, v1, files(tb, map[string]string{
-		"pack.star": packSrc, "x.star": xSrc, "helper.star": helperSrc, "x_test.star": xTestSrc,
+		"test.star": xSrc, "helper.star": helperSrc, "x_test.star": xTestSrc,
 		"locales/en.json": locales["en"], "locales/ru.json": locales["ru"],
 		"testdata/stand.json": golden,
 	}))
@@ -192,12 +191,11 @@ func TestEvaluate(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"not_in_test"}, codes(res.Diagnostics), "%v", res.Diagnostics)
 	require.Equal(t, "stroppy/x", res.Pack.Name)
-	require.Len(t, res.Tests, 1)
-	tm := res.Tests[0]
-	require.Equal(t, "stroppy/x@0.1.0/x.star", tm.Module)
+	require.NotNil(t, res.Test)
+	tm := res.Test
+	require.Equal(t, map[string]string{"stroppy/std@v0": "0.12.0"}, tm.Pack.Deps)
 	require.Equal(t, "fn", tm.Steps[0].Expected)
-	require.Len(t, res.Stands, 1)
-	require.Equal(t, "svc", res.Stands["x"]["services"].([]any)[0].(map[string]any)["key"])
+	require.Equal(t, "svc", res.Stand["services"].([]any)[0].(map[string]any)["key"])
 	raw, err := json.Marshal(res)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"version":"0.1.0"`)
@@ -205,11 +203,11 @@ func TestEvaluate(t *testing.T) {
 	// The extra step is referenced nowhere: passing it in steps clears the diagnostic.
 	c := closure(t)
 	f := file(t, strings.Replace(xSrc, "steps = [s_run]", "steps = [s_run, s_extra]", 1))
-	c[pkg().String()].Files["x.star"] = f
+	c[pkg().String()].Files["test.star"] = f
 	res, err = h.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
-	require.Len(t, res.Tests[0].Steps, 2)
+	require.Len(t, res.Test.Steps, 2)
 }
 
 func TestEvaluateErrors(t *testing.T) {
@@ -219,38 +217,47 @@ func TestEvaluateErrors(t *testing.T) {
 		mutate func(c Closure)
 		code   string
 	}{
-		{"no pack call", func(c Closure) { c[pkg().String()].Files["pack.star"] = file(t, `x = 1`) }, check.CodeEvalFailed},
-		{"syntax error", func(c Closure) { c[pkg().String()].Files["x.star"] = file(t, "def :") }, check.CodeEvalFailed},
+		{"no test call", func(c Closure) { c[pkg().String()].Files["test.star"] = file(t, `x = 1`) }, check.CodeEvalFailed},
+		{"two test calls", func(c Closure) {
+			c[pkg().String()].Files["test.star"] = file(t, xSrc+strings.Replace(lastLine(xSrc), "x = ", "y = ", 1))
+		}, check.CodeEvalFailed},
+		{"a computed version", func(c Closure) {
+			c[pkg().String()].Files["test.star"] = file(t, strings.Replace(xSrc, `"0.1.0"`, `"0." + "1.0"`, 1))
+		}, check.CodeEvalFailed},
+		{"a test and a package at once", func(c Closure) { c[pkg().String()].Files["pack.star"] = file(t, stdPack) }, check.CodeEvalFailed},
+		{"a test in a file beside", func(c Closure) {
+			c[pkg().String()].Files["helper.star"] = file(t, helperSrc+strings.Replace(xSrc, `load("helper.star", "double")`, "", 1))
+		}, check.CodeEvalFailed},
+		{"syntax error", func(c Closure) { c[pkg().String()].Files["test.star"] = file(t, "def :") }, check.CodeEvalFailed},
 		{"name mismatch", func(c Closure) {
-			c[pkg().String()].Files["pack.star"] = file(t, strings.Replace(packSrc, "stroppy/x", "stroppy/y", 1))
+			c[pkg().String()].Files["test.star"] = file(t, strings.Replace(xSrc, "stroppy/x", "stroppy/y", 1))
 		}, check.CodeEvalFailed},
 		{"version mismatch", func(c Closure) {
-			c[pkg().String()].Files["pack.star"] = file(t, strings.Replace(packSrc, "0.1.0", "0.2.0", 1))
+			c[pkg().String()].Files["test.star"] = file(t, strings.Replace(xSrc, "0.1.0", "0.2.0", 1))
 		}, check.CodeEvalFailed},
 		{"missing locale", func(c Closure) { delete(c[pkg().String()].Files, "locales/ru.json") }, check.CodeLocaleInvalid},
 		{"bad locale", func(c Closure) { c[pkg().String()].Files["locales/en.json"] = file(t, "{") }, check.CodeLocaleInvalid},
 		{"missing dep", func(c Closure) { delete(c, "stroppy/std@v0") }, check.CodeEvalFailed},
 		{"missing file in dep", func(c Closure) { delete(c["stroppy/std@v0"].Files, "stroppy.star") }, check.CodeEvalFailed},
-		{"no test is a library, not an error", func(c Closure) { c[pkg().String()].Files["x.star"] = file(t, "x = 1") }, ""},
 		{"expected not a duration", func(c Closure) {
 			f := file(t, strings.Replace(xSrc, "seconds(double(i.warehouses))", "double(i.warehouses)", 1))
-			c[pkg().String()].Files["x.star"] = f
+			c[pkg().String()].Files["test.star"] = f
 		}, check.CodeEvalFailed},
 		{"stand error", func(c Closure) {
 			f := file(t, strings.Replace(xSrc, "role(\"db\", count = double(1)", "role(\"db\", count = \"two\"", 1))
-			c[pkg().String()].Files["x.star"] = f
+			c[pkg().String()].Files["test.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown module", func(c Closure) {
 			f := file(t, "load(\"@nope\", \"x\")")
-			c[pkg().String()].Files["x.star"] = f
+			c[pkg().String()].Files["test.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown provider", func(c Closure) {
 			f := file(t, "load(\"@provider/yandex\", \"bucket\")")
-			c[pkg().String()].Files["x.star"] = f
+			c[pkg().String()].Files["test.star"] = f
 		}, check.CodeEvalFailed},
 		{"foreign module not in closure", func(c Closure) {
 			f := file(t, "load(\"acme/other@v0/x.star\", \"x\")")
-			c[pkg().String()].Files["x.star"] = f
+			c[pkg().String()].Files["test.star"] = f
 		}, check.CodeEvalFailed},
 	}
 	for _, tc := range cases {
@@ -261,13 +268,70 @@ func TestEvaluateErrors(t *testing.T) {
 			h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute}, nil)
 			res, err := h.Evaluate(context.Background(), c, pkg())
 			require.NoError(t, err)
-			if tc.code == "" {
-				require.Empty(t, res.Diagnostics)
-				require.Empty(t, res.Tests)
-				return
-			}
 			require.Contains(t, codes(res.Diagnostics), tc.code, "%v", res.Diagnostics)
 			require.True(t, check.HasErrors(res.Diagnostics))
+		})
+	}
+}
+
+// lastLine is the source's last line, its test(...) call.
+func lastLine(src string) string {
+	trimmed := strings.TrimSpace(src)
+
+	return trimmed[strings.LastIndexByte(trimmed, '\n')+1:] + "\n"
+}
+
+// A package is evaluated whole, declares no test and opens by its name.
+func TestEvaluatePackage(t *testing.T) {
+	t.Parallel()
+
+	std, err := version.ParseModule("stroppy/std@v0")
+	require.NoError(t, err)
+
+	cases := []struct {
+		name   string
+		change map[string]string
+		want   string
+	}{
+		{name: "a package"},
+		{name: "a file that does not evaluate", change: map[string]string{"other.star": "nope()"}, want: "nope"},
+		{name: "a test in a package", change: map[string]string{"std.star": stdSrc + `
+def stand(i, env):
+    return []
+def run(ctx, i, st):
+    pass
+x = test("stroppy/std", "0.12.0", inputs = [], stand = stand, run = run)
+`}, want: "a package declares none"},
+		{name: "no file named after it", change: map[string]string{"std.star": ""}, want: "no std.star"},
+		{name: "no pack call", change: map[string]string{"pack.star": "x = 1"}, want: "does not call pack(...)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := closure(t)
+			for name, content := range tc.change {
+				if content == "" {
+					delete(c[std.String()].Files, name)
+
+					continue
+				}
+
+				c[std.String()].Files[name] = file(t, content)
+			}
+
+			res, err := New(nil, DefaultLimits(), nil).Evaluate(t.Context(), c, std)
+			require.NoError(t, err)
+			require.Nil(t, res.Test)
+
+			if tc.want == "" {
+				require.Empty(t, res.Diagnostics)
+				require.Equal(t, abi.KindPackage, res.Pack.Kind)
+
+				return
+			}
+
+			require.Contains(t, messages(res.Diagnostics), tc.want)
 		})
 	}
 }
@@ -276,7 +340,7 @@ func TestLimits(t *testing.T) {
 	t.Parallel()
 	c := closure(t)
 	f := file(t, strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
-	c[pkg().String()].Files["x.star"] = f
+	c[pkg().String()].Files["test.star"] = f
 	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute}, nil)
 	res, err := steps.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
@@ -415,19 +479,19 @@ func TestSyntaxErrorPosition(t *testing.T) {
 	h := New(nil, DefaultLimits(), nil)
 	c := closure(t)
 	broken, _ := c.Get("stroppy/x@v0")
-	broken.Files["x.star"] = file(t, "def broken(:\n    pass\n")
+	broken.Files["test.star"] = file(t, "def broken(:\n    pass\n")
 
 	res, err := h.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 
 	position := check.Diagnostic{}
 	for _, d := range res.Diagnostics {
-		if d.File == "x.star" {
+		if d.File == "test.star" {
 			position = d
 		}
 	}
 
-	require.Equal(t, "x.star", position.File)
+	require.Equal(t, "test.star", position.File)
 	require.Equal(t, 1, position.Line)
 	require.Positive(t, position.Col)
 	require.Equal(t, check.CodeEvalFailed, position.Code)
@@ -441,4 +505,23 @@ func TestBareStack(t *testing.T) {
 	stack := "\tFile \"acme/x@0.1.0/x.star\", line 4, in run\n\tFile \"stroppy/std@0.12.0/stroppy.star\", line 2, in release\n"
 	require.Equal(t, "\tFile \"x.star\", line 4, in run\n\tFile \"stroppy.star\", line 2, in release\n", bareStack(stack))
 	require.Equal(t, "\tFile \"r.star\", line 1, in <toplevel>\n", bareStack("\tFile \"r.star\", line 1, in <toplevel>\n"))
+}
+
+// A load of a package by its name alone opens the file named after it.
+func TestLoadPackageFace(t *testing.T) {
+	t.Parallel()
+
+	c := closure(t)
+	c[pkg().String()].Files["test.star"] = file(t,
+		strings.Replace(xSrc, `load("stroppy/std@v0/stroppy.star"`, `load("stroppy/std@v0"`, 1))
+
+	res, err := New(nil, DefaultLimits(), nil).Evaluate(t.Context(), c, pkg())
+	require.NoError(t, err)
+	require.NotNil(t, res.Test, "%v", res.Diagnostics)
+
+	delete(c["stroppy/std@v0"].Files, "std.star")
+
+	res, err = New(nil, DefaultLimits(), nil).Evaluate(t.Context(), c, pkg())
+	require.NoError(t, err)
+	require.Contains(t, messages(res.Diagnostics), "no such file")
 }

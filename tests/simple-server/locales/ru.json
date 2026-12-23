@@ -1,0 +1,19 @@
+{
+  "title": "Чтения и записи по ключу на одном сервере",
+  "about": "Чтение и запись по ключу в одной таблице.",
+  "inputs.database": "База данных",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.picodata": "Picodata",
+  "inputs.database.ydb": "YDB",
+  "inputs.database.pg-noop": "pg-noop",
+  "needs.qps": "замер должен дойти до конца",
+  "steps.work": "Загрузка и замер",
+  "ranks.best": "Лучший результат"
+}

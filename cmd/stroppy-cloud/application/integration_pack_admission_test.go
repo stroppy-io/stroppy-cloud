@@ -76,8 +76,7 @@ func TestIntegrationPackRunAdmission(t *testing.T) {
 
 	name := ten.Slug + "/smoke"
 	files := map[string][]byte{
-		"pack.star": []byte(`pack(name = "` + name + `", version = "0.1.0", abi = 1, exports = ["smoke.star"], locales = "locales")`),
-		"smoke.star": []byte(`
+		"test.star": []byte(`
 count = input.int("count", min = 1, default = 1)
 private = input.string("private", secret = True, default = "")
 s = step("run", expected = seconds(3))
@@ -102,16 +101,16 @@ def run(ctx, i, st):
     ctx.record({rows: 1})
     if i.count == 4:
         ctx.fail(failed, detail = i.private)
-smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], measures = [rows], refusals = [triple], failures = [failed], can_start = can_start, run = run)
+smoke = test("` + name + `", "0.1.0", inputs = [count, private], stand = stand, steps = [s], measures = [rows], refusals = [triple], failures = [failed], can_start = can_start, run = run)
 `),
-		"locales/en.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
-		"locales/ru.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
+		"locales/en.json": []byte(`{"title":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
+		"locales/ru.json": []byte(`{"title":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
 	}
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, name, files), owner), 200, &published)
 	require.True(t, published.OK, "%+v", published)
 
-	test := name + "@v0/smoke"
+	test := name + "@v0"
 	// The launch form asks the stand's roles before it gives any machine;
 	// a launch that gives none for a role is refused, naming the role.
 	var roles struct {
@@ -150,7 +149,7 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	// stack; a refusal worded with a secret input loses the secret.
 	broken := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 6}}, owner)
 	e.problem(broken, 422, "invalid", "package_launch_refused")
-	require.Contains(t, string(broken.Body), "smoke.star:")
+	require.Contains(t, string(broken.Body), "test.star:")
 	require.Contains(t, string(broken.Body), "evaluation_failed")
 	require.Contains(t, string(broken.Body), "division by zero")
 	require.NotContains(t, string(broken.Body), "Traceback")
@@ -340,7 +339,6 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 		Test          string `json:"test"`
 		ClosureSHA256 string `json:"closure_sha256"`
 		Manifest      struct {
-			Key    string `json:"key"`
 			Inputs []struct {
 				Key  string `json:"key"`
 				Kind string `json:"kind"`
@@ -349,9 +347,8 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 	}
 	e.want(e.req(http.MethodGet, presetPath+":describe", nil, readOnly), 200, &described)
 	// The major line of the address now names the exact release.
-	require.Equal(t, strings.Replace(test, "@v0/smoke", "@v0/0.1.0/smoke", 1), described.Test)
+	require.Equal(t, strings.Replace(test, "@v0", "@0.1.0", 1), described.Test)
 	require.NotEmpty(t, described.ClosureSHA256)
-	require.Equal(t, "smoke", described.Manifest.Key)
 	require.Equal(t, "count", described.Manifest.Inputs[0].Key)
 	e.problem(e.req(http.MethodGet, foreignBase+"/presets/"+preset.ID.String(), nil, foreignToken), 404, "not_found")
 
@@ -698,7 +695,7 @@ func TestLegacyRunCannotRerun(t *testing.T) {
 	now := time.Now()
 	archived := run.Run{
 		ID: uuid.New(), TenantID: tenant.ID, GrapheneNamespace: tenant.GrapheneNamespace,
-		Name: "archived run", Trigger: run.TriggerAPI, Status: run.StatusCompleted, Phase: run.PhaseDone,
+		Trigger: run.TriggerAPI, Status: run.StatusCompleted, Phase: run.PhaseDone,
 		Snapshot: run.Snapshot{ProviderProfile: run.Ref{ID: profile}}, CreatedAt: now, UpdatedAt: now,
 	}
 	db := e.app.infra.Postgres

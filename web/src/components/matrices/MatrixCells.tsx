@@ -9,7 +9,7 @@ import { Badge, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
 import { machineShape } from '@helpers/machine'
 import { noPackRows, type PackRows, packRowKeys, packRowTitle } from '@helpers/pack-rows'
-import { refusalWords, testTexts } from '@helpers/pack-texts'
+import { refusalWords } from '@helpers/pack-texts'
 import { stageText } from '@helpers/run-progress'
 import {
   inputSummary,
@@ -18,6 +18,7 @@ import {
   type TestAddress,
 } from '@helpers/test-address'
 import { useNow } from '@hooks/useNow'
+import { useStepWords } from '@hooks/useTestWords'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -52,12 +53,7 @@ export function useRefusalWords(slug: string, cells: readonly MatrixCell[]) {
       packQueries.texts(slug, at.owner, at.name, at.line, i18n.language)
     ),
   })
-  return new Map<string, ReadonlyMap<string, string> | undefined>(
-    pinned.map(([test, at], i) => {
-      const data = words[i]?.data
-      return [test, data ? testTexts(data, at.key) : undefined]
-    })
-  )
+  return new Map(pinned.map(([test], i) => [test, words[i]?.data]))
 }
 
 // How a run of a cell went, as far as the owner of the table has read it.
@@ -84,6 +80,7 @@ export function MatrixCells({
   const names = usePresetNames(slug)
   const words = useRefusalWords(slug, cells)
   const columns = packRowKeys(packRows)
+  const stepWord = useStepWords(slug, [...(runs?.values() ?? [])])
   const hasEstimates = cells.some((cell) => cell.expected_ms !== undefined)
   const now = useNow(
     1000,
@@ -111,7 +108,7 @@ export function MatrixCells({
         {cells.map((cell) => {
           const outcome = outcomeOf(cell)
           const made = outcome.kind === 'ready' && outcome.run ? runs?.get(outcome.run) : undefined
-          const progress = made && stageText(made, t, now)
+          const progress = made && stageText(made, t, now, stepWord(made))
           const comparison = comparisons?.get(cell.index)
           return (
             <tr key={cell.index}>
@@ -161,11 +158,7 @@ export function MatrixCells({
               <td>
                 {[
                   cell.machine ? machineShape(t, cell.machine) : undefined,
-                  inputSummary(
-                    cell.inputs,
-                    6,
-                    (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
-                  ),
+                  inputSummary(cell.inputs, 6, (text) => words.get(cell.test ?? '')?.get(text)),
                 ]
                   .filter(Boolean)
                   .join(' · ') || '—'}
@@ -228,11 +221,7 @@ export function MatrixCellGrid({
             key: String(cell.index),
             outcome,
             title: [
-              inputSummary(
-                cell.inputs,
-                6,
-                (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
-              ),
+              inputSummary(cell.inputs, 6, (text) => words.get(cell.test ?? '')?.get(text)),
               t(`matrices.run.${outcome}`),
             ]
               .filter(Boolean)

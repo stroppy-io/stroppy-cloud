@@ -1,0 +1,50 @@
+# {{.Name}}: what the test measures, in one line.
+#
+# A test puts packages together: load("stroppy/postgres@v1", "postgres") takes
+# the newest 1.x of a package, and publishing pins the version it took.
+load("@stand", "disk", "link", "role", "service")
+load("@test", "failure", "file", "input", "measure", "minutes", "step", "test")
+load("@ui", "pages", "section", "stat")
+
+# The launch form: i.<key> in the code below.
+connections = input.int("connections", min = 1, max = 10000, default = 100)
+duration = input.duration("duration", default = minutes(5))
+
+work = step("work", expected = lambda i: i.duration)
+rate = measure("rate", unit = "reqps", better = "higher")
+report = file("report", kind = "text")
+broken = failure("broken", params = ["code"])
+
+# The machines, what runs on them and who talks to whom.
+def stand(i, env):
+    web = role("web", disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
+    runner = role("runner", generator = True)
+    server = service("server", on = web, image = "nginx:1.27", ports = [80], restart = "always",
+                     ready = ["CMD", "curl", "-sf", "http://127.0.0.1/"])
+
+    return [web, runner, server, link(runner, server)]
+
+# What the run does, in order.
+def run(ctx, i, st):
+    runner = st.runner.first()
+    # ab stops at whichever comes first, the time or the number of requests.
+    command = "ab -k -t %d -n 500000000 -c %d http://%s/ > /out/report.txt" % (i.duration.seconds, i.connections, st.web.first().ip)
+    result = ctx.container(runner, "httpd:2.4", args = ["sh", "-c", command], out = "/out", step = work)
+    if not result.ok:
+        ctx.fail(broken, code = str(result.exit_code))
+
+    path = result.out + "/report.txt"
+    ctx.save(report, m = runner, path = path)
+    said = ctx.file.read(runner, path).text.partition("Requests per second:")[2].split()
+    if not said:
+        ctx.fail(broken, code = str(result.exit_code))
+    ctx.record({rate: float(said[0])})
+
+{{.Ident}} = test(
+    "{{.Address}}", "0.0.1-rc.1",   # work in progress: X.Y.Z-rc.N; the release is X.Y.Z
+    inputs = [connections, duration],
+    stand = stand, run = run, steps = [work],
+    measures = [rate], score = rate, system = {"nginx": "1.27"},
+    files = [report], failures = [broken],
+    pages = pages(results = section("results", stat(rate.value()))),
+)

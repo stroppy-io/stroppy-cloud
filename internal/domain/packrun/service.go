@@ -11,9 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,7 +21,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -73,7 +70,8 @@ type Scope struct {
 
 // Request is what the caller asks to run.
 type Request struct {
-	// Test is owner/name@vN/<version>/<key>.
+	// Test is owner/name@vN, the newest stable release of the line, or
+	// owner/name@X.Y.Z.
 	Test   string         `json:"test"`
 	Inputs map[string]any `json:"inputs,omitempty"`
 	// Binding pins roles to existing stands (refused until stands are
@@ -176,7 +174,7 @@ type Input struct {
 }
 
 func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scope, req Request) (Input, error) {
-	module, release, key, err := s.resolve(ctx, scope.ID, req.Test)
+	module, release, err := s.resolve(ctx, scope.ID, req.Test)
 	if err != nil {
 		return Input{}, err
 	}
@@ -198,7 +196,7 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 
 	runID := uuid.New()
 	run := spec.PackRun{
-		RunID: runID.String(), Tenant: scope.Slug, Test: module.String() + "/" + release.Version + "/" + key,
+		RunID: runID.String(), Tenant: scope.Slug, Test: release.Address(),
 		Inputs: req.Inputs, Binding: req.Binding, Keep: spec.Duration(req.Keep),
 		Closure: spec.ClosureRef{SHA256: release.ClosureSHA256}, Registry: spec.Registry{
 			URL:         s.cfg.PublicURL,
@@ -236,91 +234,46 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 
 	return Input{
 		ID: runID, Namespace: scope.Namespace, Run: run, Profile: profile,
-		PinnedTest: release.Address() + "/" + key, Release: release, Module: module,
+		PinnedTest: release.Address(), Release: release, Module: module,
 	}, nil
 }
 
-func (s *Service) resolve(ctx context.Context, tenantID uuid.UUID, test string) (version.Module,
-	packages.Release, string, error,
-) {
-	module, named, key, err := parseTest(test)
+// resolve is the release a launch runs. A package is not launched: it holds
+// no test.
+func (s *Service) resolve(
+	ctx context.Context, tenantID uuid.UUID, test string,
+) (version.Module, packages.Release, error) {
+	line, exact, err := packages.ParseTest(test)
 	if err != nil {
-		return version.Module{}, packages.Release{}, "", err
+		return version.Module{}, packages.Release{}, err
 	}
 
 	var release packages.Release
-	if named == "" {
-		release, err = s.registry.LatestRelease(ctx, &tenantID, module)
+	if exact == "" {
+		release, err = s.registry.LatestRelease(ctx, &tenantID, line)
 	} else {
-		release, err = s.registry.ReleaseOf(ctx, &tenantID, module.Owner, module.Name, named)
+		release, err = s.registry.ReleaseOf(ctx, &tenantID, line.Owner, line.Name, exact)
 	}
 
 	if err != nil {
-		return module, packages.Release{}, "", err
+		return line, packages.Release{}, err
 	}
 
 	if release.Yanked() {
-		return module, packages.Release{}, "", errs.Conflict(fmt.Sprintf("%s is yanked: %s", release.Address(),
+		return line, packages.Release{}, errs.Conflict(fmt.Sprintf("%s is yanked: %s", release.Address(),
 			release.YankReason)).Because("release_yanked")
 	}
 
-	if !hasTest(release.Tests, key) {
-		return module, packages.Release{}, "", errs.NotFound(test).Because("test_not_found")
+	if release.Test == nil {
+		return line, packages.Release{}, errs.NotFound(test + " is not a test").Because("test_not_found")
 	}
 
 	if release.ClosureSHA256 == "" {
-		return module, packages.Release{}, "", errs.Conflict(release.Address() + " has no pinned closure").Because(
+		return line, packages.Release{}, errs.Conflict(release.Address() + " has no pinned closure").Because(
 			"closure_unavailable")
 	}
 
-	return module, release, key, nil
-}
-
-const exactAddressParts = 3
-
-var testKey = regexp.MustCompile(abi.KeyPattern)
-
-// parseTest accepts the public address and the exact interpreter address
-// already used by the stand operations.
-func parseTest(test string) (version.Module, string, string, error) {
-	base, tail, _ := strings.Cut(test, "@")
-	parts := strings.Split(tail, "/")
-
-	bad := errs.Invalid("test must be owner/name@version/key or owner/name@vN/key").Because("test_address")
-	if len(parts) < 2 || len(parts) > exactAddressParts || !testKey.MatchString(parts[len(parts)-1]) {
-		return version.Module{}, "", "", bad
-	}
-
-	line, key := parts[0], parts[len(parts)-1]
-
-	var named string
-	if len(parts) == exactAddressParts {
-		named = parts[1]
-		if named == "" {
-			return version.Module{}, "", "", bad
-		}
-	} else if !strings.HasPrefix(line, "v") {
-		ver, err := version.Parse(line)
-		if err != nil || ver.String() != line {
-			return version.Module{}, "", "", bad
-		}
-
-		named, line = line, "v"+strconv.Itoa(ver.Major)
-	}
-
-	module, err := version.ParseModule(base + "@" + line)
-	if err != nil || module.String() != base+"@"+line {
-		return version.Module{}, "", "", bad
-	}
-
-	if named != "" {
-		ver, err := version.Parse(named)
-		if err != nil || ver.Major != module.Major || ver.String() != named {
-			return version.Module{}, "", "", bad
-		}
-	}
-
-	return module, named, key, nil
+	return line, release, nil
 }
 
 // limitsOf is the run's limits: the installation's, bounded by the launch's
@@ -398,17 +351,6 @@ func (s *Service) profile(
 			fmt.Sprintf("the tenant has %d ready provider profiles; name one", len(ready)),
 		).Because("profile_required", "count", strconv.Itoa(len(ready)))
 	}
-}
-
-// hasTest tells whether a release exports the test key.
-func hasTest(tests []*abi.TestManifest, key string) bool {
-	for _, test := range tests {
-		if test.Key == key {
-			return true
-		}
-	}
-
-	return false
 }
 
 // CheckExternalBindings rejects names which would let a package ask the

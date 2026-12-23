@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -53,8 +54,8 @@ func DocumentOf(closure Closure) *spec.Closure {
 
 // ClosureSize reports a closure a run could not receive: it travels to the
 // run as one result of an activity. The fixtures of the tests never travel,
-// so they are not counted.
-func ClosureSize(closure Closure) []check.Diagnostic {
+// so they are not counted. The module pkg is told.
+func ClosureSize(closure Closure, pkg version.Module) []check.Diagnostic {
 	stored := make(Closure, len(closure))
 
 	for addr, mod := range closure {
@@ -64,7 +65,7 @@ func ClosureSize(closure Closure) []check.Diagnostic {
 	size, err := DocumentOf(stored).Size()
 	if err != nil {
 		return []check.Diagnostic{{
-			Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Message: err.Error(),
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: rootFile(closure, pkg), Message: err.Error(),
 		}}
 	}
 
@@ -73,8 +74,8 @@ func ClosureSize(closure Closure) []check.Diagnostic {
 	}
 
 	return []check.Diagnostic{{
-		Severity: check.SevError, Code: check.CodeClosureTooLarge, File: PackFile,
-		Message: fmt.Sprintf("the package's closure is %d bytes; a run receives at most %d", size, spec.MaxClosureBytes),
+		Severity: check.SevError, Code: check.CodeClosureTooLarge, File: rootFile(closure, pkg),
+		Message: fmt.Sprintf("the closure is %d bytes; a run receives at most %d", size, spec.MaxClosureBytes),
 		Params:  map[string]string{"bytes": strconv.Itoa(size), "limit": strconv.Itoa(spec.MaxClosureBytes)},
 	}}
 }

@@ -135,16 +135,16 @@ func TestBuildShowsWhatPackageRunsPinnedAndWereGiven(t *testing.T) {
 			}},
 		}
 	}
-	base := packRun("acme/x@v0/1.0.0/a", map[string]string{"warehouses": "7"})
-	otherInputs := packRun("acme/x@v0/1.0.0/a", map[string]string{"warehouses": "2"})
-	otherTest := packRun("acme/x@v0/1.0.0/b", map[string]string{"warehouses": "7"})
+	base := packRun("acme/x@1.0.0", map[string]string{"warehouses": "7"})
+	otherInputs := packRun("acme/x@1.0.0", map[string]string{"warehouses": "2"})
+	otherTest := packRun("acme/y@1.0.0", map[string]string{"warehouses": "7"})
 
 	cmp := compare.Build([]run.Run{base, otherInputs, otherTest}, compare.Request{})
 
 	require.Empty(t, cmp.SpecDiff["inputs"][base.ID], "the baseline differs from nothing")
 	require.Equal(t, []documents.Change{{Path: "warehouses", Op: "replace", A: json.RawMessage(`"7"`), B: json.RawMessage(`"2"`)}},
 		cmp.SpecDiff["inputs"][otherInputs.ID])
-	require.Equal(t, []documents.Change{{Path: "test", Op: "replace", A: json.RawMessage(`"acme/x@v0/1.0.0/a"`), B: json.RawMessage(`"acme/x@v0/1.0.0/b"`)}},
+	require.Equal(t, []documents.Change{{Path: "test", Op: "replace", A: json.RawMessage(`"acme/x@1.0.0"`), B: json.RawMessage(`"acme/y@1.0.0"`)}},
 		cmp.SpecDiff["package"][otherTest.ID])
 	require.Empty(t, cmp.SpecDiff["package"][otherInputs.ID], "the same test and closure")
 }

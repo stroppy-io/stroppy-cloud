@@ -12,7 +12,7 @@ describe('runTargets', () => {
       { file: 'a_test.star', name: 'test_two', line: 9, column: 1 },
     ]
     expect(runTargets(tests, t)).toEqual([
-      { label: 'All tests', value: ALL_TESTS },
+      { label: 'All checks', value: ALL_TESTS },
       { label: 'a_test.star', value: 'a_test.star' },
       { label: '  test_one', value: 'a_test.star::test_one' },
       { label: '  test_two', value: 'a_test.star::test_two' },
@@ -22,6 +22,6 @@ describe('runTargets', () => {
   })
 
   it('offers all tests alone when the package has none', () => {
-    expect(runTargets([], t)).toEqual([{ label: 'All tests', value: ALL_TESTS }])
+    expect(runTargets([], t)).toEqual([{ label: 'All checks', value: ALL_TESTS }])
   })
 })

@@ -3,6 +3,7 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -24,29 +25,36 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 )
 
-// packDependency names a package another one is published with, in the
-// `deps` of its manifest; a `load` of a file is not a dependency line.
-var packDependency = regexp.MustCompile(`"stroppy/([a-z0-9-]+@v\d+)"\s*:\s*"\d`)
+// packDependency names a shipped package a module loads.
+var packDependency = regexp.MustCompile(`load\("stroppy/([a-z0-9-]+@v\d+)`)
 
-// publishStroppy publishes every shipped package of packs/stroppy through
-// the admin door, each after what it depends on; a package an earlier test
-// of the suite published is left as it is.
+// publishStroppy publishes every shipped package of packs/stroppy and every
+// shipped test of tests/ through the admin door, each after what it is
+// built of; what an earlier test of the suite published is left as it is.
 func publishStroppy(t *testing.T, e *e2e) {
 	t.Helper()
 
 	dirs, err := filepath.Glob(filepath.Join("..", "..", "..", "packs", "stroppy", "*@v*"))
 	require.NoError(t, err)
 	require.NotEmpty(t, dirs)
+	tests, err := filepath.Glob(filepath.Join("..", "..", "..", "tests", "*", "test.star"))
+	require.NoError(t, err)
+	require.NotEmpty(t, tests)
+	for _, path := range tests {
+		dirs = append(dirs, filepath.Dir(path))
+	}
 
 	files := map[string]map[string][]byte{}
 	deps := map[string][]string{}
 	for _, dir := range dirs {
-		// A package goes by its major line: std has two.
+		// A package goes by its line, a test by its name.
 		name := filepath.Base(dir)
 		files[name] = treeFiles(t, dir)
 
-		for _, m := range packDependency.FindAllStringSubmatch(string(files[name]["pack.star"]), -1) {
-			deps[name] = append(deps[name], m[1])
+		for _, m := range packDependency.FindAllStringSubmatch(string(bytes.Join(slices.Collect(maps.Values(files[name])), nil)), -1) {
+			if m[1] != name {
+				deps[name] = append(deps[name], m[1])
+			}
 		}
 	}
 
@@ -96,6 +104,13 @@ func publishStroppy(t *testing.T, e *e2e) {
 // packName is a package's name without its major line.
 func packName(line string) string {
 	name, _, _ := strings.Cut(line, "@")
+
+	return name
+}
+
+// testName is a test's address without its version.
+func testName(address string) string {
+	name, _, _ := strings.Cut(address, "@")
 
 	return name
 }
@@ -154,7 +169,6 @@ func TestE2EExamples(t *testing.T) {
 		Data []struct {
 			ID     string         `json:"id"`
 			Use    string         `json:"use"`
-			Pack   string         `json:"pack"`
 			Test   string         `json:"test"`
 			Inputs map[string]any `json:"inputs"`
 		} `json:"data"`
@@ -167,12 +181,12 @@ func TestE2EExamples(t *testing.T) {
 		want := examples.Gallery[i]
 		require.Equal(t, want.ID, item.ID)
 		require.Equal(t, want.Use, item.Use)
-		require.Equal(t, want.Pack(), item.Pack)
+		require.Equal(t, want.Name(), testName(item.Test))
 		require.Equal(t, want.Test, item.Test)
 		require.Len(t, item.Inputs, len(want.Inputs))
 	}
 
-	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?pack=stroppy/postgres-tpcb", nil, tok), http.StatusOK, &gallery)
+	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?test=stroppy/tpcb-server", nil, tok), http.StatusOK, &gallery)
 	require.Len(t, gallery.Data, 2)
 	require.Equal(t, "tpcb-mysql", gallery.Data[0].ID)
 
@@ -203,20 +217,15 @@ func TestE2EExamples(t *testing.T) {
 				requireHolds(t, expected, preset.Inputs[key], want.ID+": input "+key)
 			}
 
-			// The preset names a test that is really published: the line's
-			// stable release (`owner/name@vN/X.Y.Z/key`), with its key.
-			at := strings.LastIndex(want.Test, "/")
-			line, key := want.Test[:at], want.Test[at+1:]
+			// The preset names a test that is really published: the newest
+			// stable release of its line.
 
 			var resolved struct {
 				Test          string `json:"test"`
 				ClosureSHA256 string `json:"closure_sha256"`
 			}
 			e.want(e.req(http.MethodGet, base+"/presets/"+preset.ID+":describe", nil, tok), http.StatusOK, &resolved)
-			require.True(t, strings.HasPrefix(resolved.Test, line+"/"), resolved.Test)
-			require.True(t, strings.HasSuffix(resolved.Test, "/"+key), resolved.Test)
-			// owner/name@vN, the release, the key.
-			require.Len(t, strings.Split(resolved.Test, "/"), 4)
+			require.Regexp(t, `^`+want.Name()+`@\d+\.\d+\.\d+$`, resolved.Test)
 			require.NotEqual(t, want.Test, resolved.Test, "a release is pinned")
 			require.NotEmpty(t, resolved.ClosureSHA256)
 		}
@@ -264,19 +273,17 @@ func TestE2EExamples(t *testing.T) {
 		}
 		e.want(e.req(http.MethodGet, base+"/runs/"+receipt.ID, nil, tok), http.StatusOK, &run)
 		require.Equal(t, receipt.ClosureSHA256, run.Pack.ClosureSHA256)
-		require.True(t, strings.HasPrefix(run.Pack.Test, "stroppy/postgres-tpcc@"), run.Pack.Test)
-		require.True(t, strings.HasSuffix(run.Pack.Test, "/tpcc"), run.Pack.Test)
-		require.False(t, strings.HasPrefix(run.Pack.Test, "stroppy/postgres-tpcc@v0/"), "a release is pinned: %s", run.Pack.Test)
+		require.Regexp(t, `^stroppy/tpcc-server@\d+\.\d+\.\d+$`, run.Pack.Test)
 
 		// The run carries what the example gave it.
-		var warehouses, replicas, given string
+		var warehouses, duration, given string
 		require.NoError(t, testDB.Pool.QueryRow(t.Context(),
-			`select snapshot->'pack'->'visible_inputs'->>'warehouses', snapshot->'pack'->'visible_inputs'->>'replicas',
+			`select snapshot->'pack'->'visible_inputs'->>'warehouses', snapshot->'pack'->'visible_inputs'->>'duration',
 			       snapshot->'pack'->>'request_hash'
 			 from runs where id = $1`, receipt.ID,
-		).Scan(&warehouses, &replicas, &given))
+		).Scan(&warehouses, &duration, &given))
 		require.Equal(t, "10", warehouses)
-		require.Equal(t, "0", replicas)
+		require.Equal(t, "5m", duration)
 		require.NotEmpty(t, given)
 
 		e.problem(

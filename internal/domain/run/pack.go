@@ -21,7 +21,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -31,13 +30,16 @@ import (
 // PackSnapshot pins the published test and keeps its admission demand separate
 // from the exact interpreter input in RunSpec.
 type PackSnapshot struct {
-	Test                 string           `json:"test"`
-	ClosureSHA256        string           `json:"closure_sha256"`
-	RequestHash          string           `json:"request_hash"`
-	InitialQueuePosition int              `json:"initial_queue_position"`
-	Machines             []spec.Machine   `json:"machines,omitempty"`
-	ManagedYDB           *spec.ManagedYDB `json:"managed_ydb,omitempty"`
-	PresetID             *uuid.UUID       `json:"preset_id,omitempty"`
+	// Test is the test the run runs, owner/name@X.Y.Z; Title is what it is
+	// called, by language.
+	Test                 string            `json:"test"`
+	Title                map[string]string `json:"title,omitempty"`
+	ClosureSHA256        string            `json:"closure_sha256"`
+	RequestHash          string            `json:"request_hash"`
+	InitialQueuePosition int               `json:"initial_queue_position"`
+	Machines             []spec.Machine    `json:"machines,omitempty"`
+	ManagedYDB           *spec.ManagedYDB  `json:"managed_ydb,omitempty"`
+	PresetID             *uuid.UUID        `json:"preset_id,omitempty"`
 	// VisibleInputs are the launch inputs without their secrets, each with
 	// its effective value: what a comparison may show.
 	VisibleInputs map[string]string            `json:"visible_inputs,omitempty"`
@@ -51,9 +53,10 @@ type PackSnapshot struct {
 	StandOp *StandOpSnapshot `json:"stand_op,omitempty"`
 }
 
-// PackLaunchOptions identifies a product operation launching the package test.
+// PackLaunchOptions identifies a product operation launching the test.
 type PackLaunchOptions struct {
-	Name         string         `json:"name"`
+	// Note is what the launcher says about the run; the run keeps it.
+	Note         string         `json:"note,omitempty"`
 	ProfileID    *uuid.UUID     `json:"profile_id"`
 	Keep         *time.Duration `json:"keep"`
 	RatingTenant *bool          `json:"rating_tenant,omitempty"`
@@ -165,30 +168,24 @@ func (s *Service) PackRoles(ctx context.Context, actor auth.Actor, tenantID uuid
 
 	roles, err := s.pack.executor.Roles(ctx, files, input.Module, &input.Run)
 	if err != nil {
-		return nil, packrun.ScrubRefusal(err, manifestOf(&input), input.Run.Inputs)
+		return nil, packrun.ScrubRefusal(err, input.Release.Test, input.Run.Inputs)
 	}
 
 	return roles, nil
 }
 
-func (s *Service) LaunchPack(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, req packrun.Request,
-	key string,
-) (Run, error) {
-	return s.LaunchPackWith(ctx, actor, tenantID, req, PackLaunchOptions{}, key)
-}
-
 func (s *Service) LaunchPackWith(
 	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, req packrun.Request, opts PackLaunchOptions, key string,
 ) (Run, error) {
-	return s.launchPack(ctx, actor, tenantID, req, opts, key, func(context.Context) (packrun.Request, string, error) {
-		return req, "", nil
+	return s.launchPack(ctx, actor, tenantID, req, opts, key, func(context.Context) (packrun.Request, error) {
+		return req, nil
 	})
 }
 
 // LaunchPackPreset checks replay before reading the mutable preset definition.
 func (s *Service) LaunchPackPreset(
 	ctx context.Context, actor auth.Actor, tenantID, presetID uuid.UUID, opts PackLaunchOptions, key string,
-	load func(context.Context) (packrun.Request, string, error),
+	load func(context.Context) (packrun.Request, error),
 ) (Run, error) {
 	opts.PresetID = &presetID
 
@@ -197,7 +194,7 @@ func (s *Service) LaunchPackPreset(
 
 // RerunPack starts a new package run with the original pin and inputs.
 func (s *Service) RerunPack(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID,
-	name string, keep *time.Duration, key string,
+	keep *time.Duration, key string,
 ) (Run, error) {
 	if err := s.writer(ctx, actor, tenantID); err != nil {
 		return Run{}, err
@@ -231,16 +228,12 @@ func (s *Service) RerunPack(ctx context.Context, actor auth.Actor, tenantID, run
 		return Run{}, errs.New(errs.CodeInternal, "original package run has no valid pin or provider profile")
 	}
 
-	if name == "" {
-		name = prev.Name
-	}
-
 	req := packrun.Request{
 		Test: input.Test, Inputs: input.Inputs, Binding: input.Binding,
 		ProfileID: &profileID, Keep: input.Keep.Std(),
 	}
 	opts := PackLaunchOptions{
-		Name: name, Keep: keep,
+		Keep:        keep,
 		ParentRunID: &prev.ID, PresetID: prev.Snapshot.Pack.PresetID,
 	}
 
@@ -250,7 +243,7 @@ func (s *Service) RerunPack(ctx context.Context, actor auth.Actor, tenantID, run
 func (s *Service) launchPack(
 	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, identity packrun.Request, opts PackLaunchOptions,
 	key string,
-	load func(context.Context) (packrun.Request, string, error),
+	load func(context.Context) (packrun.Request, error),
 ) (Run, error) {
 	if err := s.writer(ctx, actor, tenantID); err != nil {
 		return Run{}, err
@@ -269,13 +262,9 @@ func (s *Service) launchPack(
 		return previous, err
 	}
 
-	req, name, err := load(ctx)
+	req, err := load(ctx)
 	if err != nil {
 		return Run{}, err
-	}
-
-	if opts.Name == "" {
-		opts.Name = name
 	}
 
 	if opts.ProfileID != nil {
@@ -407,7 +396,7 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 
 	plan, err := s.pack.executor.Preview(ctx, files, input.Module, &input.Run)
 	if err != nil {
-		return packrun.Input{}, PackValidation{}, packrun.ScrubRefusal(err, manifestOf(&input), input.Run.Inputs)
+		return packrun.Input{}, PackValidation{}, packrun.ScrubRefusal(err, input.Release.Test, input.Run.Inputs)
 	}
 
 	if len(plan.Refusals) > 0 {
@@ -430,18 +419,6 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 		Test: input.PinnedTest, ClosureSHA256: input.Run.Closure.SHA256, Plan: plan,
 		Quotas: quotas,
 	}, nil
-}
-
-// manifestOf is the test the launch pinned, as its release describes it;
-// nil when the release does not carry it.
-func manifestOf(input *packrun.Input) *abi.TestManifest {
-	for _, test := range input.Release.Tests {
-		if test != nil && test.Key == pinnedKey(input.PinnedTest) {
-			return test
-		}
-	}
-
-	return nil
 }
 
 func packRefused(refusals []spec.Refusal) error {
@@ -505,17 +482,12 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		}
 	}
 
-	name := opts.Name
-	if name == "" {
-		name = input.PinnedTest
-	}
-
 	profile := Ref{ID: input.Profile.ID, Name: input.Profile.Name}
 	keep := input.Run.Keep.Std()
 	now := time.Now().UTC()
 	visible := map[string]string{}
 
-	if test := manifestOf(input); test != nil {
+	if test := input.Release.Test; test != nil {
 		inputs, err := packrun.VisibleInputs(test, input.Run.Inputs)
 		if err != nil {
 			return Run{}, err
@@ -533,7 +505,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	}
 
 	row := Run{
-		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Name: name,
+		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Notes: opts.Note,
 		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
 		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID, SuiteRunID: opts.SuiteRunID, CellID: opts.CellID,
 		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(),
@@ -541,7 +513,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		Snapshot: Snapshot{
 			ProviderProfile: profile, ProviderKind: string(input.Profile.Kind), Keep: keep.String(),
 			Pack: &PackSnapshot{
-				Test: validation.Test, ClosureSHA256: validation.ClosureSHA256, RequestHash: hash,
+				Test: validation.Test, Title: input.Release.Title, ClosureSHA256: validation.ClosureSHA256, RequestHash: hash,
 				Machines: validation.Plan.Machines, ManagedYDB: validation.Plan.ManagedYDB, PresetID: opts.PresetID,
 				VisibleInputs: visible,
 				Topology: &bind.Plan{
@@ -566,11 +538,6 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	}
 
 	return row, nil
-}
-
-// pinnedKey is the test's key in its address, owner/name@vN/version/key.
-func pinnedKey(address string) string {
-	return address[strings.LastIndex(address, "/")+1:]
 }
 
 func packDemand(input *spec.PackRun, machines []spec.Machine, managed *spec.ManagedYDB) spec.Run {

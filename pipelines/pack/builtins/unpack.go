@@ -3,6 +3,7 @@ package builtins
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"go.starlark.net/starlark"
@@ -186,14 +187,18 @@ func fill(desc *abi.Builtin, out map[string]starlark.Value) error {
 }
 
 // defaultValue materializes a documented default: "[]" is an empty list,
-// "{}" an empty dict, "None" None. Literal defaults (numbers, strings) are
-// kept as documentation only: the body reads them from the parameter.
+// "{}" an empty dict, a quoted text that string, "None" None. Numbers and
+// expressions are documentation only: the body knows them.
 func defaultValue(def string) starlark.Value {
 	switch def {
 	case "[]":
 		return starlark.NewList([]starlark.Value{})
 	case "{}":
 		return starlark.NewDict(0)
+	}
+
+	if text, err := strconv.Unquote(def); err == nil {
+		return starlark.String(text)
 	}
 
 	return starlark.None

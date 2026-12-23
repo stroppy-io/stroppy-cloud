@@ -57,27 +57,22 @@ interface RankFixture {
   compareBy: string[]
 }
 
-interface TestFixture {
-  key: string
+type Words = Record<'en' | 'ru', Record<string, string>>
+
+export interface TestFixture {
+  owner: string
+  name: string
+  title: { en: string; ru: string }
+  version: string
   steps: StepFixture[]
   measures: MeasureFixture[]
   ranks: RankFixture[]
   inputs: Record<string, unknown>
-}
-
-interface PackFixture {
-  owner: string
-  name: string
-  description: string
-  version: string
-  tests: TestFixture[]
-  texts: Record<'en' | 'ru', Record<string, string>>
+  texts: Words
 }
 
 const tpccTexts = {
   en: {
-    'tests.tpcc': 'TPC-C',
-    'tests.tpcc-ha': 'TPC-C HA',
     'measures.tpmc': 'tpmC',
     'measures.p99': 'Latency p99',
     'inputs.version': 'PostgreSQL version',
@@ -91,8 +86,6 @@ const tpccTexts = {
     'columns.result': 'Result',
   },
   ru: {
-    'tests.tpcc': 'TPC-C',
-    'tests.tpcc-ha': 'TPC-C HA',
     'measures.tpmc': 'tpmC',
     'measures.p99': 'Задержка p99',
     'inputs.version': 'Версия PostgreSQL',
@@ -105,12 +98,10 @@ const tpccTexts = {
     'columns.subject': 'Прогон',
     'columns.result': 'Результат',
   },
-} as const satisfies PackFixture['texts']
+} as const satisfies Words
 
 const tpcbTexts = {
   en: {
-    'tests.tpcb_mysql': 'TPC-B on MySQL',
-    'tests.tpcb_cockroach': 'TPC-B on CockroachDB',
     'measures.tps': 'Transactions per second',
     'measures.p99': 'Latency p99',
     'inputs.version': 'Database version',
@@ -122,8 +113,6 @@ const tpcbTexts = {
     'columns.result': 'Result',
   },
   ru: {
-    'tests.tpcb_mysql': 'TPC-B на MySQL',
-    'tests.tpcb_cockroach': 'TPC-B на CockroachDB',
     'measures.tps': 'Транзакций в секунду',
     'measures.p99': 'Задержка p99',
     'inputs.version': 'Версия СУБД',
@@ -134,12 +123,10 @@ const tpcbTexts = {
     'columns.subject': 'Прогон',
     'columns.result': 'Результат',
   },
-} as const satisfies PackFixture['texts']
+} as const satisfies Words
 
 const postgresTexts = {
   en: {
-    'tests.tpch': 'TPC-H',
-    'tests.banking_postgres': 'Banking',
     'measures.geomean': 'Query time, geometric mean',
     'measures.tps': 'Transactions per second',
     'measures.p99': 'Latency p99',
@@ -155,8 +142,6 @@ const postgresTexts = {
     'columns.result': 'Result',
   },
   ru: {
-    'tests.tpch': 'TPC-H',
-    'tests.banking_postgres': 'Банковский тест',
     'measures.geomean': 'Время запроса, среднее геометрическое',
     'measures.tps': 'Транзакций в секунду',
     'measures.p99': 'Задержка p99',
@@ -171,10 +156,14 @@ const postgresTexts = {
     'columns.subject': 'Прогон',
     'columns.result': 'Результат',
   },
-} as const satisfies PackFixture['texts']
+} as const satisfies Words
 
 const TPCC: TestFixture = {
-  key: 'tpcc',
+  owner: 'stroppy',
+  version: '1.0.0',
+  name: 'tpcc-server',
+  title: { en: 'TPC-C on one server', ru: 'TPC-C на одном сервере' },
+  texts: tpccTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 4 },
     { key: 'run', phase: 'workload', expectedMin: 30 },
@@ -189,7 +178,8 @@ const TPCC: TestFixture = {
 
 const TPCC_HA: TestFixture = {
   ...TPCC,
-  key: 'tpcc-ha',
+  name: 'tpcc-patroni',
+  title: { en: 'TPC-C on a Patroni cluster', ru: 'TPC-C на кластере Patroni' },
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 6 },
     { key: 'run', phase: 'workload', expectedMin: 30 },
@@ -204,7 +194,11 @@ const TPCC_HA: TestFixture = {
 }
 
 const TPCB_MYSQL: TestFixture = {
-  key: 'tpcb_mysql',
+  owner: 'stroppy',
+  version: '1.0.0',
+  name: 'tpcb-mysql',
+  title: { en: 'TPC-B on MySQL', ru: 'TPC-B на MySQL' },
+  texts: tpcbTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 3 },
     { key: 'run', phase: 'workload', expectedMin: 20 },
@@ -219,7 +213,8 @@ const TPCB_MYSQL: TestFixture = {
 
 const TPCB_COCKROACH: TestFixture = {
   ...TPCB_MYSQL,
-  key: 'tpcb_cockroach',
+  name: 'tpcb-cockroach',
+  title: { en: 'TPC-B on CockroachDB', ru: 'TPC-B на CockroachDB' },
   measures: [
     { key: 'tps', unit: 'tps', better: 'higher', base: 6_100 },
     { key: 'p99', unit: 'ms', better: 'lower', base: 21 },
@@ -227,7 +222,11 @@ const TPCB_COCKROACH: TestFixture = {
 }
 
 const TPCH: TestFixture = {
-  key: 'tpch',
+  owner: 'stroppy',
+  version: '1.0.0',
+  name: 'tpch-server',
+  title: { en: 'TPC-H on one server', ru: 'TPC-H на одном сервере' },
+  texts: postgresTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 5 },
     { key: 'queries', phase: 'workload', expectedMin: 12 },
@@ -238,7 +237,11 @@ const TPCH: TestFixture = {
 }
 
 const BANKING: TestFixture = {
-  key: 'banking_postgres',
+  owner: 'stroppy',
+  version: '1.0.0',
+  name: 'banking-server',
+  title: { en: 'Bank transfers on one server', ru: 'Банковские переводы на одном сервере' },
+  texts: postgresTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 2 },
     { key: 'run', phase: 'workload', expectedMin: 15 },
@@ -251,56 +254,24 @@ const BANKING: TestFixture = {
   inputs: { version: 17, branches: 8 },
 }
 
-export const PACKS: PackFixture[] = [
-  {
-    owner: 'stroppy',
-    name: 'postgres-tpcc',
-    description: 'TPC-C on PostgreSQL',
-    version: '0.1.0',
-    tests: [TPCC, TPCC_HA],
-    texts: tpccTexts,
-  },
-  {
-    owner: 'stroppy',
-    name: 'postgres-tpcb',
-    description: 'TPC-B on engines with a MySQL or CockroachDB dialect',
-    version: '0.1.0',
-    tests: [TPCB_MYSQL, TPCB_COCKROACH],
-    texts: tpcbTexts,
-  },
-  {
-    owner: 'stroppy',
-    name: 'postgres',
-    description: 'Analytics and banking workloads on PostgreSQL',
-    version: '0.1.0',
-    tests: [TPCH, BANKING],
-    texts: postgresTexts,
-  },
-]
+export const TESTS = [TPCC, TPCC_HA, TPCB_MYSQL, TPCB_COCKROACH, TPCH, BANKING]
 
-export function packOf(name: string): PackFixture {
-  const p = PACKS.find((pack) => pack.name === name)
-  if (!p) throw new Error(`mock: unknown pack ${name}`)
-  return p
+// The test an address names, whatever its release.
+export function testOf(address: string): TestFixture {
+  const name = address.split('@')[0]
+  const test = TESTS.find((one) => `${one.owner}/${one.name}` === name)
+  if (!test) throw new Error(`mock: unknown test ${address}`)
+  return test
 }
 
-export function testOf(testAddress: string): { pack: PackFixture; test: TestFixture } {
-  // Both `owner/name@version/key` (a pinned release) and
-  // `owner/name@vN/version/key` (a line) name the package before its `@`.
-  const parts = testAddress.split('/')
-  const key = parts.at(-1) ?? ''
-  const line = (parts.find((part) => part.includes('@')) ?? parts.at(-2) ?? '').split('@')[0]
-  const pack = PACKS.find((p) => p.name === line)
-  const test = pack?.tests.find((t) => t.key === key)
-  if (!pack || !test) throw new Error(`mock: unknown test ${testAddress}`)
-  return { pack, test }
-}
+// What the console calls a run: its test.
+export const runName = (run: Pick<Run, 'id' | 'pack'>) => run.pack?.title.en ?? run.id
 
 // Deterministic measures of a completed run: the test's measures around
 // their base, moved by the run's inputs and a stable seed.
 export function measuresOf(run: Run): Record<string, number> {
   const address = run.pack?.test ?? ''
-  const { test } = testOf(address)
+  const test = testOf(address)
   const r = rng(Number.parseInt(run.id.slice(0, 8), 16) || 1)
   const inputs = run.pack_spec?.inputs ?? {}
   const out: Record<string, number> = {}
@@ -322,50 +293,43 @@ export function examples(): Example[] {
     {
       id: 'tpcc-postgres-smoke',
       use: 'smoke',
-      pack: 'stroppy/postgres-tpcc',
-      test: 'stroppy/postgres-tpcc@v0/tpcc',
+      test: 'stroppy/tpcc-server@v1',
       inputs: { version: 17, replicas: 0, warehouses: 10 },
     },
     {
       id: 'tpcc-postgres-standard',
       use: 'benchmark',
-      pack: 'stroppy/postgres-tpcc',
-      test: 'stroppy/postgres-tpcc@v0/tpcc',
+      test: 'stroppy/tpcc-server@v1',
       inputs: { version: 17, replicas: 0, warehouses: 50 },
     },
     {
       id: 'tpcc-postgres-ha',
       use: 'benchmark',
-      pack: 'stroppy/postgres-tpcc',
-      test: 'stroppy/postgres-tpcc@v0/tpcc-ha',
+      test: 'stroppy/tpcc-patroni@v1',
       inputs: { version: 17, replicas: 2, warehouses: 100 },
     },
     {
       id: 'tpcb-mysql',
       use: 'benchmark',
-      pack: 'stroppy/postgres-tpcb',
-      test: 'stroppy/postgres-tpcb@v0/tpcb_mysql',
+      test: 'stroppy/tpcb-mysql@v1',
       inputs: { version: 17, scale: 50 },
     },
     {
       id: 'tpcb-cockroach',
       use: 'benchmark',
-      pack: 'stroppy/postgres-tpcb',
-      test: 'stroppy/postgres-tpcb@v0/tpcb_cockroach',
+      test: 'stroppy/tpcb-cockroach@v1',
       inputs: { version: 17, scale: 50 },
     },
     {
       id: 'tpch-postgres',
       use: 'analytics',
-      pack: 'stroppy/postgres',
-      test: 'stroppy/postgres@v0/tpch',
+      test: 'stroppy/tpch-server@v1',
       inputs: { version: 17, scale_factor: 1 },
     },
     {
       id: 'banking-postgres',
       use: 'benchmark',
-      pack: 'stroppy/postgres',
-      test: 'stroppy/postgres@v0/banking_postgres',
+      test: 'stroppy/banking-server@v1',
       inputs: { version: 17, branches: 8 },
     },
   ]
@@ -623,9 +587,7 @@ const PHASES: RunPhase[] = ['provisioning', 'deploying', 'workload', 'collecting
 
 export interface RunSpec {
   id: string
-  name: string
-  test: string // stroppy/<pack>@<version>/<key>
-  packName: string
+  test: string // stroppy/<test>@<version>
   inputs: Record<string, unknown>
   status: Run['status']
   phase: Run['phase']
@@ -647,7 +609,7 @@ export interface RunSpec {
 function rolesFor(spec: RunSpec): { role: string; count: number; size: string }[] {
   if (spec.stand) return spec.stand.roles.map((r) => ({ role: r.key, count: r.count, size: 'm' }))
   const replicas = spec.inputs.replicas === 2 ? 3 : 1
-  if (spec.packName === 'postgres' && spec.test.endsWith('tpch'))
+  if (testOf(spec.test).name === 'tpch-server')
     return [
       { role: 'db', count: 1, size: 'l' },
       { role: 'runner', count: 1, size: 'l' },
@@ -687,7 +649,7 @@ export function buildRun(spec: RunSpec): Run {
     spec.status === 'completed' || spec.status === 'failed' || spec.status === 'cancelled'
       ? minutesAgo(Math.max(0, spec.startedMinAgo - spec.durationMin))
       : null
-  const { test } = testOf(spec.test)
+  const test = testOf(spec.test)
   const done = spec.status === 'completed'
   const current =
     spec.status === 'running' ? test.steps.findIndex((s) => s.phase === spec.phase) : -1
@@ -704,7 +666,6 @@ export function buildRun(spec: RunSpec): Run {
   }
   return {
     id: spec.id,
-    name: spec.name,
     status: spec.status,
     phase: spec.phase,
     status_reason: spec.status === 'failed' ? 'load_data refused the inputs' : undefined,
@@ -715,7 +676,7 @@ export function buildRun(spec: RunSpec): Run {
       provider_profile: { id: spec.providerId, name: provider?.name },
       keep: spec.keep,
     },
-    pack: { test: spec.test, closure_sha256: `sha256:${spec.id.slice(0, 12)}` },
+    pack: { test: spec.test, title: test.title, closure_sha256: `sha256:${spec.id.slice(0, 12)}` },
     pack_spec: packSpecOf(spec),
     stand_op: spec.standOp
       ? { stand: spec.standOp.stand, kind: spec.standOp.kind, machines: spec.standOp.machines }
@@ -739,7 +700,7 @@ export function buildRun(spec: RunSpec): Run {
 // The live record: machines, components, phases with steps, first events,
 // empty logs and metrics (the simulation fills them in).
 export function buildLive(run: Run, spec: RunSpec, seedNum: number): RunLive {
-  const { test } = testOf(spec.test)
+  const test = testOf(spec.test)
   const roles = rolesFor(spec)
   const r = rng(seedNum)
   const startedMs = run.started_at ? Date.parse(run.started_at) : Date.now()
@@ -893,7 +854,7 @@ function seedLive(run: Run, live: RunLive, seedNum: number): void {
 
 // The package timeline the run page draws (GET /runs/{id}/timeline).
 export function timelineOf(run: Run, spec: RunSpec): Schemas['PackRunTimeline'] {
-  const { test } = testOf(spec.test)
+  const test = testOf(spec.test)
   const startedMs = run.started_at ? Date.parse(run.started_at) : Date.now()
   const terminal = ['completed', 'failed', 'cancelled'].includes(run.status)
   let cursor = startedMs
@@ -974,9 +935,7 @@ function tenantMain(): TenantData {
     {
       id: 'run-live-1',
       stand: patroni,
-      name: 'TPC-C 100wh #42',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'running',
       phase: 'workload',
@@ -989,9 +948,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-live-2',
-      name: 'TPC-B MySQL #7',
-      test: 'stroppy/postgres-tpcb@0.1.0/tpcb_mysql',
-      packName: 'postgres-tpcb',
+      test: 'stroppy/tpcb-mysql@1.0.0',
       inputs: { version: 17, scale: 50 },
       status: 'running',
       phase: 'provisioning',
@@ -1002,9 +959,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-live-3',
-      name: 'TPC-H sf1 #3',
-      test: 'stroppy/postgres@0.1.0/tpch',
-      packName: 'postgres',
+      test: 'stroppy/tpch-server@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'running',
       phase: 'deploying',
@@ -1015,9 +970,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-op-1',
-      name: 'Enroll bench-pg-1',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 10 },
       status: 'completed',
       phase: 'done',
@@ -1029,9 +982,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcc-1',
-      name: 'TPC-C 100wh #31',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'completed',
       phase: 'done',
@@ -1044,9 +995,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcc-2',
-      name: 'TPC-C 50wh #30',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 50 },
       status: 'completed',
       phase: 'done',
@@ -1059,9 +1008,7 @@ function tenantMain(): TenantData {
     {
       id: 'run-tpcc-3',
       stand: lakehouse,
-      name: 'TPC-C HA #12',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc-ha',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-patroni@1.0.0',
       inputs: { version: 17, replicas: 2, warehouses: 100 },
       status: 'completed',
       phase: 'done',
@@ -1073,9 +1020,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcb-1',
-      name: 'TPC-B MySQL #6',
-      test: 'stroppy/postgres-tpcb@0.1.0/tpcb_mysql',
-      packName: 'postgres-tpcb',
+      test: 'stroppy/tpcb-mysql@1.0.0',
       inputs: { version: 17, scale: 50 },
       status: 'completed',
       phase: 'done',
@@ -1087,9 +1032,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcb-2',
-      name: 'TPC-B Cockroach #2',
-      test: 'stroppy/postgres-tpcb@0.1.0/tpcb_cockroach',
-      packName: 'postgres-tpcb',
+      test: 'stroppy/tpcb-cockroach@1.0.0',
       inputs: { version: 17, scale: 50 },
       status: 'completed',
       phase: 'done',
@@ -1101,9 +1044,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpch-1',
-      name: 'TPC-H sf1 #12',
-      test: 'stroppy/postgres@0.1.0/tpch',
-      packName: 'postgres',
+      test: 'stroppy/tpch-server@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'completed',
       phase: 'done',
@@ -1115,9 +1056,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-bank-1',
-      name: 'Banking #9',
-      test: 'stroppy/postgres@0.1.0/banking_postgres',
-      packName: 'postgres',
+      test: 'stroppy/banking-server@1.0.0',
       inputs: { version: 17, branches: 8 },
       status: 'completed',
       phase: 'done',
@@ -1129,9 +1068,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-fail-1',
-      name: 'TPC-C 100wh #32',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'failed',
       phase: 'deploying',
@@ -1142,9 +1079,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-cancel-1',
-      name: 'TPC-H sf1 #13',
-      test: 'stroppy/postgres@0.1.0/tpch',
-      packName: 'postgres',
+      test: 'stroppy/tpch-server@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'cancelled',
       phase: 'workload',
@@ -1195,9 +1130,7 @@ function tenantAcme(): TenantData {
   const specs: RunSpec[] = [
     {
       id: 'run-acme-1',
-      name: 'TPC-C 100wh #5',
-      test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
-      packName: 'postgres-tpcc',
+      test: 'stroppy/tpcc-server@1.0.0',
       inputs: { version: 16, replicas: 0, warehouses: 100 },
       status: 'completed',
       phase: 'done',
@@ -1209,9 +1142,7 @@ function tenantAcme(): TenantData {
     },
     {
       id: 'run-acme-2',
-      name: 'TPC-B Cockroach #1',
-      test: 'stroppy/postgres-tpcb@0.1.0/tpcb_cockroach',
-      packName: 'postgres-tpcb',
+      test: 'stroppy/tpcb-cockroach@1.0.0',
       inputs: { version: 17, scale: 50 },
       status: 'completed',
       phase: 'done',

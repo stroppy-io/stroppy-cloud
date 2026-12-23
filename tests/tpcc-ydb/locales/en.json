@@ -1,0 +1,14 @@
+{
+  "title": "TPC-C on YDB",
+  "about": "YDB with its storage on one machine or spread over many.",
+  "inputs.erasure": "Fault tolerance",
+  "hints.erasure": "block-4-2 survives two lost machines and takes eight storage nodes.",
+  "inputs.erasure.none": "None",
+  "inputs.erasure.block-4-2": "block-4-2",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

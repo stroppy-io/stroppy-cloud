@@ -21,7 +21,7 @@ def stand(i, env):
             link(proxy, manager, protocol = "http", label = "health"), link(manager, server, port = 5432, local = True)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [], stand = stand, run = run)
+x = test("acme/x", "0.1.0", inputs = [], stand = stand, run = run)
 `
 
 // The plan draws the stand whole: every component by the machines it runs

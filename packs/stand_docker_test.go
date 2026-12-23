@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -26,8 +27,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
 const (
@@ -40,53 +39,56 @@ const (
 
 var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql)_up(\{[^}]*\})? 0$`)
 
-// The stands of the databases of std v1 on real servers: every container
+// The stands of the databases on real servers: every container
 // starts with the command, the files and the environment its machine would
 // get, becomes ready by its own check and answers its metrics. A machine is
 // a network namespace with an address, as on the stand its containers share
 // one. Every stand has a network of its own: `make test-stands`.
-func TestStandsOfStdComeUp(t *testing.T) {
+func TestStandsComeUp(t *testing.T) {
 	t.Parallel()
 
 	for n, tc := range []struct {
-		pkg, test string
-		inputs    map[string]any
+		test   string
+		inputs map[string]any
 	}{
-		{"tpcc-cockroach", "tpcc_cockroach", map[string]any{"nodes": "1"}},
-		{"tpcc-cockroach", "tpcc_cockroach", map[string]any{"nodes": "3"}},
-		{"tpcc-picodata", "tpcc_picodata", nil},
-		{"tpcc-picodata", "tpcc_picodata", map[string]any{"copies": 2, "version": "26.1"}},
-		{"tpcc-ydb", "tpcc_ydb", nil},
-		{"tpcc-mysql", "tpcc_mysql", nil},
-		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "async", "proxy": true}},
-		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "semi_sync", "version": "8.0"}},
-		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "group", "proxy": true}},
-		{"tpcc-mariadb", "tpcc_mariadb", nil},
-		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "async", "proxy": true}},
-		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "semi_sync"}},
-		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "galera", "proxy": true}},
-		{"tpch-mpp", "tpch_mpp", nil},
-		{"tpch-mpp", "tpch_mpp", map[string]any{"release": "greenplum-6.27.1"}},
+		{"tpcc-cockroach", map[string]any{"nodes": "1"}},
+		{"tpcc-cockroach", map[string]any{"nodes": "3"}},
+		{"tpcc-picodata", nil},
+		{"tpcc-picodata", map[string]any{"copies": 2, "version": "26.1"}},
+		{"tpcc-ydb", nil},
+		{"tpcc-mysql", nil},
+		{"tpcc-mysql", map[string]any{"copies": "async", "proxy": true}},
+		{"tpcc-mysql", map[string]any{"copies": "semi_sync", "version": "8.0"}},
+		{"tpcc-mysql", map[string]any{"copies": "group", "proxy": true}},
+		{"tpcc-mariadb", nil},
+		{"tpcc-mariadb", map[string]any{"copies": "async", "proxy": "proxysql"}},
+		{"tpcc-mariadb", map[string]any{"copies": "async", "proxy": "maxscale"}},
+		{"tpcc-mariadb", map[string]any{"copies": "semi_sync"}},
+		{"tpcc-mariadb", map[string]any{"copies": "galera", "proxy": "proxysql"}},
+		{"tpcc-mariadb", map[string]any{"copies": "galera", "proxy": "maxscale"}},
+		{"tpcc-pgbouncer", nil},
+		{"tpch-mpp", nil},
+		{"tpch-mpp", map[string]any{"release": "greenplum-6.27.1"}},
 	} {
-		t.Run(fmt.Sprintf("%s%v", tc.pkg, tc.inputs), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s%v", tc.test, tc.inputs), func(t *testing.T) {
 			t.Parallel()
 
-			stand := dockerStandOf(t, n, "stroppy/"+tc.pkg+"@v0", tc.test, tc.inputs, nil)
+			stand := dockerStandOf(t, n, tc.test, tc.inputs, nil)
 			stand.up(t)
 		})
 	}
 }
 
-// Every load of std v1 on every database it is offered on: one server each,
+// Every load on every database it is offered on: one server each,
 // the loads one after another, run by the test's own run() with the real
 // stroppy on tiny data.
-func TestLoadsOfStdRun(t *testing.T) {
+func TestLoadsRun(t *testing.T) {
 	t.Parallel()
 
 	type load struct {
-		pkg, test string
-		inputs    map[string]any
-		without   []string
+		test    string
+		inputs  map[string]any
+		without []string
 	}
 
 	short := func(extra map[string]any) map[string]any {
@@ -96,16 +98,16 @@ func TestLoadsOfStdRun(t *testing.T) {
 		return out
 	}
 	loads := []load{
-		{"tpcb@v0", "tpcb_server", short(map[string]any{"branches": 1}), nil},
-		{"tpcb@v0", "tpcb_server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
-		{"tpcc@v0", "tpcc_server", short(map[string]any{"warehouses": 1}), []string{"pg-noop"}},
-		{"tpcc@v0", "tpcc_server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
-		{"banking@v1", "banking_server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop"}},
-		{"baseline@v1", "baseline_server", short(map[string]any{"rows": 1000}), []string{"picodata", "ydb"}},
-		{"simple@v1", "simple_server", short(nil), nil},
-		{"execute-sql@v1", "execute_sql_server", short(nil), nil},
-		{"tpch@v0", "tpch_server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop"}},
-		{"tpcds@v0", "tpcds_server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop"}},
+		{"tpcb-server", short(map[string]any{"branches": 1}), nil},
+		{"tpcb-server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
+		{"tpcc-server", short(map[string]any{"warehouses": 1}), []string{"pg-noop"}},
+		{"tpcc-server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
+		{"banking-server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop"}},
+		{"baseline-server", short(map[string]any{"rows": 1000}), []string{"picodata", "ydb"}},
+		{"simple-server", short(nil), nil},
+		{"execute-sql-server", short(nil), nil},
+		{"tpch-server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop"}},
+		{"tpcds-server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop"}},
 	}
 
 	for n, database := range []string{
@@ -129,7 +131,7 @@ func TestLoadsOfStdRun(t *testing.T) {
 						inputs["database"] = database
 
 						runs := &dockerCtx{Fake: ctx.NewFake()}
-						stand := dockerStandOf(t, 100+n, "stroppy/"+one.pkg, one.test, inputs, runs)
+						stand := dockerStandOf(t, 100+n, one.test, inputs, runs)
 
 						if !raised {
 							stand.up(t)
@@ -147,20 +149,13 @@ func TestLoadsOfStdRun(t *testing.T) {
 
 // dockerStandOf is a test of a package bound to machines of this computer.
 // n tells its network from the others'.
-func dockerStandOf(t *testing.T, n int, module, test string, inputs map[string]any, runs *dockerCtx) dockerStand {
+func dockerStandOf(t *testing.T, n int, test string, inputs map[string]any, runs *dockerCtx) dockerStand {
 	t.Helper()
-
-	pkg, err := version.ParseModule(module)
-	require.NoError(t, err)
-	files, err := resolve.ReadDir(module)
-	require.NoError(t, err)
-	resolved, err := resolve.Resolve(t.Context(), resolve.DirSource{Root: "."}, pkg, files, nil)
-	require.NoError(t, err)
 
 	limits := host.DefaultLimits()
 	limits.Timeout = loadWithin
 	evaluator := host.New(provider.Builtin(), limits, nil)
-	loaded, bound := launched(t, evaluator, resolved.Closure, pkg, test, inputs)
+	loaded, bound := launched(t, evaluator, moduleOf(t, filepath.Join(testsRoot, test)), inputs)
 	t.Cleanup(loaded.Stop)
 
 	// A share of this computer, not a machine of the cloud.
@@ -234,7 +229,7 @@ func (c *dockerCtx) container(_ *starlark.Thread, args map[string]starlark.Value
 	require.True(c.t, isMachine)
 
 	c.count++
-	name := fmt.Sprintf("%s-run-%s-%d", c.stand.name, c.stand.loaded.Test.Key, c.count)
+	name := fmt.Sprintf("%s-run-%s-%d", c.stand.name, path.Base(c.stand.loaded.Test.Name), c.count)
 	image, _ := starlark.AsString(args["image"])
 	out, _ := starlark.AsString(args["out"])
 	local := filepath.Join(c.t.TempDir(), "files")

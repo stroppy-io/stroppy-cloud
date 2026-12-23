@@ -22,10 +22,10 @@ func TestPackRowKeepsVisibleInputs(t *testing.T) {
 
 	schema := json.RawMessage(`{"fields":[{"name":"warehouses"},{"name":"dsn","secret":true}]}`)
 	input := &packrun.Input{
-		ID: uuid.New(), Namespace: "ns", PinnedTest: "acme/x@v0/1.0.0/x",
+		ID: uuid.New(), Namespace: "ns", PinnedTest: "acme/x@1.0.0",
 		Run: spec.PackRun{Inputs: map[string]any{"warehouses": float64(7), "dsn": "secret-dsn"}},
 		Release: releaseWith(&abi.TestManifest{
-			Key: "x", Schema: schema,
+			Schema: schema,
 			Inputs: []abi.InputM{{Key: "warehouses", Default: float64(1)}, {Key: "dsn"}},
 		}),
 	}
@@ -34,15 +34,15 @@ func TestPackRowKeepsVisibleInputs(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"warehouses": "7"}, row.Snapshot.Pack.VisibleInputs)
 
-	// A release without the test's manifest leaves nothing to show.
-	input.Release = releaseWith(&abi.TestManifest{Key: "other"})
+	// A release without a form leaves nothing to show.
+	input.Release = releaseWith(&abi.TestManifest{})
 	row, err = packRow(auth.Actor{}, uuid.New(), input, PackValidation{}, PackLaunchOptions{}, "hash")
 	require.NoError(t, err)
 	require.Empty(t, row.Snapshot.Pack.VisibleInputs)
 }
 
-func releaseWith(tests ...*abi.TestManifest) (release packages.Release) {
-	release.Tests = tests
+func releaseWith(test *abi.TestManifest) (release packages.Release) {
+	release.Test = test
 
 	return release
 }

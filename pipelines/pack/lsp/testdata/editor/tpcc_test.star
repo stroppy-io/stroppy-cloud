@@ -1,5 +1,5 @@
 load("@testing", "t")
-load("tpcc.star", "tpcc", "disk_too_small", "consistency_failed")
+load("test.star", "tpcc", "disk_too_small", "consistency_failed")
 
 def test_stand_three_nodes():
     st = t.stand(tpcc, inputs = {"replicas": 2})

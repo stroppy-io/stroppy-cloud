@@ -1,0 +1,13 @@
+{
+  "title": "TPC-C на PostgreSQL с Patroni",
+  "about": "Три сервера под Patroni: сколько стоит синхронная реплика?",
+  "inputs.sync": "Синхронные реплики",
+  "hints.sync": "Сколько реплик ждёт фиксация транзакции.",
+  "steps.fill": "Загрузка",
+  "steps.settle": "Реплики догоняют",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

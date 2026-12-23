@@ -6,6 +6,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
@@ -111,7 +113,6 @@ type Summary struct {
 type Run struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            Status
 	Phase             Phase
 	StatusReason      string
@@ -167,6 +168,36 @@ const (
 	// after the cloud refused its machines for a quota.
 	MaxQuotaRequeues = 2
 )
+
+// TestName is the test the run runs, owner/name; empty for a stand operation
+// that runs none.
+func (r *Run) TestName() string {
+	if r.Snapshot.Pack == nil {
+		return ""
+	}
+
+	return packages.TestName(r.Snapshot.Pack.Test)
+}
+
+// Label is what the server's own texts call the run (the audit trail, a
+// webhook, a share): the test's English title, or the stand a stand
+// operation acts on. The console words a run by its titles.
+func (r *Run) Label() string {
+	pack := r.Snapshot.Pack
+	if pack == nil {
+		return r.ID.String()
+	}
+
+	if title := pack.Title["en"]; title != "" {
+		return title
+	}
+
+	if pack.StandOp != nil {
+		return pack.StandOp.Stand
+	}
+
+	return cmp.Or(pack.Test, r.ID.String())
+}
 
 // Queued reports a run the queue has not let start yet.
 func (r Run) Queued() bool { return r.Status == StatusPending && r.AdmittedAt == nil }
@@ -276,14 +307,15 @@ type Event struct {
 
 // ListQuery is the run list filter.
 type ListQuery struct {
-	Search         string
-	AuthorID       string
-	Statuses       []string
-	Kinds          []string
-	Profiles       []string
-	Triggers       []string
-	TestID         string
-	PackTest       string
+	Search   string
+	AuthorID string
+	Statuses []string
+	Kinds    []string
+	Profiles []string
+	Triggers []string
+	// Test narrows the list to a test: owner/name is every version of it,
+	// owner/name@X.Y.Z that one.
+	Test           string
 	CreatedBefore  time.Time
 	SuiteRunID     string
 	PresetID       string
@@ -331,19 +363,19 @@ type Live struct {
 
 // MetaPatch is the editable header; nil = keep.
 type MetaPatch struct {
-	Name         *string
 	Notes        *string
 	Labels       map[string]string
 	RatingTenant *bool
 	RatingGlobal *bool
 }
 
-// TestRunStat is the latest run of a test plus how many runs it has.
-type TestRunStat struct {
-	Last      Ref
-	Status    Status
-	StartedAt *time.Time
-	Count     int
+// TestUsage is how a tenant used a test: how many runs it has and the newest
+// one.
+type TestUsage struct {
+	Runs   int
+	LastID uuid.UUID
+	Status Status
+	At     time.Time
 }
 
 // Repository is the storage port.
@@ -356,8 +388,8 @@ type Repository interface {
 	ByIdempotencyKey(ctx context.Context, tenantID uuid.UUID, key string) (uuid.UUID, bool, error)
 	List(ctx context.Context, tenantID uuid.UUID, q ListQuery) ([]Run, error)
 	Facets(ctx context.Context, tenantID uuid.UUID) ([]Facet, error)
-	// TestRunStats returns the latest run and the run count per test id.
-	TestRunStats(ctx context.Context, testIDs []uuid.UUID) (map[uuid.UUID]TestRunStat, error)
+	// TestUsage is how the tenant used each test it ran, by the test's name.
+	TestUsage(ctx context.Context, tenantID uuid.UUID) (map[string]TestUsage, error)
 	OfSuiteRun(ctx context.Context, suiteRunID uuid.UUID) ([]Run, error)
 	LiveRuns(ctx context.Context) ([]Live, error)
 	HasLive(ctx context.Context, tenantID uuid.UUID) (bool, error)

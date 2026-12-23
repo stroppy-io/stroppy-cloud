@@ -5,6 +5,7 @@ import { PackSteps } from '@components/runs/detail/PackRunTimeline'
 import { css } from '@emotion/css'
 import { Text, useStyles2 } from '@grafana/ui'
 import { formatMetric } from '@helpers/format'
+import { wordIn } from '@helpers/pack-texts'
 import { isTerminal } from '@helpers/run-status'
 import { useTranslation } from 'react-i18next'
 import { HeadlineTiles, ReportHero } from './ReportSummary'
@@ -37,7 +38,7 @@ export function PackReportSummary({
   pack: Pack
   title?: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const words = usePackWords(pack.texts)
   const lead: [string, string][] = [[t('public.summary.test'), pack.test]]
   const given = Object.entries(pack.inputs)
@@ -63,7 +64,7 @@ export function PackReportSummary({
   })
 
   return (
-    <ReportHero run={run} name={title ?? run.name} lead={lead}>
+    <ReportHero run={run} name={title || wordIn(run.title, i18n.language) || pack.test} lead={lead}>
       {tiles.length > 0 ? (
         <HeadlineTiles tiles={tiles} />
       ) : (

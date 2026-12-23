@@ -33,7 +33,7 @@ def run(ctx, i, st):
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
     ctx.record(values = {tps: 42.0})
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
+x = test("acme/x", "0.1.0", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
 `
 }
 
@@ -48,10 +48,9 @@ func TestSimulatedPackRunHostValuesOfTheMachine(t *testing.T) {
 		files   map[string]string
 	}{
 		"acme/x@v0": {"0.1.0", map[string]string{
-			"pack.star": `pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`,
-			"x.star":    hostModule(), "locales/en.json": localesSrc, "locales/ru.json": localesSrc,
+			"test.star": hostModule(), "locales/en.json": localesSrc, "locales/ru.json": localesSrc,
 		}},
-		"stroppy/std@v0": {"0.12.0", map[string]string{"stroppy.star": stdSrc}},
+		"stroppy/std@v0": {"0.12.0", map[string]string{"pack.star": stdPack, "stroppy.star": stdSrc}},
 	})
 
 	digest, err := document.Digest()

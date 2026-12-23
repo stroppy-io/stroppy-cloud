@@ -125,7 +125,7 @@ components:
       required: [measure, aggregate, window]
       properties:
         measure: { type: string, pattern: '^[a-z][a-z0-9_]*$', description: The measure the answer is built of. }
-        test: { type: string, pattern: '^[a-z][a-z0-9_]*$', description: Only the runs of this test, by its key. }
+        test: { type: string, pattern: '^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$', description: 'Only the runs of this test, owner/name.' }
         aggregate: { type: string, enum: [best, median, latest] }
         window: { type: string, enum: [7d, 30d, 90d, 1y, all], description: The runs recorded inside the window, back from now. }
         rows:
@@ -134,7 +134,7 @@ components:
           description: >-
             The dimensions each answer row is one combination of, in the order
             the columns show them. A dimension is a fact of the run — `test`,
-            `pack`, `version`, `class`, `hardware`, `origin`, `provider`,
+            `version`, `class`, `hardware`, `origin`, `provider`,
             `region` —, a label the measure recorded (`label.<key>`) or a
             launch input that is no secret (`input.<key>`).
           items: { type: string, pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$' }
@@ -173,11 +173,11 @@ components:
           items: { $ref: '#/components/schemas/PackQuery' }
     PackQueryMeasure:
       type: object
-      required: [measure, test, rows, pack]
+      required: [measure, test, rows, version]
       properties:
         measure: { type: string }
-        test: { type: string, description: A test that recorded the measure, by its key. }
-        pack: { type: string, description: "owner/name@version of the release behind the latest row; its words name the measure and the test." }
+        test: { type: string, description: 'A test that recorded the measure, owner/name.' }
+        version: { type: string, description: "The test's release behind the latest row; its words name the measure and the test." }
         unit: { type: string }
         better: { type: string, enum: [higher, lower] }
         rows: { type: integer, description: The recorded rows behind the measure. }

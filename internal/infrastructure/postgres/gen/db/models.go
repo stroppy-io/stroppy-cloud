@@ -212,7 +212,6 @@ type Tests struct {
 type Runs struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
-	Name              string
 	Status            string
 	Phase             string
 	StatusReason      string
@@ -392,6 +391,7 @@ type PipelinePushes struct {
 type PackPackages struct {
 	Owner     string
 	Name      string
+	Kind      string
 	TenantID  *uuid.UUID
 	CreatedAt time.Time
 }
@@ -404,7 +404,9 @@ type PackReleases struct {
 	Prerelease    bool
 	Abi           int32
 	Manifest      json.RawMessage
-	Tests         json.RawMessage
+	Test          json.RawMessage
+	Title         json.RawMessage
+	About         json.RawMessage
 	Files         json.RawMessage
 	Closure       json.RawMessage
 	ClosureSha256 string
@@ -450,8 +452,8 @@ type RunResults struct {
 	Origin     string
 	Provider   string
 	Region     string
-	Pack       string
 	Test       string
+	Version    string
 	RecordedAt time.Time
 }
 

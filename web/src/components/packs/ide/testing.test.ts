@@ -8,15 +8,12 @@ describe('discoverTests', () => {
     ).toEqual([{ file: 'tpcc_test.star', name: 'test_small', line: 3 }])
   })
 
-  it('finds a function under @test in any file', () => {
-    expect(discoverTests({ 'tpcc.star': '@test\ndef checks_the_stand():\n    pass\n' })).toEqual([
-      { file: 'tpcc.star', name: 'checks_the_stand', line: 2 },
-    ])
-  })
-
   it('leaves helpers and test_* functions of other files alone', () => {
     expect(
-      discoverTests({ 'tpcc.star': 'def test_like():\n    pass\n', 'h.star': 'def helper():\n' })
+      discoverTests({
+        'tpcc.star': 'def test_like():\n    pass\n',
+        'h_test.star': 'def helper():\n',
+      })
     ).toEqual([])
   })
 })

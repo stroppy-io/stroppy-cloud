@@ -95,8 +95,9 @@ type SharedRun struct {
 	ID uuid.UUID `json:"id"`
 	// Pack is the run's publication as a package run: none for a run of the
 	// old path.
-	Pack        *packpages.Report `json:"pack,omitempty"`
-	Name        string            `json:"name"`
+	Pack *packpages.Report `json:"pack,omitempty"`
+	// Title is the test's title by language.
+	Title       map[string]string `json:"title"`
 	Status      run.Status        `json:"status"`
 	StartedAt   *time.Time        `json:"started_at,omitempty"`
 	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
@@ -287,7 +288,8 @@ func (s *Service) capture(ctx context.Context, actor auth.Actor, sh Share) (Snap
 			return Snapshot{}, "", err
 		}
 		snap.Run = &sr
-		return snap, r.Name, nil
+
+		return snap, r.Label(), nil
 	case KindMatrixRun:
 		if sh.TargetID == nil {
 			return Snapshot{}, "", errs.Invalid("matrix run id is required").Because("run_id_is_required")
@@ -348,7 +350,7 @@ func (s *Service) project(ctx context.Context, actor auth.Actor, target *run.Run
 	}
 
 	out := SharedRun{
-		ID: target.ID, Name: target.Name, Status: target.Status,
+		ID: target.ID, Title: titleOf(target), Status: target.Status,
 		StartedAt: target.StartedAt, FinishedAt: target.FinishedAt, Duration: target.DurationSeconds,
 		Summary: target.Summary, Result: target.Result, Timeline: events,
 	}
@@ -364,6 +366,15 @@ func (s *Service) project(ctx context.Context, actor auth.Actor, target *run.Run
 	}
 
 	return out, nil
+}
+
+// titleOf is what the run's test is called, by language.
+func titleOf(target *run.Run) map[string]string {
+	if target.Snapshot.Pack == nil || target.Snapshot.Pack.Title == nil {
+		return map[string]string{}
+	}
+
+	return target.Snapshot.Pack.Title
 }
 
 // Get reads one share.

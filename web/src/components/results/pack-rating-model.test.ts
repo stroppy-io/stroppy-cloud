@@ -4,8 +4,7 @@ import { type PackRatingEntry, packRatingTables } from './pack-rating-model'
 const entry: PackRatingEntry = {
   table_id: 'first',
   rank: 1,
-  pack: 'stroppy/x@0.1.0',
-  test: 'run',
+  test: 'stroppy/x@1.0.0',
   key: 'top',
   measure: 'score',
   aggregate: 'best',
@@ -26,7 +25,7 @@ const entry: PackRatingEntry = {
 describe('pack rating tables', () => {
   it('keeps separate leaderboards despite identical visible values and joins pages by id', () => {
     const separate = { ...entry, table_id: 'second', run_id: 'two' }
-    const nextPage = { ...entry, rank: 2, pack: 'stroppy/x@0.2.0', run_id: 'three' }
+    const nextPage = { ...entry, rank: 2, test: 'stroppy/x@1.1.0', run_id: 'three' }
     expect(packRatingTables([entry, separate, nextPage])).toEqual([
       ['first', [entry, nextPage]],
       ['second', [separate]],

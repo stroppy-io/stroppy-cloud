@@ -1,0 +1,26 @@
+load("@testing", "t")
+load("test.star", "tpcc_patroni")
+
+def test_the_stand_is_what_the_test_says():
+    st = t.stand(tpcc_patroni, inputs = {"warehouses": 100})
+    t.eq([len(r.all()) for r in [st.db, st.quorum, st.front, st.runner]], [3, 3, 1, 1])
+    t.eq([st.postgres.count, st.postgres_exporter.count, st.etcd.count, st.haproxy.count], [3, 3, 3, 1])
+
+def test_the_proxy_writes_to_whoever_is_primary():
+    st = t.stand(tpcc_patroni, inputs = {})
+    text = list(st.haproxy.files(st.haproxy.first().machine).values())[0]
+    t.eq("uri /primary" in text, True)
+
+def test_the_settings_the_test_fixed_reach_the_server():
+    st = t.stand(tpcc_patroni, inputs = {"sync": 2, "vus": 170})
+    conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
+    t.eq("max_connections = 200" in conf, True)
+
+REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {"tpm_c": 12397}}]})
+
+def test_it_loads_waits_and_measures():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcc_patroni, ctx)
+    first, second = t.calls(ctx, "container")
+    t.eq("--no-steps" in first["args"], True)
+    t.eq("--duration" in second["args"], True)

@@ -1,13 +1,13 @@
 -- name: InsertRun :exec
 -- created_at comes from the caller: the queue orders by it, and the cells of
 -- one suite are stored in one transaction (one now()).
-INSERT INTO runs (id, tenant_id, name, status, phase, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+INSERT INTO runs (id, tenant_id, status, phase, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
                   snapshot, run_spec, summary, rating_tenant, rating_global, keep, notes, labels, graphene_namespace, graphene_run_id, pipeline_revision, idempotency_key, created_at)
-VALUES (@id, @tenant_id, @name, @status, @phase, @trigger, @suite_run_id, @cell_id, @schedule_id, @parent_run_id, @test_id, @test_name, @author_id,
+VALUES (@id, @tenant_id, @status, @phase, @trigger, @suite_run_id, @cell_id, @schedule_id, @parent_run_id, @test_id, @test_name, @author_id,
         @snapshot, @run_spec, @summary, @rating_tenant, @rating_global, @keep, @notes, @labels, @graphene_namespace, @graphene_run_id, @pipeline_revision, @idempotency_key, @created_at);
 
 -- name: RunByID :one
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE id = @id;
@@ -16,19 +16,21 @@ FROM runs WHERE id = @id;
 SELECT id FROM runs WHERE tenant_id = @tenant_id AND idempotency_key = @key AND deleted_at IS NULL;
 
 -- name: RunsOfTenant :many
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs
 WHERE tenant_id = @tenant_id AND deleted_at IS NULL
-  AND (@search::text = '' OR name ILIKE '%' || @search::text || '%' OR test_name ILIKE '%' || @search::text || '%')
+  AND (@search::text = '' OR test_name ILIKE '%' || @search::text || '%' OR snapshot->'pack'->>'title' ILIKE '%' || @search::text || '%'
+       OR notes ILIKE '%' || @search::text || '%')
   AND (@author_id::text = '' OR author_id::text = @author_id::text)
   AND (COALESCE(cardinality(@statuses::text[]), 0) = 0 OR status = ANY(@statuses::text[]))
   AND (COALESCE(cardinality(@kinds::text[]), 0) = 0 OR summary->>'db_kind' = ANY(@kinds::text[]))
   AND (COALESCE(cardinality(@profiles::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY(@profiles::text[]))
   AND (COALESCE(cardinality(@triggers::text[]), 0) = 0 OR trigger = ANY(@triggers::text[]))
   AND (@test_id::text = '' OR test_id::text = @test_id::text)
-  AND (@pack_test::text = '' OR snapshot->'pack'->>'test' = @pack_test::text)
+  AND (@test::text = '' OR test_name = split_part(@test::text, '@', 1))
+  AND (strpos(@test::text, '@') = 0 OR snapshot->'pack'->>'test' = @test::text)
   AND (@created_before::timestamptz <= '1970-01-02'::timestamptz OR created_at < @created_before::timestamptz)
   AND (@suite_run_id::text = '' OR suite_run_id::text = @suite_run_id::text)
   AND (@preset_id::text = '' OR snapshot->'pack'->>'preset_id' = @preset_id::text)
@@ -57,8 +59,8 @@ ORDER BY
   END DESC,
   CASE WHEN @sort_key::text = 'default' AND status = 'pending' AND admitted_at IS NULL THEN created_at END ASC,
   CASE WHEN @sort_key::text = 'default' THEN finished_at END DESC NULLS FIRST,
-  CASE WHEN @sort_key::text = 'name' AND NOT @desc::boolean THEN name END ASC,
-  CASE WHEN @sort_key::text = 'name' AND @desc::boolean THEN name END DESC,
+  CASE WHEN @sort_key::text = 'test' AND NOT @desc::boolean THEN test_name END ASC,
+  CASE WHEN @sort_key::text = 'test' AND @desc::boolean THEN test_name END DESC,
   CASE WHEN @sort_key::text = 'status' AND NOT @desc::boolean THEN status END ASC,
   CASE WHEN @sort_key::text = 'status' AND @desc::boolean THEN status END DESC,
   CASE WHEN @sort_key::text = 'trigger' AND NOT @desc::boolean THEN trigger END ASC,
@@ -103,10 +105,11 @@ ORDER BY
 LIMIT @lim OFFSET @off;
 
 -- name: RunFacetValues :many
--- One row per (field, value): status, db_kind, trigger, provider profile, author.
+-- One row per (field, value): status, db_kind, test, trigger, provider profile, author.
 SELECT field, value, count(*)::int AS count FROM (
   SELECT 'status' AS field, status AS value FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL
   UNION ALL SELECT 'kind', summary->>'db_kind' FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND summary ? 'db_kind'
+  UNION ALL SELECT 'test', test_name FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND test_name <> ''
   UNION ALL SELECT 'trigger', trigger FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL
   UNION ALL SELECT 'provider_profile', summary->'provider_profile'->>'id' FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND summary ? 'provider_profile'
   UNION ALL SELECT 'author', author_id::text FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND author_id IS NOT NULL
@@ -119,21 +122,20 @@ FROM runs WHERE deleted_at IS NULL AND (status IN ('pending', 'running', 'cancel
   AND NOT (status = 'pending' AND admitted_at IS NULL) ORDER BY created_at;
 
 -- name: RunsOfSuiteRun :many
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE suite_run_id = @suite_run_id AND deleted_at IS NULL ORDER BY cell_id;
 
 -- name: RunsOfSchedule :many
-SELECT id, name, status, created_at FROM runs WHERE schedule_id = @schedule_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT @lim;
+SELECT id, test_name, status, created_at FROM runs WHERE schedule_id = @schedule_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT @lim;
 
 -- name: TenantHasLiveRuns :one
 SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status IN ('pending', 'running', 'cancelling'))::boolean AS live;
 
 -- name: UpdateRunMeta :execrows
 UPDATE runs
-SET name          = COALESCE(@name::text, name),
-    notes         = COALESCE(@notes::text, notes),
+SET notes         = COALESCE(@notes::text, notes),
     labels        = COALESCE(@labels::jsonb, labels),
     rating_tenant = COALESCE(@rating_tenant::boolean, rating_tenant),
     rating_global = COALESCE(@rating_global::boolean, rating_global),
@@ -205,15 +207,18 @@ SELECT count(*)::int AS total,
 FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL;
 
 -- name: RunsByIDs :many
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
 
--- name: TestRunStats :many
-SELECT DISTINCT ON (test_id) test_id, id, name, status, started_at, count(*) OVER (PARTITION BY test_id) AS run_count
-FROM runs WHERE test_id = ANY(@test_ids::uuid[]) AND deleted_at IS NULL
-ORDER BY test_id, created_at DESC;
+-- name: TestUsage :many
+-- How the tenant used each test it ran: how many runs it has and the newest
+-- one.
+SELECT DISTINCT ON (test_name) test_name, id, status, created_at,
+       count(*) OVER (PARTITION BY test_name)::int AS runs
+FROM runs WHERE tenant_id = @tenant_id AND test_name <> '' AND deleted_at IS NULL
+ORDER BY test_name, created_at DESC;
 
 -- name: SoftDeleteRunsOfTenant :execrows
 -- A deleted tenant takes its runs with it: they leave the rating and every
@@ -222,13 +227,13 @@ UPDATE runs SET deleted_at = now(), updated_at = now() WHERE tenant_id = @tenant
 
 -- name: QueuedRuns :many
 -- Every package run waiting for the queue, oldest first per tenant.
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;
 
 -- name: QueuedRunsOfTenant :many
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;
@@ -300,21 +305,18 @@ WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 SELECT id, status, finished_at, keep_until, deleted_at
 FROM runs WHERE tenant_id = @tenant_id AND left(id::text, 8) = ANY(@shorts::text[]);
 
--- name: ScoredRunsOfTestLines :many
--- The tenant's completed runs of test lines (owner/name@vN/key: the
--- snapshot's address owner/name@X.Y.Z/key with its version cut to the major
--- line, as packpages writes it), created before a moment, newest first: the
--- runs the scores of a page of the run list are compared with. Only what the
--- comparison reads: the launch's inputs, what it had under test and the
--- recorded measures.
-SELECT id, created_at,
-       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/')::text AS line,
+-- name: ScoredRunsOfTests :many
+-- The tenant's completed runs of tests (owner/name), created before a moment,
+-- newest first: the runs the scores of a page of the run list are compared
+-- with. Only what the comparison reads: the launch's inputs, what it had
+-- under test and the recorded measures.
+SELECT id, created_at, test_name,
        coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,
        coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system,
        (summary->'package_measures')::jsonb AS measures
 FROM runs
 WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status = 'completed'
-  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/') = ANY(@lines::text[])
+  AND test_name = ANY(@tests::text[])
   AND summary ? 'package_measures'
   AND created_at < @created_before
 ORDER BY created_at DESC

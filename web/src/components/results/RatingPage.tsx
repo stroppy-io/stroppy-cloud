@@ -9,7 +9,7 @@ import { PackRatingBoard } from './PackRatingBoard'
 
 export const ratingSearchSchema = z.object({
   period: z.enum(['7d', '30d', '90d', '1y', 'all']).default('30d').catch('30d'),
-  pack: z.string().optional().catch(undefined),
+  test: z.string().optional().catch(undefined),
   packScope: z.enum(['tenant', 'global']).optional().catch(undefined),
   packOrigin: z.enum(['brought', 'provisioned']).optional().catch(undefined),
 })

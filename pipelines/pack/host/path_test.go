@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -59,19 +58,13 @@ func TestOperationsRefuseHostileClosure(t *testing.T) {
 	_ = entries
 }
 
-func TestExportsValidated(t *testing.T) {
+func TestLocalesPathValidated(t *testing.T) {
 	t.Parallel()
 	h := New(nil, DefaultLimits(), nil)
 	pkg, _ := version.ParseModule("stroppy/x@v0")
-	f, _ := NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["../x.star"])`))
+	f, _ := NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, locales = "../locales")`))
 	c := Closure{pkg.String(): {Files: map[string]File{"pack.star": f}}}
 	res, err := h.Evaluate(context.Background(), c, pkg)
-	require.NoError(t, err)
-	require.Contains(t, res.Diagnostics[0].Message, "exports")
-	require.Equal(t, check.CodeEvalFailed, res.Diagnostics[0].Code)
-	f, _ = NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "../locales")`))
-	c = Closure{pkg.String(): {Files: map[string]File{"pack.star": f}}}
-	res, err = h.Evaluate(context.Background(), c, pkg)
 	require.NoError(t, err)
 	require.Contains(t, res.Diagnostics[0].Message, "locales")
 }

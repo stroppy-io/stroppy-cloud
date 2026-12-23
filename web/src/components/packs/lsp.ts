@@ -37,13 +37,6 @@ export function nextRC(latest: string): string {
   return m?.[1] && m[2] ? `${m[1]}-rc.${Number(m[2]) + 1}` : `${latest}-rc.1`
 }
 
-// bumpManifest rewrites the version field of pack(...) in pack.star.
-export function bumpManifest(packStar: string, version: string): string {
-  const m = /\bversion\s*=\s*"([^"]*)"/.exec(packStar)
-  if (!m) throw new Error('pack.star has no version field')
-  return `${packStar.slice(0, m.index)}version = "${version}"${packStar.slice(m.index + m[0].length)}`
-}
-
 const OPEN_TIMEOUT_MS = 15_000
 
 // doorSocket opens the door and resolves on the upgrade's answer: the

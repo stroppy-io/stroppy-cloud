@@ -31,7 +31,7 @@ kind: Preset
 metadata:
   name: nightly tpc-c
 spec:
-  test: stroppy/postgres-tpcc@v0/tpcc
+  test: stroppy/tpcc-server@v1
   inputs: { warehouses: 100 }
   provider_profile: yc`
 

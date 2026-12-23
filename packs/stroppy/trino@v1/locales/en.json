@@ -1,0 +1,4 @@
+{
+  "title": "Trino",
+  "about": "A query engine over Iceberg tables."
+}

@@ -3,7 +3,6 @@
 package application
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -34,10 +33,10 @@ func TestRunListAtItsLargestPage(t *testing.T) {
 	profile := mustUUID(t, e.yandexProfile(tok, tn.Slug))
 
 	at := time.Now().Add(-time.Hour)
-	for i := range paging.Largest + 1 {
+	for range paging.Largest + 1 {
 		entry := run.Run{
 			ID: uuid.New(), TenantID: tn.ID, GrapheneNamespace: tn.GrapheneNamespace,
-			Name: fmt.Sprintf("run %03d", i), Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.TriggerAPI,
+			Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.TriggerAPI,
 			CreatedAt: at,
 			Snapshot:  run.Snapshot{ProviderProfile: run.Ref{ID: profile}},
 			Summary:   run.Summary{ProviderKind: "yandex"},
@@ -51,7 +50,7 @@ func TestRunListAtItsLargestPage(t *testing.T) {
 
 	type page struct {
 		Data []struct {
-			Name string `json:"name"`
+			ID string `json:"id"`
 		} `json:"data"`
 		Meta struct {
 			HasMore    bool    `json:"has_more"`

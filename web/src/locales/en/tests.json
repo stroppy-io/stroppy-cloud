@@ -1,0 +1,27 @@
+{
+  "subtitle": "What can be measured: each test brings up its stand, gives it a load and reports the result",
+  "empty": "No tests published yet",
+  "launch": "Launch the test",
+  "overview": "Overview",
+  "allRuns": "All runs of the test",
+  "defaults": "Parameters by default",
+  "steps": "Steps",
+  "measures": "What it measures",
+  "parts": "Put together from",
+  "noRelease": "No version of this test is published yet",
+  "noRuns": "This test has not been run yet",
+  "noPresets": "No presets of this test yet. A preset is the test with its parameters already filled in.",
+  "columns": {
+    "test": "Test",
+    "about": "What it does",
+    "lastRun": "Last run"
+  },
+  "copy": {
+    "title": "Make a copy",
+    "name": "Name of the copy",
+    "hint": "The copy belongs to your tenant: change its code and publish new versions of it.",
+    "invalid": "Lowercase latin letters, digits, dash and underscore",
+    "refused": "The copy was not published",
+    "action": "Copy and open the code"
+  }
+}

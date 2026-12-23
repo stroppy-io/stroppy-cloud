@@ -1,14 +1,12 @@
 {
   "title": "Examples",
-  "subtitle": "Ready runs of our packages: save one as a preset or start it as is.",
+  "subtitle": "Our tests with ready parameters: save one as a preset or start it as is.",
   "disabled": "Examples are turned off on this installation.",
   "filters": {
     "all": "All",
     "use": "What for",
-    "db": "Database",
-    "anyDb": "Any database",
-    "pack": "Package",
-    "anyPack": "Any package"
+    "test": "Test",
+    "anyTest": "Any test"
   },
   "uses": {
     "smoke": "Quick check",
@@ -23,15 +21,15 @@
   "items": {
     "tpcc-postgres-smoke": {
       "title": "TPC-C smoke on PostgreSQL 17",
-      "description": "One node, 10 warehouses, 1 minute of warm-up and 5 minutes of measurement. Shows that the stand, the load and the report work."
+      "description": "One database machine, 10 warehouses, 5 minutes of measurement. Shows that the stand, the load and the report work."
     },
     "tpcc-postgres-standard": {
       "title": "TPC-C on PostgreSQL 17, 50 warehouses",
-      "description": "One node, 50 warehouses, 5 minutes of warm-up and 30 minutes of measurement. The usual run of the online transaction load."
+      "description": "One database machine, 50 warehouses, 30 minutes of measurement. The usual run of the online transaction load."
     },
     "tpcc-postgres-ha": {
-      "title": "TPC-C on PostgreSQL 17 with two replicas",
-      "description": "A primary with two streaming replicas, 100 warehouses, 30 minutes of measurement. Replication lag is among the results."
+      "title": "TPC-C on a PostgreSQL 17 cluster under Patroni",
+      "description": "A primary with two replicas under Patroni, 100 warehouses, 30 minutes of measurement. Replication lag is among the results."
     },
     "tpcb-mysql": {
       "title": "TPC-B on MySQL 8.4",
@@ -47,7 +45,7 @@
     },
     "banking-postgres": {
       "title": "Banking on PostgreSQL",
-      "description": "Transfers between 100 accounts, then a check that the money and the account tokens still add up."
+      "description": "Transfers between 100,000 accounts, then a check that the money and the account tokens still add up."
     }
   },
   "card": {

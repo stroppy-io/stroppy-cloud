@@ -22,10 +22,9 @@ paths:
       operationId: listExamples
       tags: [Catalog]
       summary: >-
-        The gallery shipped with the server: tests of the stroppy packages
-        under inputs that start as they are. The client names them in its language.
+        The gallery shipped with the server: stroppy's tests under inputs that start as they are. The client names them in its language.
       parameters:
-        - { name: pack, in: query, schema: { type: string, pattern: '^[a-z0-9-]+/[a-z0-9-]+$' }, description: 'Only the examples of this package (owner/name).' }
+        - { name: test, in: query, schema: { type: string, pattern: '^[a-z0-9-]+/[a-z0-9-]+$' }, description: 'Only the examples of this test (owner/name).' }
       responses:
         '200':
           description: Examples.
@@ -169,12 +168,11 @@ components:
               title: { type: string }
     Example:
       type: object
-      required: [id, use, pack, test]
+      required: [id, use, test]
       properties:
         id: { $ref: '#/components/schemas/ExampleId' }
         use: { $ref: '#/components/schemas/ExampleUse' }
-        pack: { type: string, description: 'owner/name: the package the example runs a test of.' }
-        test: { type: string, description: 'owner/name@vN/key: the major line tracks the stable releases of the package.' }
+        test: { type: string, description: 'owner/name@vN: the major line tracks the stable releases of the test.' }
         inputs: { type: object, additionalProperties: true, description: What the example launches the test with; an input left out takes its default. }
     ExampleClone:
       type: object

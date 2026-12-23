@@ -41,7 +41,6 @@ var (
 	errWantTest         = errors.New("want a test")
 	errBindRoles        = errors.New("t.bind: roles: want machine fixtures")
 	errGoldenNoRoot     = errors.New("t.golden: no package root")
-	errFormNotBuilt     = errors.New("form not built")
 	errWantMachine      = errors.New("want t.machine(...)")
 	errWantRefusal      = errors.New("want a refusal")
 	errDidNotRefuse     = errors.New("can_start did not refuse with")
@@ -159,10 +158,6 @@ func bind(
 	record, err := decl.InputsRecord(test, inputs)
 	if err != nil {
 		return nil, err
-	}
-
-	if test.Schema == nil {
-		return nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
 	}
 
 	given := map[string]decl.RoleMachine{}
@@ -434,7 +429,7 @@ func testStand(
 	}
 
 	if test.CanStart == nil {
-		return nil, nil, nil, fmt.Errorf("test %q %w", test.Key, errNoCanStart)
+		return nil, nil, nil, fmt.Errorf("test %q %w", test.Name, errNoCanStart)
 	}
 
 	if !builtins.IsNone(args["st"]) {

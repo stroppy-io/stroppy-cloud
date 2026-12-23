@@ -112,7 +112,7 @@ describe('a matrix body', () => {
 
 describe('declarative matrix rows', () => {
   it('renders only current, observed package runs in matrix cell order', () => {
-    const pack = { test: 'org/test@0.1.0/sample', closure_sha256: 'pinned' }
+    const pack = { test: 'org/test@0.1.0', title: { en: 'Sample' }, closure_sha256: 'pinned' }
     const first = { id: 'first', pack }
     const second = { id: 'second', pack }
     const runs = new Map([

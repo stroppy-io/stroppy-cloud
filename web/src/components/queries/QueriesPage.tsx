@@ -53,6 +53,7 @@ import {
   measureLabel,
   measureOptions,
   type QuerySearch,
+  releaseOf,
   specOf,
   WINDOWS,
   withFilter,
@@ -185,10 +186,7 @@ export function QueriesPage({
   })
 
   const recorded = measures.data?.data ?? []
-  const releases = usePackDictionaries(
-    slug,
-    recorded.map((m) => m.pack)
-  )
+  const releases = usePackDictionaries(slug, recorded.map(releaseOf))
   const options = measureOptions(recorded, releases)
   // A saved query or the address names a measure by keys; its words come from
   // the release the measure was last recorded with.
@@ -197,9 +195,9 @@ export function QueriesPage({
       measureLabel(
         measure,
         test,
-        releases.get(
-          recorded.find((m) => m.measure === measure && m.test === (test ?? ''))?.pack ?? ''
-        )
+        recorded
+          .filter((m) => m.measure === measure && m.test === (test ?? ''))
+          .map((m) => releases.get(releaseOf(m)))[0]
       ),
     [recorded, releases]
   )

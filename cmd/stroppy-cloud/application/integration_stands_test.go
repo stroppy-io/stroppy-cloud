@@ -113,9 +113,9 @@ func TestIntegrationStands(t *testing.T) {
 	// Deploy: a viewer is refused; a member's deploy starts a run (the
 	// test is unknown, so the preparation refuses — nothing is launched).
 	e.problem(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+":deploy", viewer,
-		map[string]any{"test": "acme/x@v0/0.1.0/x"}), http.StatusForbidden, "forbidden", "viewers_cannot_change_stands")
+		map[string]any{"test": "acme/x@0.1.0"}), http.StatusForbidden, "forbidden", "viewers_cannot_change_stands")
 	e.problem(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+":deploy", member,
-		map[string]any{"test": "acme/x@v0/0.1.0/x"}), http.StatusNotFound, "not_found", "pack_not_found")
+		map[string]any{"test": "acme/x@0.1.0"}), http.StatusNotFound, "not_found", "pack_not_found")
 
 	// Machines over ssh need the key's secret and a trust rule.
 	e.problem(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+"/machines", member,

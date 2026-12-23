@@ -1,6 +1,6 @@
 import { api, unwrap } from '@api/client'
 import type { Paths, Schemas } from '@api/types'
-import { mutationOptions, queryOptions } from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
 
 export type PackPackage = Schemas['PackPackage']
@@ -9,10 +9,16 @@ export type PackPublishResult = Schemas['PackPublishResult']
 export type PublishFile = Schemas['PackPublishFile']
 
 export const packQueries = {
+  // The packages of the registry; the tests are `testQueries`.
   list: (slug: string) =>
     queryOptions({
       queryKey: [...keys.t(slug), 'packs', 'list'],
-      queryFn: () => unwrap(api.GET('/api/v1/t/{slug}/packs', { params: { path: { slug } } })),
+      queryFn: () =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/packs', {
+            params: { path: { slug }, query: { kind: 'package' } },
+          })
+        ),
       staleTime: 30_000,
     }),
   detail: (slug: string, owner: string, name: string) =>
@@ -70,27 +76,13 @@ export const packQueries = {
     }),
 }
 
-export const packMutations = {
-  publish: (slug: string) =>
-    mutationOptions({
-      mutationFn: (body: PublishBody) =>
-        unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body })),
-      meta: { invalidate: [...keys.t(slug), 'packs'] },
-    }),
-  check: (slug: string) =>
-    mutationOptions({
-      mutationFn: (body: CheckBody) =>
-        unwrap(api.POST('/api/v1/t/{slug}/packs:check', { params: { path: { slug } }, body })),
-    }),
-}
-
 export type PublishBody =
   Paths['/api/v1/t/{slug}/packs:publish']['post']['requestBody']['content']['application/json']
 export type CheckBody =
   Paths['/api/v1/t/{slug}/packs:check']['post']['requestBody']['content']['application/json']
 
-// The same verbs outside React hooks: the pack editor's workbench runs
-// them from VS Code commands, where no hook is in reach.
+// Plain functions: the editor's workbench runs them from VS Code commands,
+// where no hook is in reach.
 export const publishPack = (slug: string, body: PublishBody): Promise<PackPublishResult> =>
   unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body }))
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strconv"
@@ -58,13 +59,13 @@ const conformanceText = "def value():\n    pass\n# тест 🚀\nother = value\
 func TestProtocolConformance(t *testing.T) {
 	t.Parallel()
 
-	for _, pkg := range everyPackage(t) {
+	for _, dir := range corpus(t) {
 		for _, offered := range conformanceEncodings {
 			offered := offered
-			t.Run(pkg+" as "+string(negotiateEncoding(offered).Kind()), func(t *testing.T) {
+			t.Run(filepath.Base(dir)+" as "+string(negotiateEncoding(offered).Kind()), func(t *testing.T) {
 				t.Parallel()
 
-				ws, texts := corpusWorkspace(t, pkg)
+				ws, texts := openDir(t, dir, packsRoot)
 				log := xlog.NewConsole(xlog.WithWriter(io.Discard))
 				w := dialWire(t, ws, Options{
 					Pkg: ws.pkg, Closure: ws.deps, Texts: texts, Root: "/p", Deps: Layout{Root: "/d", Versioned: true}, Log: log,
@@ -77,7 +78,7 @@ func TestProtocolConformance(t *testing.T) {
 					w.open(name, texts[name])
 				}
 
-				w.conform(pkg)
+				w.conform(ws.pkg.Path())
 			})
 		}
 	}
