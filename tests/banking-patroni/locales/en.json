@@ -1,0 +1,11 @@
+{
+  "title": "Banking on PostgreSQL with Patroni",
+  "about": "Transfers money between accounts and then checks that none was lost. Three servers under Patroni, the load goes to the primary.",
+  "inputs.sync": "Synchronous standbys",
+  "hints.sync": "How many standbys a commit waits for.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

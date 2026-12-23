@@ -12,14 +12,15 @@ _conf, _users = "/etc/pgbouncer/pgbouncer.ini", "/etc/pgbouncer/userlist.txt"
 def _within(value, low, high):
     return low if value < low else (high if value > high else value)
 
-def pool_of(m):
+def pool_for(vcpu):
     """Server connections that keep the database's machine busy: four per
-    core. More only queue inside the server."""
-    return _within(4 * int(m.hardware.cpu), 20, 100)
+    core. More only queue inside the server. vcpu: of env.machine(role), None
+    before a launch. The server behind it makes room for as many clients."""
+    return _within(4 * int(vcpu or 8), 20, 256)
 
 def _text(m, target, clients, pool):
     peers = target.service.on(target.on).instances()
-    size = pool or pool_of(peers[0].machine if peers else m)
+    size = pool or pool_for((peers[0].machine if peers else m).hardware.cpu)
     host = peers[0].ip if peers else m.ip
     own = {
         "listen_addr": "*", "listen_port": PORT, "auth_type": "scram-sha-256", "auth_file": _users, "pool_mode": "transaction",

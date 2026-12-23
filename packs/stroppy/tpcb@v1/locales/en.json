@@ -2,5 +2,7 @@
   "title": "TPC-B load",
   "about": "The bank teller transaction of TPC-B.",
   "inputs.branches": "Branches",
-  "hints.branches": "A hundred thousand accounts each, about 15 MB."
+  "hints.branches": "A hundred thousand accounts each, about 15 MB.",
+  "inputs.procedures": "Stored procedures",
+  "hints.procedures": "The transactions run inside the database: one round trip instead of many."
 }

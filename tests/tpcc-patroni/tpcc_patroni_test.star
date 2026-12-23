@@ -29,3 +29,8 @@ def test_every_major_has_its_image():
     for version in ["15", "16", "17", "18"]:
         st = t.stand(tpcc_patroni, inputs = {"version": version})
         t.eq("patroni:pg%s-" % version in st.postgres.image, True)
+
+def test_the_transactions_move_into_the_database():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
+    t.run(tpcc_patroni, ctx)
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])

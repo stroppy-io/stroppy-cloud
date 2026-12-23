@@ -2,7 +2,7 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
-load("stroppy/pgbouncer@v1", "pgbouncer", PGBOUNCER = "VERSION", POOL = "PORT")
+load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT")
 load("stroppy/postgres@v1", "client", "postgres", "url", postgres_fields = "fields", postgres_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
@@ -14,8 +14,10 @@ def stand(i, env):
     front  = role("front")
     runner = role("runner", generator = True)
 
-    server = postgres(on = db, version = i.version, data = "data", clients = i.vus)
-    pool   = pgbouncer(on = front, target = server, clients = i.vus)
+    # The load goes past the pooler: sixteen connections more.
+    lent   = pool_for(env.machine("db").vcpu)
+    server = postgres(on = db, version = i.version, data = "data", clients = lent + 40)
+    pool   = pgbouncer(on = front, target = server, clients = i.vus, pool = lent)
 
     return assemble([db, front, runner], [server, pool], generator = runner, talks = [to(pool, label = "transactions")],
                     extra = database_host(db, huge_pages = server.huge_pages))
@@ -27,18 +29,18 @@ def run(ctx, i, st):
     runner, direct = st.runner.first(), url(st.db.first().ip)
 
     # The load is not the question: it goes past the pooler.
-    load_data(ctx, runner, direct, client, i.warehouses, fill)
-    result = measure_rate(ctx, runner, url(st.front.first().ip, POOL), client, i.warehouses, i.vus, i.duration, work)
+    load_data(ctx, runner, direct, client, i.warehouses, fill, procedures = i.procedures)
+    result = measure_rate(ctx, runner, url(st.front.first().ip, POOL), client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))
 
 tpcc_pgbouncer = test(
     "stroppy/tpcc-pgbouncer", "1.0.0",
-    inputs = [postgres_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
+    inputs = [postgres_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "PgBouncer": PGBOUNCER},
-    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses], partition = [hw_class()])],
+    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.procedures], partition = [hw_class()])],
     metrics = transaction_metrics + postgres_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),

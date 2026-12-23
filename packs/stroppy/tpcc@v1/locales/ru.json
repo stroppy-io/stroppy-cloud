@@ -3,5 +3,7 @@
   "about": "Загружает склады и измеряет транзакции New-Order в минуту.",
   "inputs.warehouses": "Склады",
   "hints.warehouses": "Около 0,1 ГБ данных каждый.",
-  "measures.tpmc": "Транзакций New-Order в минуту"
+  "measures.tpmc": "Транзакций New-Order в минуту",
+  "inputs.procedures": "Хранимые процедуры",
+  "hints.procedures": "Транзакции выполняются внутри базы: один запрос по сети вместо многих."
 }

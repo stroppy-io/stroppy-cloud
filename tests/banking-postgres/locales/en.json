@@ -1,0 +1,9 @@
+{
+  "title": "Banking on PostgreSQL",
+  "about": "Transfers money between accounts and then checks that none was lost. One server.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

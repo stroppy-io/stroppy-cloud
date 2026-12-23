@@ -4,7 +4,11 @@ load("@source", "metric")
 load("@test", "input", "measure")
 load("stroppy/stroppy@v1", "part", "stroppy", load_values = "values")
 
-fields = struct(warehouses = input.int("warehouses", min = 1, max = 100000, default = 10, facet = "scale"))
+fields = struct(
+    warehouses = input.int("warehouses", min = 1, max = 100000, default = 10, facet = "scale"),
+    # For a database that has them: load_data and measure_rate take the answer.
+    procedures = input.bool("procedures", default = False, facet = "option"),
+)
 
 def gigabytes(warehouses):
     return warehouses * 0.1

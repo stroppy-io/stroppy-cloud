@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on PostgreSQL with Patroni",
+  "about": "The bank teller transaction. Three servers under Patroni, the load goes to the primary.",
+  "inputs.sync": "Synchronous standbys",
+  "hints.sync": "How many standbys a commit waits for.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

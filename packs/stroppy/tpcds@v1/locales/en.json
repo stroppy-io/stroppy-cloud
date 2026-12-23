@@ -11,5 +11,7 @@
   "measures.throughput_seconds": "Throughput phases",
   "measures.maintenance_seconds": "Maintenance phases",
   "measures.pass_seconds": "One pass of the queries",
-  "measures.qphds": "TPC-DS queries per hour"
+  "measures.qphds": "TPC-DS queries per hour",
+  "inputs.whole": "Whole sequence",
+  "hints.whole": "Without it every query runs once."
 }

@@ -25,3 +25,8 @@ def test_it_loads_waits_and_measures():
     t.eq("--duration" in second["args"], True)
     # The rows go past the pooler, the transactions through it.
     t.eq([":6432/" in str(first), ":6432/" in str(second)], [False, True])
+
+def test_the_transactions_move_into_the_database():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
+    t.run(tpcc_patroni_pgbouncer, ctx)
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])

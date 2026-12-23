@@ -18,3 +18,8 @@ def test_every_major_gets_the_settings_it_has():
         st = t.stand(tpcc_postgres, inputs = {"version": version})
         conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
         t.eq([st.postgres.image, "effective_io_concurrency = 64\n" in conf], ["postgres:" + version, version == "18"])
+
+def test_the_transactions_move_into_the_database():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
+    t.run(tpcc_postgres, ctx)
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])

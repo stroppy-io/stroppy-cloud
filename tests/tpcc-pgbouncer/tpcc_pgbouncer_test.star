@@ -9,3 +9,8 @@ def test_the_pool_follows_the_servers_machine():
     st = t.stand(tpcc_pgbouncer, inputs = {})
     # The fixture's machine has 4 vCPU: the floor of the pool.
     t.eq("default_pool_size = 20\n" in st.pgbouncer.files(st.front.first())["/etc/pgbouncer/pgbouncer.ini"], True)
+
+def test_the_transactions_move_into_the_database():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
+    t.run(tpcc_pgbouncer, ctx)
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])

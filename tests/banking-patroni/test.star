@@ -1,0 +1,52 @@
+# Banking on PostgreSQL with Patroni. Three servers under Patroni, the load goes to the primary.
+load("@stand", "disk", "role")
+load("@test", "file", "hw_class", "input", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/banking@v1", "banking", banking_fields = "fields")
+load("stroppy/etcd@v1", "etcd")
+load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION")
+load("stroppy/patroni@v1", "client", "patroni", "url", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_fields = "fields")
+load("stroppy/std@v1", "assemble", "database_host", "to")
+load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
+     stroppy_fields = "fields")
+
+WRITES = 5000
+
+# How many standbys a commit waits for.
+sync = input.int("sync", min = 0, max = 2, default = 1, facet = "option")
+
+def stand(i, env):
+    db     = role("db", count = 3, disks = [disk("data", need = i.accounts * 0.0000001 * 3 + 10, cls = "ssd", mount = "/data")])
+    quorum = role("quorum", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
+    front  = role("front")
+    runner = role("runner", generator = True)
+
+    dcs     = etcd(on = quorum, data = "data")
+    cluster = patroni(on = db, etcd = dcs, version = i.version, sync = i.sync, data = "data", clients = i.vus)
+    writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
+
+    return assemble([db, quorum, front, runner], [dcs, cluster, writes], generator = runner, talks = [to(writes, label = "transactions")],
+                    extra = database_host(db, huge_pages = cluster.huge_pages))
+
+work = step("work", progress = progress_of("work"))
+report = file("report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), url(st.haproxy.first().ip, WRITES)
+
+    result = banking(ctx, runner, address, client, i.accounts, i.vus, i.duration, work)
+
+    ctx.save(report, m = runner, path = result.path)
+    ctx.record(values(result))
+
+banking_patroni = test(
+    "stroppy/banking-patroni", "1.0.0",
+    inputs = [postgres_fields.version, sync, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
+    stand = stand, run = run, steps = [work],
+    measures = [tps, qps, latency, errors], score = tps,
+    system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},
+    ranks = [rank("best", tps, aggregate = "best", compare_by = [banking_fields.accounts], partition = [hw_class()])],
+    metrics = transaction_metrics + patroni_metrics,
+    files = [report], failures = stroppy_failures,
+    pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(tps.series()), chart(latency.series()))),
+)

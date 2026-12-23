@@ -6,6 +6,8 @@ load("stroppy/stroppy@v1", "bounded", "part", "query_seconds", "stroppy")
 fields = struct(
     scale_factor = input.float("scale_factor", min = 0.01, max = 30000, default = 10, facet = "scale"),
     streams = input.int("streams", min = 4, max = 64, default = 4, facet = "workload", rules = [rule("this % 2 == 0", "streams_even")]),
+    # The power, throughput and maintenance phases, or every query once.
+    whole = input.bool("whole", default = True, facet = "workload"),
 )
 # The value is stroppy's report's only; the series is the live rate it stands on.
 qphds = measure("qphds", unit = "QphDS", better = "higher")

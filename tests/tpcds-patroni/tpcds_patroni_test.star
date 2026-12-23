@@ -1,0 +1,20 @@
+load("@testing", "t")
+load("test.star", "tpcds_patroni")
+
+REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.benchmark", "status": "ok", "data": {
+    "t_pt": 0.1, "t_tt": 0.2, "t_dm": 0.01, "sequence_valid": True, "qphds_at_sf": 4243}}]})
+
+def test_the_stand():
+    st = t.stand(tpcds_patroni, inputs = {})
+    t.eq([st.postgres.count, st.etcd.count, st.haproxy.count], [3, 3, 1])
+
+def test_the_load_goes_to_the_proxy():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcds_patroni, ctx)
+    call = t.calls(ctx, "container")[-1]
+    t.eq(["--benchmark=true" in call["args"], ":5000/" in str(call)], [True, True])
+
+def test_the_queries_once():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"metrics": {}, "workload_reports": []})}, inputs = {"whole": False})
+    t.run(tpcds_patroni, ctx)
+    t.eq("--mode" in t.calls(ctx, "container")[-1]["args"], True)

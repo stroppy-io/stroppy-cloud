@@ -23,18 +23,18 @@ report = file("report")
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.db.first().ip)
 
-    load_data(ctx, runner, address, client, i.warehouses, fill)
-    result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work)
+    load_data(ctx, runner, address, client, i.warehouses, fill, procedures = i.procedures)
+    result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))
 
 tpcc_postgres = test(
     "stroppy/tpcc-postgres", "1.0.0",
-    inputs = [postgres_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
+    inputs = [postgres_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc, system = lambda i: {"PostgreSQL": i.version},
-    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses], partition = [hw_class()])],
+    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.procedures], partition = [hw_class()])],
     metrics = transaction_metrics + postgres_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),

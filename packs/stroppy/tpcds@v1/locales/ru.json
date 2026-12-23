@@ -11,5 +11,7 @@
   "measures.throughput_seconds": "Фазы throughput",
   "measures.maintenance_seconds": "Фазы maintenance",
   "measures.pass_seconds": "Один проход запросов",
-  "measures.qphds": "Запросов TPC-DS в час"
+  "measures.qphds": "Запросов TPC-DS в час",
+  "inputs.whole": "Вся последовательность",
+  "hints.whole": "Без неё каждый запрос выполняется один раз."
 }

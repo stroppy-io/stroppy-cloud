@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on PostgreSQL behind PgBouncer",
+  "about": "The bank teller transaction. One server behind a pooler: many clients, few server connections.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

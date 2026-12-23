@@ -1,0 +1,11 @@
+{
+  "title": "TPC-DS on PostgreSQL with Patroni behind PgBouncer",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. Three servers under Patroni and a pooler in front of them.",
+  "inputs.sync": "Synchronous standbys",
+  "hints.sync": "How many standbys a commit waits for.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphds": "the whole sequence",
+  "ranks.best": "Best result"
+}
