@@ -9,6 +9,8 @@ VERSION = "484"
 PORT = 8080
 _user = "stroppy"
 
+client = struct(driver = "trino", pool = None, options = {})
+
 def trino(on, catalog, s3, access, authz = None, key = "trino", heap_percent = 80, traces = True):
     """The first machine is the coordinator and works too. s3: the storage as
     every machine of `on` sees it, a product on each of them. authz: the

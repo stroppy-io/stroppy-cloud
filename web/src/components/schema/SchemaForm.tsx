@@ -1,3 +1,4 @@
+import { Combobox } from '@components/Combobox'
 import { Controls } from '@components/Controls'
 import { FormSection } from '@components/FormSection'
 import { css, cx } from '@emotion/css'
@@ -6,7 +7,6 @@ import {
   Alert,
   Button,
   Checkbox,
-  Combobox,
   Field,
   FieldSet,
   IconButton,
@@ -652,7 +652,7 @@ function FieldRenderer({
                 value={k}
                 disabled={disabled}
                 placeholder={t('common.fields.key')}
-                width={20}
+                width={30}
                 onChange={(e) => {
                   const next: Record<string, unknown> = {}
                   for (const [ek, ev] of entries) next[ek === k ? e.currentTarget.value : ek] = ev

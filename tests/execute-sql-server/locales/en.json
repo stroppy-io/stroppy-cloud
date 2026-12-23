@@ -13,6 +13,9 @@
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
   "inputs.database.pg-noop": "pg-noop",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
+  "inputs.database.noop": "None: stroppy alone",
   "needs.qps": "the measurement has to finish",
   "steps.work": "Measurement"
 }

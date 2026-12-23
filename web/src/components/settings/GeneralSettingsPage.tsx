@@ -1,6 +1,7 @@
 import { settingsMutations, settingsQueries } from '@api/queries/settings'
 import { tenantMutations, tenantQueries } from '@api/queries/tenants'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { ConfirmAction } from '@components/ConfirmAction'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { css } from '@emotion/css'
@@ -8,7 +9,6 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Alert,
   Button,
-  Combobox,
   Field,
   FieldSet,
   Input,

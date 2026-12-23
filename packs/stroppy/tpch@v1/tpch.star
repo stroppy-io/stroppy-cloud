@@ -1,6 +1,6 @@
 # TPC-H over stroppy: the load and the benchmark in one of its modes.
 load("@test", "input", "measure", "rule")
-load("stroppy/stroppy@v1", "part", "query_seconds", "stroppy", "target")
+load("stroppy/stroppy@v1", "part", "query_seconds", "stroppy")
 
 fields = struct(
     scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1, facet = "scale"),
@@ -28,13 +28,14 @@ def tpch(ctx, on, url, client, scale, mode, step, dialect = None, workers = 16):
     """Schema, rows, indexes and the benchmark: one invocation, its report.
     dialect: the product's DIALECT, when it has one."""
     if mode == "pass":
-        return stroppy(ctx, on, "tpch/tx", target(client, url, workers) + [
+        return stroppy(ctx, on, "tpch/tx", [
             "--scale-factor", str(scale), "--load-workers", str(workers), "--executor", "shared-iterations", "--vus", "1", "--iterations", "1"] + (
-            ["--sql-dialect", dialect] if dialect else []), step)
+            ["--sql-dialect", dialect] if dialect else []), step, client, url, workers)
     many = streams(scale)
     pool = many + 1 if mode == "full" or mode.startswith("throughput") else 1
-    return stroppy(ctx, on, "tpch/tx", target(client, url, pool if pool > workers else workers) + [
-        "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + (["--sql-dialect", dialect] if dialect else []), step)
+    return stroppy(ctx, on, "tpch/tx", [
+        "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + (["--sql-dialect", dialect] if dialect else []), step,
+                   client, url, pool if pool > workers else workers)
 
 def values(report):
     """What a run yields: ctx.record(values(report))."""

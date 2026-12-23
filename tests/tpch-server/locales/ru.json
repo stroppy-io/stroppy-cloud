@@ -12,6 +12,8 @@
   "inputs.database.cockroach": "CockroachDB",
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
+  "inputs.database.external": "Внешняя, уже работает",
+  "inputs.database.own-image": "Из моего образа",
   "steps.bench": "Загрузка и бенчмарк",
   "needs.qphh": "полный режим",
   "rules.only_a_pass": "На Picodata и YDB stroppy умеет только один проход запросов.",

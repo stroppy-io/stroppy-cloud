@@ -115,15 +115,15 @@ _collectors = ["--collector." + name for name in [
 ]]
 
 def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, extra = None):
-    """The exporter beside a server, which reads it at `address`. extra:
-    struct(cmd, files) a fork adds."""
+    """The exporter that reads a server at `address`, beside it. server: None
+    when it is not on the stand. extra: struct(cmd, files) a fork adds."""
     exporter = service(
         key + "_exporter", on = on, image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1", ports = [_exporter_port],
-        scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server], logs = "logfmt", env = {"DATA_SOURCE_NAME": address},
+        scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server] if server else [], logs = "logfmt", env = {"DATA_SOURCE_NAME": address},
         cmd = ["--web.listen-address=:%d" % _exporter_port] + collectors + (extra.cmd if extra else []), files = extra.files if extra else {},
     )
     return product(exporter, _exporter_port, protocol = "http", talks = [
-        struct(service = server, protocol = "postgres", port = port, label = "metrics", local = True)]).items
+        struct(service = server, protocol = "postgres", port = port, label = "metrics", local = True)] if server else []).items
 
 def url(host, port = PORT, database = login.database):
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host, port, database)

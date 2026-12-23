@@ -12,6 +12,8 @@
   "inputs.database.cockroach": "CockroachDB",
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
+  "inputs.database.external": "Внешняя, уже работает",
+  "inputs.database.own-image": "Из моего образа",
   "steps.fill": "Загрузка",
   "steps.work": "Замер",
   "needs.tpmc": "замер должен дойти до конца",

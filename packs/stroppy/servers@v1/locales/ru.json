@@ -1,4 +1,11 @@
 {
   "title": "Любая база",
-  "about": "Любая из баз одним сервером, выбирается при запуске."
+  "about": "Любая из баз одним сервером, база, которая уже где-то работает, или ваш образ: выбирается при запуске.",
+  "inputs.protocol": "Протокол",
+  "hints.protocol": "На чём отвечает база.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL и MariaDB",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "inputs.protocol.picodata": "Picodata",
+  "inputs.protocol.ydb": "YDB"
 }

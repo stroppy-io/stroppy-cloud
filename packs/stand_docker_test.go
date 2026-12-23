@@ -35,6 +35,8 @@ const (
 	probeImage  = "curlimages/curl:8.23.0"
 	readyWithin = 4 * time.Minute
 	loadWithin  = 20 * time.Minute
+	// outsideNumber is the stand whose database runs beside it.
+	outsideNumber = 110
 )
 
 var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql)_up(\{[^}]*\})? 0$`)
@@ -98,20 +100,29 @@ func TestLoadsRun(t *testing.T) {
 		return out
 	}
 	loads := []load{
-		{"tpcb-server", short(map[string]any{"branches": 1}), nil},
-		{"tpcb-server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
-		{"tpcc-server", short(map[string]any{"warehouses": 1}), []string{"pg-noop"}},
-		{"tpcc-server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
-		{"banking-server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop"}},
+		{"tpcb-server", short(map[string]any{"branches": 1}), []string{"noop"}},
+		{"tpcb-server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop", "noop"}},
+		{"tpcc-server", short(map[string]any{"warehouses": 1}), []string{"pg-noop", "noop"}},
+		{"tpcc-server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop", "noop"}},
+		{"banking-server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop", "noop"}},
 		{"baseline-server", short(map[string]any{"rows": 1000}), []string{"picodata", "ydb"}},
 		{"simple-server", short(nil), nil},
 		{"execute-sql-server", short(nil), nil},
-		{"tpch-server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop"}},
-		{"tpcds-server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop"}},
+		{"tpch-server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop", "noop"}},
+		{"tpcds-server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop", "noop"}},
+	}
+
+	// What the launch says beside the name of the database.
+	brought := map[string]map[string]any{
+		"own-image": {"image": "postgres:17"},
+		"external": {
+			"dsn":         fmt.Sprintf("postgresql://app:secret@%s:5432/app?sslmode=disable", outsideAddress(outsideNumber)),
+			"drop_tables": true,
+		},
 	}
 
 	for n, database := range []string{
-		"postgres-17", "postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop",
+		"postgres-17", "postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop", "own-image", "external", "noop",
 	} {
 		t.Run(database, func(t *testing.T) {
 			t.Parallel()
@@ -129,11 +140,13 @@ func TestLoadsRun(t *testing.T) {
 
 						inputs := maps.Clone(one.inputs)
 						inputs["database"] = database
+						maps.Copy(inputs, brought[database])
 
 						runs := &dockerCtx{Fake: ctx.NewFake()}
 						stand := dockerStandOf(t, 100+n, one.test, inputs, runs)
 
 						if !raised {
+							stand.outside = database == "external"
 							stand.up(t)
 
 							raised = true
@@ -279,6 +292,8 @@ type dockerStand struct {
 	dir    string
 	// name is the stand's network and the start of its containers' names.
 	name, subnet string
+	// outside: a database runs beside the stand, which the test finds.
+	outside bool
 }
 
 // container is a service or a job, as both are started alike.
@@ -297,6 +312,22 @@ type container struct {
 	scrape string
 }
 
+// raiseOutside starts the database a test finds already running: it is on the
+// stand's network and not on the stand.
+func (s dockerStand) raiseOutside(t *testing.T) {
+	t.Helper()
+
+	name := s.name + "-outside"
+	t.Cleanup(func() { quiet("rm", "-fv", name) })
+	docker(t, "run", "-d", "--name", name, "--network", s.name, "--ip", outsideAddress(outsideNumber),
+		"-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=secret", "-e", "POSTGRES_DB=app", "postgres:17")
+	require.Eventually(t, func() bool {
+		return exec.Command("docker", "exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "app").Run() == nil
+	}, readyWithin, time.Second)
+}
+
+func outsideAddress(stand int) string { return fmt.Sprintf("10.77.%d.200", stand) }
+
 func (s dockerStand) up(t *testing.T) {
 	t.Helper()
 
@@ -305,6 +336,10 @@ func (s dockerStand) up(t *testing.T) {
 	s.dropVolumes()
 	docker(t, "network", "create", "--label", standLabel+"="+s.name, "--subnet", s.subnet, s.name)
 	t.Cleanup(func() { quiet("network", "rm", s.name) })
+
+	if s.outside {
+		s.raiseOutside(t)
+	}
 
 	for _, machine := range s.bound.All {
 		name := s.machine(machine)

@@ -1,6 +1,6 @@
 import { getAccessToken, notifyAuthLost } from '@lib/auth'
 import createClient, { type Middleware } from 'openapi-fetch'
-import { toApiError } from './errors'
+import { NetworkError, toApiError } from './errors'
 import { stringifyRequest } from './json'
 import { apiMode } from './mode'
 import type { Paths } from './types'
@@ -26,6 +26,9 @@ const auth: Middleware = {
     if (response.status === 401) notifyAuthLost()
     return response
   },
+  // fetch throws a TypeError for a lost connection, and so does any mistake in
+  // our own code: they part here, where only fetch can have thrown.
+  onError: ({ error }) => (error instanceof TypeError ? new NetworkError(error) : undefined),
 }
 
 // One typed client for the whole app. The mock is a `fetch` implementation, so every

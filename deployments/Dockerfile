@@ -14,8 +14,9 @@ COPY web/scripts ./scripts
 RUN yarn install --frozen-lockfile
 COPY web/ ./
 # The type check covers the tests too, and the tests of the package pages
-# read the words and reports of the real packages beside the web.
+# read the words and reports of the real packages and tests beside the web.
 COPY packs /src/packs
+COPY tests /src/tests
 RUN yarn build
 
 # --- go ---------------------------------------------------------------------

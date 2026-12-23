@@ -52,16 +52,40 @@ def progress_of(key):
     return progress(ratio = metric('max(stroppy_progress_ratio{stroppy_step="%s"})' % key),
                     activities = metric('stroppy_progress_current{stroppy_step="%s"} and stroppy_progress_activity_active{stroppy_step="%s"} > 0' % (key, key)))
 
-def stroppy(ctx, on, script, args, step, env = {}, name = None):
+# The driver's names for the size of its pool, by the family of the driver.
+_pool = {"postgres": ["postgres.maxConns", "postgres.minConns"], "sql": ["sql.maxOpenConns", "sql.maxIdleConns"]}
+
+def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 0, steps = [], skip = [], env = {}, name = None):
     """One invocation on the machine `on`. Answers struct(data, path): the
     report, and where the file lies on the machine for ctx.save. Its metrics
-    go to the agent of the machine."""
+    go to the agent of the machine.
+
+    client, url: the database's own, as its package gives them; connections:
+    how many to hold, the driver's default without it. steps: the script's
+    only steps. skip: those it leaves out, with the ones the client keeps
+    from every load (keeps = [...])."""
+    how = []
+    if client != None:
+        how = ["-d", client.driver, "-D", "url=" + url]
+        for option in _pool.get(client.pool, []) if connections else []:
+            how += ["-D", "%s=%d" % (option, connections)]
+        for option in sorted(client.options):
+            how += ["-D", "%s=%s" % (option, client.options[option])]
+    skipped = list(skip) + list(getattr(client, "keeps", []))
+    if steps:
+        how += ["--steps", ",".join([one for one in steps if one not in skipped])]
+    elif skipped:
+        how += ["--no-steps", ",".join(skipped)]
+
+    # A database of the cloud: the platform writes the file, with its token
+    # and the agent, and takes no other.
+    managed = getattr(client, "managed", None)
     config = {"version": "1"}
     agent = ctx.collector(on).endpoint
     if agent != "":
         config["global"] = {"exporter": {"name": "otlp", "otlpExport": {"otlpHttpEndpoint": agent.removeprefix("http://"), "otlpEndpointInsecure": True}}}
-    result = ctx.container(on, IMAGE, args = ["run", script] + args + ["--log-mode", "production", "--no-save-report", "--report-file", _out + _report, "-f", _config],
-                           files = {_config: json.encode(config)}, out = _out, env = env, step = step, name = name)
+    result = ctx.container(on, IMAGE, args = ["run", script] + how + args + ["--log-mode", "production", "--no-save-report", "--report-file", _out + _report] + ([] if managed else ["-f", _config]),
+                           files = {} if managed else {_config: json.encode(config)}, managed_ydb = managed, out = _out, env = env, step = step, name = name)
     read = ctx.file.read(on, result.out + _report, omit = _heavy) if result.out else None
     data = json.decode(read.text, default = None) if read != None and read.ok else None
     if not result.ok:
@@ -69,19 +93,6 @@ def stroppy(ctx, on, script, args, step, env = {}, name = None):
     if type(data) != "dict":
         ctx.fail(no_report)
     return struct(data = data, path = result.out + _report)
-
-# The driver's names for the size of its pool, by the family of the driver.
-_pool = {"postgres": ["postgres.maxConns", "postgres.minConns"], "sql": ["sql.maxOpenConns", "sql.maxIdleConns"]}
-
-def target(client, url, connections):
-    """The arguments that point stroppy at a database: the product's client,
-    its address and how many connections to hold."""
-    out = ["-d", client.driver, "-D", "url=" + url]
-    for name in _pool.get(client.pool, []):
-        out += ["-D", "%s=%d" % (name, connections)]
-    for name in sorted(client.options):
-        out += ["-D", "%s=%s" % (name, client.options[name])]
-    return out
 
 def query_seconds(report, prefix):
     """The time of one pass over a query set: tpch_q, tpcds_query_."""
@@ -101,7 +112,7 @@ def part(report, kind):
 def at_rate(ctx, on, script, args, url, client, vus, duration, step):
     """A load that fills its tables and works at once: `vus` users for
     `duration`."""
-    return stroppy(ctx, on, script, target(client, url, vus) + args + ["--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
+    return stroppy(ctx, on, script, args + ["--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step, client, url, vus)
 
 def _p99(report):
     """Within the bucket the 99th percentile falls into, as

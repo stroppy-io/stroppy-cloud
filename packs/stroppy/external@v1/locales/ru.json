@@ -1,0 +1,8 @@
+{
+  "title": "Внешняя база",
+  "about": "База, которая уже где-то работает: по адресу.",
+  "inputs.dsn": "Адрес",
+  "hints.dsn": "PostgreSQL, CockroachDB: postgresql://user:password@host:5432/base. MySQL: user:password@tcp(host:3306)/base. Picodata: postgres://user:password@host:5432. YDB: grpc://host:2136/base. Машина нагрузки должна до неё доставать.",
+  "inputs.drop_tables": "Сначала удалить таблицы нагрузки",
+  "hints.drop_tables": "Выключено: таблицы от прошлого прогона остановят этот. Включено: они удаляются вместе с данными."
+}

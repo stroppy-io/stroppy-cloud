@@ -1,0 +1,8 @@
+{
+  "title": "Managed YDB",
+  "about": "YDB as a service of Yandex Cloud, ordered for the run.",
+  "inputs.preset": "Machine size",
+  "hints.preset": "A size of the cloud's own list, as medium.",
+  "inputs.nodes": "Database nodes",
+  "inputs.storage_groups": "Storage groups"
+}

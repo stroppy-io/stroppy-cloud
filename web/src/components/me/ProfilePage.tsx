@@ -2,13 +2,13 @@ import { meMutations, meQueries } from '@api/queries/me'
 import type { Me } from '@api/types'
 import { toast } from '@app/Toaster'
 import { useThemeMode } from '@app/theme-context'
+import { Combobox } from '@components/Combobox'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { UserAvatar } from '@components/UserAvatar'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
-  Combobox,
   Field,
   FieldSet,
   Input,

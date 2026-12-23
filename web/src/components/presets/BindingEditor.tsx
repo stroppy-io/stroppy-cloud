@@ -1,17 +1,8 @@
 import { standQueries } from '@api/queries/stands'
+import { Combobox } from '@components/Combobox'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import {
-  Button,
-  Combobox,
-  Field,
-  Input,
-  MultiCombobox,
-  Stack,
-  Text,
-  Tooltip,
-  useStyles2,
-} from '@grafana/ui'
+import { Button, Field, Input, MultiCombobox, Stack, Text, Tooltip, useStyles2 } from '@grafana/ui'
 import { selectedValues } from '@helpers/time-range'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'

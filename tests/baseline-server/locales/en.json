@@ -11,6 +11,9 @@
   "inputs.database.mariadb": "MariaDB 11.4",
   "inputs.database.cockroach": "CockroachDB",
   "inputs.database.pg-noop": "pg-noop",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
+  "inputs.database.noop": "None: stroppy alone",
   "needs.tps": "the measurement has to finish",
   "steps.work": "Load and measurement",
   "ranks.best": "Best result"

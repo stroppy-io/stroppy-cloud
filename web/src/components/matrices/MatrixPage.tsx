@@ -4,6 +4,7 @@ import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader, SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { FormSection } from '@components/FormSection'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { css } from '@emotion/css'
@@ -11,7 +12,6 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
   Checkbox,
-  Combobox,
   ConfirmModal,
   Field,
   IconButton,

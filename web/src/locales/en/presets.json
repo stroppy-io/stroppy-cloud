@@ -27,7 +27,7 @@
     "description": "Description",
     "test": "Test",
     "testHint": "A major line follows the stable releases of the package; an exact release always runs that one.",
-    "testRequired": "Choose a package, a release line and a test.",
+    "testRequired": "Choose a test and its version.",
     "inputs": "Inputs",
     "inputsHint": "What the test is given at each launch.",
     "pickTestFirst": "Choose the test first: its form follows.",

@@ -3,15 +3,8 @@ import { keys } from '@api/queries/keys'
 import { readTenantTestRating, type TenantTestRatingQuery } from '@api/queries/results'
 import { testQueries } from '@api/queries/tests'
 import { ErrorState } from '@app/ErrorState'
-import {
-  Button,
-  Combobox,
-  Field,
-  LoadingPlaceholder,
-  RadioButtonGroup,
-  Stack,
-  Text,
-} from '@grafana/ui'
+import { Combobox } from '@components/Combobox'
+import { Button, Field, LoadingPlaceholder, RadioButtonGroup, Stack, Text } from '@grafana/ui'
 import { wordIn } from '@helpers/pack-texts'
 import { testName } from '@helpers/test-address'
 import { usePackDictionaries } from '@hooks/usePackDictionaries'

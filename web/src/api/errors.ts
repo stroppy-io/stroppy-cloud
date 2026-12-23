@@ -1,6 +1,14 @@
 import { i18n } from '@lib/i18n'
 import type { Problem, ValidationResult } from './types'
 
+// The request got no answer: the server is unreachable or the network is down.
+export class NetworkError extends Error {
+  constructor(cause: unknown) {
+    super('network', { cause })
+    this.name = 'NetworkError'
+  }
+}
+
 // RFC 9457 problem+json as thrown by every API call that fails.
 export class ApiError extends Error {
   readonly status: number

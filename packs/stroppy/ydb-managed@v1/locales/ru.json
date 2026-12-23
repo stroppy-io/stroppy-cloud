@@ -1,0 +1,8 @@
+{
+  "title": "Управляемая YDB",
+  "about": "YDB как услуга Yandex Cloud: база заказывается на прогон.",
+  "inputs.preset": "Размер машин",
+  "hints.preset": "Размер из списка облака, например medium.",
+  "inputs.nodes": "Узлов базы",
+  "inputs.storage_groups": "Групп хранения"
+}

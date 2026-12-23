@@ -75,6 +75,11 @@ describe('evalWhen compares as the schema coerces', () => {
     ['a set value to null', 'mode != null', { mode: 'ha' }, true],
     ['a flag to true', 'ha == true', { ha: true }, true],
     ['a text flag to true', 'ha == true', { ha: 'true' }, false],
+    ['one of a list', "root.db in ['external', 'own-image']", { db: 'own-image' }, true],
+    ['none of a list', "root.db in ['external', 'own-image']", { db: 'mysql' }, false],
+    ['a number among texts', 'root.vus in [1, 3]', { vus: '3' }, true],
+    ['nothing in an empty list', 'root.db in []', { db: 'mysql' }, false],
+    ['not one of a list', "!(root.db in ['mysql']) && root.vus > 1", { db: 'pg', vus: 2 }, true],
   ])('%s', (_, expr, values, result) => {
     expect(evalWhen(expr, values)).toBe(result)
   })

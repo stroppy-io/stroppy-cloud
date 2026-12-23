@@ -12,6 +12,8 @@
   "inputs.database.cockroach": "CockroachDB",
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "needs.tpmc": "the measurement has to finish",

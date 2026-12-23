@@ -18,7 +18,7 @@ load("stroppy/std@v1", "assemble", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures")
 load("stroppy/tpcds@v1", "load_iceberg", "loaded_bytes", "maintenance_seconds", "power_seconds", "sequence", "throughput_seconds", "write_seconds",
      tpcds_fields = "fields")
-load("stroppy/trino@v1", "trino", TRINO = "VERSION", trino_url = "url")
+load("stroppy/trino@v1", "trino", trino_client = "client", TRINO = "VERSION", trino_url = "url")
 
 S3 = 9000
 DISKS = ["d1", "d2", "d3", "d4"]
@@ -63,7 +63,7 @@ def run(ctx, i, st):
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
-    done = sequence(ctx, runner, trino_url(st.trino.first().ip, "tpcds"), "trino", i.scale_factor, i.streams, work)
+    done = sequence(ctx, runner, trino_url(st.trino.first().ip, "tpcds"), trino_client, i.scale_factor, i.streams, work)
     ctx.save(work_report, m = runner, path = done.report.path)
     ctx.record(done.values)
 

@@ -13,6 +13,8 @@
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
   "inputs.database.pg-noop": "pg-noop",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
   "needs.tps": "the measurement has to finish",
   "steps.work": "Load and measurement",
   "inputs.procedures": "Stored procedures",

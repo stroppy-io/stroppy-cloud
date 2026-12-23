@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"time"
+	"strings"
 
 	"github.com/graphene-ci/pipeline/pkg/workerapi"
 
@@ -25,10 +25,11 @@ const (
 // ManagedYDBAuthRequest carries names only. The profile key and the resulting
 // IAM token never enter the workflow's arguments or results.
 type ManagedYDBAuthRequest struct {
-	Job          string    `json:"job"`
-	Endpoint     string    `json:"endpoint"`
-	Secret       string    `json:"secret"`
-	ValidThrough time.Time `json:"valid_through"`
+	Job      string `json:"job"`
+	Endpoint string `json:"endpoint"`
+	Secret   string `json:"secret"`
+	// Collector is where stroppy sends its metrics, a URL; empty: nowhere.
+	Collector string `json:"collector,omitempty"`
 }
 
 func StageManagedYDB(ctx context.Context, req ManagedYDBAuthRequest) (string, error) {
@@ -46,11 +47,7 @@ func StageManagedYDB(ctx context.Context, req ManagedYDBAuthRequest) (string, er
 		return "", err
 	}
 
-	if !req.ValidThrough.Before(issued.ExpiresAt.Add(-time.Minute)) {
-		return "", fmt.Errorf("managed YDB job is too long for issued IAM token: %w", os.ErrInvalid)
-	}
-
-	return writeManagedYDBConfig(ctx, req.Job, req.Endpoint, issued.Token)
+	return writeManagedYDBConfig(ctx, req, issued.Token)
 }
 
 func resolveManagedYDBToken(ctx context.Context, secret string) (cloud.IAMCredential, error) {
@@ -75,15 +72,22 @@ func managedYDBConfigPath(job string) (string, error) {
 	return filepath.Join(job, managedYDBConfigName), nil
 }
 
-func writeManagedYDBConfig(ctx context.Context, job, endpoint, token string) (string, error) {
-	name, err := managedYDBConfigPath(job)
+func writeManagedYDBConfig(ctx context.Context, req ManagedYDBAuthRequest, token string) (string, error) {
+	name, err := managedYDBConfigPath(req.Job)
 	if err != nil {
 		return "", err
 	}
 
-	data, err := json.Marshal(map[string]any{"version": "1", "drivers": map[string]map[string]string{
-		"default": {"driverType": "ydb", "url": endpoint, "authToken": token},
-	}})
+	config := map[string]any{"version": "1", "drivers": map[string]map[string]string{
+		"default": {"driverType": "ydb", "url": req.Endpoint, "authToken": token},
+	}}
+	if req.Collector != "" {
+		config["global"] = map[string]any{"exporter": map[string]any{"name": "otlp", "otlpExport": map[string]any{
+			"otlpHttpEndpoint": strings.TrimPrefix(req.Collector, "http://"), "otlpEndpointInsecure": true,
+		}}}
+	}
+
+	data, err := json.Marshal(config)
 	if err != nil {
 		return "", fmt.Errorf("encode managed YDB config: %w", err)
 	}

@@ -2,7 +2,7 @@
 # When to do either, and which number is the result, the test says.
 load("@source", "metric")
 load("@test", "input", "measure")
-load("stroppy/stroppy@v1", "part", "stroppy", "target", load_values = "values")
+load("stroppy/stroppy@v1", "part", "stroppy", load_values = "values")
 
 fields = struct(warehouses = input.int("warehouses", min = 1, max = 100000, default = 10, facet = "scale"))
 
@@ -16,12 +16,13 @@ def load_data(ctx, on, url, client, warehouses, step, workers = 16, procedures =
     """Schema, rows, indexes and the check of what was written. client: how
     stroppy speaks to the database, the product's `client`. procedures: the
     transactions live in the database."""
-    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", target(client, url, workers) + ["--scale-factor", str(warehouses), "--no-steps", "workload", "--load-workers", str(workers)], step)
+    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", ["--scale-factor", str(warehouses), "--load-workers", str(workers)], step,
+                   client, url, workers, skip = ["workload"])
 
 def measure_rate(ctx, on, url, client, warehouses, vus, duration, step, procedures = False):
     """The transactions alone, on data that is there."""
-    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", target(client, url, vus) + [
-        "--scale-factor", str(warehouses), "--steps", "workload", "--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
+    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", [
+        "--scale-factor", str(warehouses), "--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step, client, url, vus, steps = ["workload"])
 
 def values(report):
     """What a measured run yields: ctx.record(values(report))."""

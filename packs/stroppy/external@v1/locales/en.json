@@ -1,0 +1,8 @@
+{
+  "title": "External database",
+  "about": "A database that already runs elsewhere, by its address.",
+  "inputs.dsn": "Address",
+  "hints.dsn": "PostgreSQL, CockroachDB: postgresql://user:password@host:5432/base. MySQL: user:password@tcp(host:3306)/base. Picodata: postgres://user:password@host:5432. YDB: grpc://host:2136/base. The machine of the load has to reach it.",
+  "inputs.drop_tables": "Drop the load's tables first",
+  "hints.drop_tables": "Off: tables left by an earlier run stop this one. On: they are dropped with their data."
+}

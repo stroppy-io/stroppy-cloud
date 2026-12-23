@@ -59,8 +59,6 @@ func (r *run) runContainerJob(
 		}
 	}
 
-	now := workflow.Now(ctx.Context)
-
 	limit := r.in.Limits.RunTimeout()
 
 	if limit <= 0 {
@@ -69,9 +67,14 @@ func (r *run) runContainerJob(
 
 	defer r.removeYDBConfig(ctx, agent, job.Name)
 
+	telemetry, err := r.collectorOf(ctx, agent)
+	if err != nil {
+		return dockerlib.JobReport{}, err
+	}
+
 	credentialPath, err := activity.Activity(ctx, agent,
 		activity.Fn(activities.NameStageManagedYDB, activities.StageManagedYDB, activities.ManagedYDBAuthRequest{
-			Job: job.Name, Endpoint: endpoint, Secret: r.in.Provider.CredentialsSecret, ValidThrough: now.Add(limit),
+			Job: job.Name, Endpoint: endpoint, Secret: r.in.Provider.CredentialsSecret, Collector: telemetry.endpoint,
 		}), activity.WithTimeout(filesTimeout))
 	if err != nil {
 		return dockerlib.JobReport{}, fmt.Errorf("stage managed YDB authorization: %w", err)

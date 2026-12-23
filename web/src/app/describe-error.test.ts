@@ -1,4 +1,4 @@
-import { ApiError } from '@api/errors'
+import { ApiError, NetworkError } from '@api/errors'
 import { i18n } from '@lib/i18n'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { describeError } from './describe-error'
@@ -93,9 +93,10 @@ describe('describeError', () => {
   })
 
   it('names a network failure, a foreign error and a plain string', () => {
-    expect(describeError(new TypeError('fetch failed')).title).toBe(
+    expect(describeError(new NetworkError(new TypeError('fetch failed'))).title).toBe(
       'Network error. Check the connection'
     )
+    expect(describeError(new TypeError('e is undefined')).title).toBe('Something went wrong')
     expect(describeError(new Error('boom'))).toEqual({
       title: 'Something went wrong',
       detail: 'boom',

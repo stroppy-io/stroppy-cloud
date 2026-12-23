@@ -13,6 +13,9 @@
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
   "inputs.database.pg-noop": "pg-noop",
+  "inputs.database.external": "Внешняя, уже работает",
+  "inputs.database.own-image": "Из моего образа",
+  "inputs.database.noop": "Без базы: только stroppy",
   "needs.qps": "замер должен дойти до конца",
   "steps.work": "Загрузка и замер",
   "ranks.best": "Лучший результат"

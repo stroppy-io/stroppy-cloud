@@ -13,7 +13,9 @@ func TestManagedYDBConfigKeepsCredentialOnAgent(t *testing.T) {
 	t.Setenv(machine.EnvWorkspace, t.TempDir())
 	const endpoint = "grpcs://example.test:2135/region/db"
 	const token = "synthetic-token"
-	result, err := writeManagedYDBConfig(t.Context(), "job-a", endpoint, token)
+	result, err := writeManagedYDBConfig(t.Context(), ManagedYDBAuthRequest{
+		Job: "job-a", Endpoint: endpoint, Collector: "http://127.0.0.1:4318",
+	}, token)
 	require.NoError(t, err)
 	info, err := os.Stat(result)
 	require.NoError(t, err)
@@ -26,6 +28,9 @@ func TestManagedYDBConfigKeepsCredentialOnAgent(t *testing.T) {
 	require.NoError(t, json.Unmarshal(envelope["drivers"], &drivers))
 	require.Equal(t, endpoint, drivers["default"]["url"])
 	require.Equal(t, token, drivers["default"]["authToken"])
+
+	require.JSONEq(t, `{"exporter":{"name":"otlp","otlpExport":{"otlpHttpEndpoint":"127.0.0.1:4318","otlpEndpointInsecure":true}}}`,
+		string(envelope["global"]))
 
 	require.NotContains(t, result, token)
 	removed, err := RemoveManagedYDBConfig(t.Context(), "job-a")

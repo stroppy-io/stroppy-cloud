@@ -12,6 +12,8 @@
   "inputs.database.cockroach": "CockroachDB",
   "inputs.database.picodata": "Picodata",
   "inputs.database.ydb": "YDB",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
   "steps.bench": "Load and benchmark",
   "needs.qphh": "the full mode",
   "rules.only_a_pass": "On Picodata and YDB stroppy runs one pass of the queries only.",

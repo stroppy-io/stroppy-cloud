@@ -143,7 +143,7 @@ test-db: tools ## Run integration tests under the race detector (testcontainers 
 	TEMPORAL_DEBUG=1 go test -tags=integration -race ./cmd/... -count=1 -p 1 -timeout=40m
 
 test-stands: ## Bring the shipped stands up on real servers in the local Docker and run every load on them
-	go test -tags=stand ./packs/ -run 'StandsComeUp|LoadsRun' -count=1 -parallel=4 -timeout=15m
+	go test -tags=stand ./packs/ -run 'StandsComeUp|LoadsRun' -count=1 -parallel=4 -timeout=20m
 
 test: ## Run unit tests (both modules: the server and the pipelines, the LSP conformance included)
 	go test ./... -count=1 -race

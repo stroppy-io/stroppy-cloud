@@ -1,5 +1,6 @@
 import { ErrorState } from '@app/ErrorState'
-import { Alert, Combobox, Field, Stack } from '@grafana/ui'
+import { Combobox } from '@components/Combobox'
+import { Alert, Field, Stack } from '@grafana/ui'
 import { wordIn } from '@helpers/pack-texts'
 import { newestLine, onMajorLine, type TestAddress, testName } from '@helpers/test-address'
 import { useTranslation } from 'react-i18next'

@@ -1,4 +1,4 @@
-import { codeText, isApiError, issueText, reasonText } from '@api/errors'
+import { codeText, isApiError, issueText, NetworkError, reasonText } from '@api/errors'
 import { refusalWords } from '@helpers/pack-texts'
 import { i18n } from '@lib/i18n'
 
@@ -37,7 +37,7 @@ export function describeError(e: unknown, texts?: ReadonlyMap<string, string>): 
       status: e.status,
     }
   }
-  if (e instanceof TypeError) return { title: t('common.errors.network'), issues: [] }
+  if (e instanceof NetworkError) return { title: t('common.errors.network'), issues: [] }
   if (e instanceof Error)
     return { title: t('common.errors.generic'), detail: e.message, issues: [] }
   if (typeof e === 'string') return { title: e, issues: [] }

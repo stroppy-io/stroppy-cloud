@@ -4,6 +4,7 @@ package packs_test
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -122,7 +123,14 @@ func variants() map[string][]map[string]any {
 		}
 	}
 
-	out["simple-server"] = append(out["simple-server"], map[string]any{"database": "pg-noop"})
+	for _, protocol := range []string{"postgres", "mysql", "cockroach", "picodata", "ydb"} {
+		dsn := map[string]string{"mysql": "app:secret@tcp(db.example:3306)/app"}[protocol]
+		out["simple-server"] = append(out["simple-server"],
+			map[string]any{"database": "external", "protocol": protocol, "dsn": cmp.Or(dsn, "postgresql://app:secret@db.example:5432/app")},
+			map[string]any{"database": "own-image", "protocol": protocol})
+	}
+
+	out["simple-server"] = append(out["simple-server"], map[string]any{"database": "pg-noop"}, map[string]any{"database": "noop"})
 
 	return out
 }
@@ -157,7 +165,11 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 
 // unmetered are the servers without a Prometheus endpoint or an exporter:
 // their containers' own metrics are what there is.
-var unmetered = map[string]bool{"pg_noop": true, "maxscale": true}
+var unmetered = map[string]bool{"pg_noop": true, "maxscale": true, "own_image": true}
+
+// outside is what watches a database that is not on the stand: there is
+// nothing on the drawing to link it to.
+const outside = "external_exporter"
 
 // launched is a test with the given inputs, its stand bound to machines that
 // have addresses and answering as on them.
@@ -224,7 +236,7 @@ func requireObserved(t *testing.T, bound *bind.Bound) {
 	for _, service := range bound.Stand.Services {
 		// It has no metrics: it is alone on its machine, whose agent tells its load.
 		require.True(t, observed[service.Key] || unmetered[service.Key], "nothing answers the metrics of service %s", service.Key)
-		require.True(t, linked[service.Key], "service %s stands on no link", service.Key)
+		require.True(t, linked[service.Key] || service.Key == outside, "service %s stands on no link", service.Key)
 	}
 }
 

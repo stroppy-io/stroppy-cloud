@@ -198,7 +198,7 @@ HTML-отчётов — `yarn build:kit` / `make kit-bundle`, релиз при�
 | Задача | Компонент |
 |---|---|
 | Кнопки, меню, тулбар | `Button`, `ButtonGroup`, `IconButton`, `ToolbarButton`, `Dropdown`+`Menu`, `ConfirmButton`, `DeleteButton`, `ClipboardButton` |
-| Формы | `Field`, `FieldSet`, `InlineField`, `Input`, `TextArea`, `SecretInput`, `Select`/`Combobox`/`MultiCombobox`, `Switch`, `Checkbox`, `RadioButtonGroup`, `Slider`, `TagsInput`, `DateTimePicker`, `TimeZonePicker`, `FileDropzone` |
+| Формы | `Field`, `FieldSet`, `InlineField`, `Input`, `TextArea`, `SecretInput`, `Select`/`Combobox` (только обёртка `@components/Combobox`: графановский роняет страницу на Enter сразу после набора)/`MultiCombobox`, `Switch`, `Checkbox`, `RadioButtonGroup`, `Slider`, `TagsInput`, `DateTimePicker`, `TimeZonePicker`, `FileDropzone` |
 | Списки/таблицы сущностей | свой `DataTable` на `@tanstack/react-table` 9 + `react-virtual`, ячейки/шапка в grafana-токенах; `FilterInput`, `FilterPill`, `Pagination` |
 | Данные/метрики | `TableNG` (unstable, DataFrame), `TimeSeries`, `Sparkline`, `BigValue`, `BarGauge`, `VizLegend`, `VizTooltip`, `PanelChrome` |
 | Статус/метки | `Badge`, `Tag`, `TagList`, `Spinner`, `LoadingBar`, `LoadingPlaceholder`, `Counter`, `Avatar`, `UsersIndicator` |

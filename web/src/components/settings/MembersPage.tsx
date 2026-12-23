@@ -2,6 +2,7 @@ import { tenantMutations, tenantQueries } from '@api/queries/tenants'
 import type { Invite, Member, TenantRole } from '@api/types'
 import { SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { Dash } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
@@ -13,7 +14,6 @@ import {
   Badge,
   Box,
   Button,
-  Combobox,
   ConfirmModal,
   Field,
   Input,

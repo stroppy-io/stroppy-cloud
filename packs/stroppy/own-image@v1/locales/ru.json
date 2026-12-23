@@ -1,0 +1,19 @@
+{
+  "title": "Свой образ",
+  "about": "База из вашего образа.",
+  "inputs.image": "Образ",
+  "inputs.image_port": "Порт",
+  "inputs.image_user": "Пользователь",
+  "inputs.image_password": "Пароль",
+  "inputs.image_base": "Имя базы",
+  "inputs.image_env": "Переменные окружения",
+  "hints.image_env": "Образ должен сам создать этого пользователя и эту базу.",
+  "inputs.image_cmd": "Команда",
+  "hints.image_cmd": "Пусто: команда самого образа.",
+  "inputs.image_data": "Каталог данных",
+  "hints.image_data": "Ложится на диск данных. Пусто: данные остаются в контейнере.",
+  "inputs.image_ready": "Проверка готовности",
+  "hints.image_ready": "Команда оболочки внутри контейнера. Пусто: контейнер запустился.",
+  "inputs.image_metrics": "Метрики",
+  "hints.image_metrics": "Где образ отдаёт метрики Prometheus, например :9187/metrics. Пусто: нигде."
+}

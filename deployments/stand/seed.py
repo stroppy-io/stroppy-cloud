@@ -13,9 +13,9 @@ What it does, idempotent on rerun:
   3. the tenant `acme` owned by the identity (created, or handed over when
      another account owns it — the stand's old seed);
   4. a CI token `stand-seed` (minted once; a token listed without a known
-     secret is revoked and minted again) and the shared packages stroppy/std,
-     stroppy/postgres and stroppy/postgres-tpcc published through the admin
-     door with it; acme/s3-compat through the tenant door with the JWT.
+     secret is revoked and minted again) and every shipped package and test
+     published through the admin door with it, dependencies first;
+     acme/s3-compat through the tenant door with the JWT.
 
 Prints the editor URLs. Demo password: Stroppy-dev-2026! (the stand is local).
 """
@@ -38,7 +38,7 @@ PASSWORD = "Stroppy-dev-2026!"
 NAME = "Dev"
 TENANT = "acme"
 CI_NAME = "stand-seed"
-REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "packs"))
+REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
 def call(method, url, body=None, token=None, headers=None, opener=None):
@@ -189,6 +189,33 @@ def publish(name, directory, door, token):
     print(f"published {name} as {body.get('address', name)}")
 
 
+def shipped():
+    """The directories of the shipped packages and tests by name, each after
+    those it is built of."""
+    found = {}
+    for base, marker in (("packs/stroppy", "pack.star"), ("tests", "test.star")):
+        for name in sorted(os.listdir(os.path.join(REPO, base))):
+            directory = os.path.join(REPO, base, name)
+            if os.path.exists(os.path.join(directory, marker)):
+                found[name.split("@")[0]] = directory
+    ordered = {}
+
+    def take(name):
+        if name in ordered or name not in found:
+            return
+        for file in sorted(os.listdir(found[name])):
+            if file.endswith(".star"):
+                with open(os.path.join(found[name], file), encoding="utf-8") as source:
+                    for needed in re.findall(r'"stroppy/([a-z0-9-]+)@v\d+"', source.read()):
+                        if needed != name:
+                            take(needed)
+        ordered[name] = found[name]
+
+    for name in found:
+        take(name)
+    return ordered
+
+
 def main():
     must("health", call("GET", f"{SERVER}/api/v1/public/health"), 200)
     user_id, verified = identity()
@@ -227,15 +254,15 @@ def main():
 
     admin_door = f"{SERVER}/api/v1/admin/packs:publish"
     tenant_door = f"{SERVER}/api/v1/t/{TENANT}/packs:publish"
-    publish("stroppy/std", os.path.join(REPO, "stroppy/std@v0"), admin_door, ci_token)
-    publish("stroppy/postgres", os.path.join(REPO, "stroppy/postgres@v0"), admin_door, ci_token)
-    publish("stroppy/postgres-tpcc", os.path.join(REPO, "stroppy/postgres-tpcc@v0"), admin_door, ci_token)
-    publish(f"{TENANT}/s3-compat", os.path.join(REPO, "acme/s3-compat@v0"), tenant_door, jwt)
+    for name, directory in shipped().items():
+        publish(f"stroppy/{name}", directory, admin_door, ci_token)
+    publish(f"{TENANT}/s3-compat", os.path.join(REPO, "tests/testdata/s3-compat"), tenant_door, jwt)
 
     print()
     print(f"Sign in: {SERVER} -> {EMAIL} / {PASSWORD}")
-    print(f"Registry: {SERVER}/t/{TENANT}/packs")
-    for owner, name in ((TENANT, "s3-compat"), ("stroppy", "postgres-tpcc"), ("stroppy", "postgres"), ("stroppy", "std")):
+    print(f"Tests: {SERVER}/t/{TENANT}/tests")
+    print(f"Packages: {SERVER}/t/{TENANT}/packs")
+    for owner, name in ((TENANT, "s3-compat"), ("stroppy", "tpcc-server"), ("stroppy", "postgres")):
         print(f"Editor ({owner}/{name}): {SERVER}/t/{TENANT}/packs/edit?owner={owner}&name={name}")
 
 

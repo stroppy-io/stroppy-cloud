@@ -3,6 +3,7 @@ import { isApiError } from '@api/errors'
 import { presetQueries } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
 import type { Schedule, Schemas } from '@api/types'
+import { Combobox } from '@components/Combobox'
 import { Controls } from '@components/Controls'
 import { FormActions } from '@components/FormActions'
 import { FormSection } from '@components/FormSection'
@@ -11,7 +12,6 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Alert,
   Button,
-  Combobox,
   Field,
   Input,
   RadioButtonGroup,

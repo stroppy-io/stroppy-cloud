@@ -3,11 +3,11 @@ import { testQueries } from '@api/queries/tests'
 import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
+import { Combobox } from '@components/Combobox'
 import { browseVersion } from '@components/packs/list-model'
 import {
   Badge,
   Button,
-  Combobox,
   Dropdown,
   EmptyState,
   LoadingPlaceholder,

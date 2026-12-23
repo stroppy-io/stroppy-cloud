@@ -1,0 +1,19 @@
+{
+  "title": "Own image",
+  "about": "A database from an image of yours.",
+  "inputs.image": "Image",
+  "inputs.image_port": "Port",
+  "inputs.image_user": "User",
+  "inputs.image_password": "Password",
+  "inputs.image_base": "Database name",
+  "inputs.image_env": "Environment",
+  "hints.image_env": "The image has to create the user and the database above.",
+  "inputs.image_cmd": "Command",
+  "hints.image_cmd": "Empty: the image's own.",
+  "inputs.image_data": "Data directory",
+  "hints.image_data": "Put on the data disk. Empty: the data stays in the container.",
+  "inputs.image_ready": "Ready check",
+  "hints.image_ready": "A shell command inside the container. Empty: the container has started.",
+  "inputs.image_metrics": "Metrics",
+  "hints.image_metrics": "Where the image answers Prometheus, as :9187/metrics. Empty: nowhere."
+}

@@ -10,6 +10,7 @@ import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader, SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { Dash } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
@@ -21,7 +22,6 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Box,
   Button,
-  Combobox,
   ConfirmModal,
   IconButton,
   InlineField,

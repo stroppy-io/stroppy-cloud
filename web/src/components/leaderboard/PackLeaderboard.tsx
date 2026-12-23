@@ -1,6 +1,7 @@
 import { isApiError } from '@api/errors'
 import { ratingQueries } from '@api/queries/results'
 import { ErrorState } from '@app/ErrorState'
+import { Combobox } from '@components/Combobox'
 import { PackRatingTable } from '@components/results/PackRatingTable'
 import { packRatingTables } from '@components/results/pack-rating-model'
 import { usePublicPackTexts } from '@components/results/usePublicPackTexts'
@@ -8,7 +9,6 @@ import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
-  Combobox,
   EmptyState,
   Field,
   LoadingPlaceholder,

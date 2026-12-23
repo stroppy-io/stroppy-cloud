@@ -10,6 +10,8 @@
   "inputs.database.mysql": "MySQL 8.4",
   "inputs.database.mariadb": "MariaDB 11.4",
   "inputs.database.ydb": "YDB",
+  "inputs.database.external": "Внешняя, уже работает",
+  "inputs.database.own-image": "Из моего образа",
   "steps.bench": "Загрузка и бенчмарк",
   "needs.qphds": "вся последовательность",
   "inputs.whole": "Вся последовательность",

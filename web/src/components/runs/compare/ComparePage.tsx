@@ -4,6 +4,7 @@ import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader, SectionTitle } from '@app/PageHeader'
+import { Combobox } from '@components/Combobox'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
 import { compareLabels } from '@components/pack-pages/compare-model'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
@@ -18,7 +19,6 @@ import {
   Button,
   Checkbox,
   CollapsableSection,
-  Combobox,
   EmptyState,
   Icon,
   IconButton,

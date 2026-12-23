@@ -9,6 +9,8 @@
   "inputs.database.mysql": "MySQL 8.4",
   "inputs.database.mariadb": "MariaDB 11.4",
   "inputs.database.picodata": "Picodata",
+  "inputs.database.external": "One that runs elsewhere",
+  "inputs.database.own-image": "From my image",
   "needs.tps": "the measurement has to finish",
   "steps.work": "Load, transfers and check",
   "ranks.best": "Best result"

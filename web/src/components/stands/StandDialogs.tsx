@@ -2,6 +2,7 @@ import { keys } from '@api/queries/keys'
 import { type Preset, presetQueries } from '@api/queries/presets'
 import { type Stand, standMutations } from '@api/queries/stands'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { FormActions } from '@components/FormActions'
 import { TagsEditor } from '@components/TagsEditor'
 import { css } from '@emotion/css'
@@ -10,7 +11,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Combobox,
   Field,
   Input,
   Modal,

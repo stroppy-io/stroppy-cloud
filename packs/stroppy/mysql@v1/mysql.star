@@ -126,20 +126,27 @@ def _ready(maria, replication, first, members):
     return ["CMD-SHELL", 'test "$(%s)" = 1' % _asks(maria, query)]
 
 # -- Its metrics --
+_collectors = ["binlog_size", "engine_innodb_status", "global_status", "global_variables", "slave_status", "info_schema.innodb_metrics", "info_schema.processlist"]
+
+def exporter_of(key, on, server, address, user, password, collectors = [], port = PORT):
+    """The exporter that reads a server at `address`, host:port, beside it.
+    server: None when it is not on the stand."""
+    exporter = service(
+        key + "_exporter", on = on, image = "prom/mysqld-exporter:v0.19.0", ports = [_exporter_port], scrape = ":%d/metrics" % _exporter_port, restart = "always",
+        after = [server] if server else [], env = {"MYSQLD_EXPORTER_PASSWORD": password},
+        cmd = ["--mysqld.address=" + address, "--mysqld.username=" + user, "--web.listen-address=:%d" % _exporter_port] +
+              ["--collect." + name for name in _collectors + collectors],
+    )
+    return product(exporter, _exporter_port, protocol = "http", talks = [
+        struct(service = server, protocol = "mysql", port = port, label = "metrics", local = True)] if server else []).items
+
 def _exporter(key, on, server, maria, group):
-    collect = ["binlog_size", "engine_innodb_status", "global_status", "global_variables", "slave_status", "info_schema.innodb_metrics", "info_schema.processlist"]
+    collect = []
     if not maria: # MariaDB keeps its performance schema off
         collect += ["perf_schema.eventsstatementssum", "perf_schema.eventswaits", "perf_schema.file_events", "perf_schema.tableiowaits", "perf_schema.tablelocks"]
     if group:
         collect += ["perf_schema.replication_group_members", "perf_schema.replication_group_member_stats"]
-    exporter = service(
-        key + "_exporter", on = on, image = "prom/mysqld-exporter:v0.19.0", ports = [_exporter_port], scrape = ":%d/metrics" % _exporter_port, restart = "always",
-        after = [server], env = {"MYSQLD_EXPORTER_PASSWORD": monitor.password},
-        cmd = ["--mysqld.address=127.0.0.1:%d" % PORT, "--mysqld.username=" + monitor.user, "--web.listen-address=:%d" % _exporter_port] +
-              ["--collect." + name for name in collect],
-    )
-    return product(exporter, _exporter_port, protocol = "http", talks = [
-        struct(service = server, protocol = "mysql", port = PORT, label = "metrics", local = True)]).items
+    return exporter_of(key, on, server, "127.0.0.1:%d" % PORT, monitor.user, monitor.password, collectors = collect)
 
 def servers_of(on, key, image, maria, replication, settings, clients, data, databases, acks, iops):
     """The first server and, on the other machines, those that follow it."""

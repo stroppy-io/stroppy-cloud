@@ -9,6 +9,8 @@
   "inputs.database.mysql": "MySQL 8.4",
   "inputs.database.mariadb": "MariaDB 11.4",
   "inputs.database.picodata": "Picodata",
+  "inputs.database.external": "Внешняя, уже работает",
+  "inputs.database.own-image": "Из моего образа",
   "needs.tps": "замер должен дойти до конца",
   "steps.work": "Загрузка, переводы и проверка",
   "ranks.best": "Лучший результат"

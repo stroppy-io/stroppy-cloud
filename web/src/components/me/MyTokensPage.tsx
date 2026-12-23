@@ -3,6 +3,7 @@ import type { ApiToken, TenantRole } from '@api/types'
 import { PageFill } from '@app/Page'
 import { SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
@@ -13,7 +14,6 @@ import { css } from '@emotion/css'
 import { dateTime, type GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
-  Combobox,
   ConfirmModal,
   DateTimePicker,
   Field,

@@ -227,8 +227,9 @@ export function applyDefaults(fields: SchemaField[], value: Values | undefined):
   return { ...defaults(fields), ...(value ?? {}) }
 }
 
-// --- `when` expressions: a CEL subset — `root.a == "x"`, `root.b`, `!root.c`, `&&`, `||`, `!=`, `>`, `<`, parentheses.
-type Tok = { t: 'id' | 'str' | 'num' | 'op' | 'lp' | 'rp'; v: string }
+// --- `when` expressions: a CEL subset — `root.a == "x"`, `root.b`, `!root.c`, `&&`, `||`, `!=`, `>`, `<`, `root.a in ["x", "y"]`, parentheses.
+type Tok = { t: 'id' | 'str' | 'num' | 'op' | 'lp' | 'rp' | 'lb' | 'rb' | 'comma'; v: string }
+const marks: Record<string, Tok['t']> = { '(': 'lp', ')': 'rp', '[': 'lb', ']': 'rb', ',': 'comma' }
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = []
@@ -239,13 +240,9 @@ function tokenize(src: string): Tok[] {
       i++
       continue
     }
-    if (c === '(') {
-      out.push({ t: 'lp', v: c })
-      i++
-      continue
-    }
-    if (c === ')') {
-      out.push({ t: 'rp', v: c })
+    const mark = marks[c]
+    if (mark) {
+      out.push({ t: mark, v: c })
       i++
       continue
     }
@@ -274,7 +271,7 @@ function tokenize(src: string): Tok[] {
     }
     const id = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_.]*/)
     if (id) {
-      out.push({ t: 'id', v: id[0] })
+      out.push({ t: id[0] === 'in' ? 'op' : 'id', v: id[0] })
       i += id[0].length
       continue
     }
@@ -318,6 +315,15 @@ export function evalWhen(expr: string | undefined, root: Values, self: Values = 
       if (peek()?.t === 'rp') next()
       return v
     }
+    if (tk.t === 'lb') {
+      const items: unknown[] = []
+      while (peek() && peek().t !== 'rb') {
+        items.push(or())
+        if (peek()?.t === 'comma') next()
+      }
+      next()
+      return items
+    }
     if (tk.t === 'op' && tk.v === '!') return !primary()
     if (tk.t === 'str') return tk.v
     if (tk.t === 'num') return Number(tk.v)
@@ -330,10 +336,12 @@ export function evalWhen(expr: string | undefined, root: Values, self: Values = 
   }
   const cmp = (): unknown => {
     let l = primary()
-    while (peek()?.t === 'op' && ['==', '!=', '>', '<', '>=', '<='].includes(peek().v)) {
+    while (peek()?.t === 'op' && ['==', '!=', '>', '<', '>=', '<=', 'in'].includes(peek().v)) {
       const op = next().v
       const r = primary()
+      const left = l
       if (op === '==') l = looseEqual(l, r)
+      else if (op === 'in') l = Array.isArray(r) && r.some((one) => looseEqual(left, one))
       else if (op === '!=') l = !looseEqual(l, r)
       else if (op === '>') l = Number(l) > Number(r)
       else if (op === '<') l = Number(l) < Number(r)

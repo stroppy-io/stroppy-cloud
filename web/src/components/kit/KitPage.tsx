@@ -1,4 +1,5 @@
 import type { Schemas } from '@api/types'
+import { Combobox } from '@components/Combobox'
 import { Logo } from '@components/Logo'
 import { Panel } from '@components/Panel'
 import { PackDataWidget } from '@components/pack-pages/PackDataWidget'
@@ -19,7 +20,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Combobox,
   Field,
   Icon,
   Input,

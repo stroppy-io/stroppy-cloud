@@ -2,13 +2,13 @@ import { keys } from '@api/queries/keys'
 import { type Preset, presetMutations, presetQueries } from '@api/queries/presets'
 import { ErrorState } from '@app/ErrorState'
 import { toast } from '@app/Toaster'
+import { Combobox } from '@components/Combobox'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
 import { FormActions } from '@components/FormActions'
 import { ContentSkeleton } from '@components/Skeleton'
 import {
   Box,
   Button,
-  Combobox,
   Field,
   FileDropzone,
   FileDropzoneDefaultChildren,
