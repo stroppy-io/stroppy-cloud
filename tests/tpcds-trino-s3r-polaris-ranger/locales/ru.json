@@ -1,0 +1,12 @@
+{
+  "title": "TPC-DS на Trino поверх Picodata S3R с Polaris с Ranger",
+  "about": "Trino по таблицам Iceberg в Picodata S3R, каталог — Apache Polaris, права проверяет Apache Ranger.",
+  "steps.fill": "Загрузка в хранилище",
+  "steps.gather": "Статистика таблиц",
+  "steps.work": "Запросы",
+  "files.fill_report": "Отчёт о загрузке",
+  "files.work_report": "Отчёт о замере",
+  "sections.results": "Результаты",
+  "needs.power_seconds": "вся последовательность",
+  "ranks.best": "Лучший результат"
+}

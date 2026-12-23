@@ -1,4 +1,11 @@
 {
   "title": "SeaweedFS",
-  "about": "An S3 storage over the disks of a role."
+  "about": "An S3 storage over the disks of a role.",
+  "metrics.weed_requests": "SeaweedFS requests per second by operation",
+  "metrics.weed_errors": "SeaweedFS errors per second",
+  "metrics.weed_latency": "SeaweedFS request time, 99th percentile, seconds",
+  "metrics.weed_bytes": "Bytes per second to and from SeaweedFS",
+  "metrics.weed_volume": "SeaweedFS volume server, 99th percentile, seconds",
+  "metrics.weed_filer": "SeaweedFS file name lookups, 99th percentile, seconds",
+  "metrics.weed_space": "Data kept by SeaweedFS, bytes"
 }

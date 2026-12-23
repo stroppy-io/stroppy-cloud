@@ -1,0 +1,8 @@
+{
+  "title": "Apache Polaris",
+  "about": "Каталог таблиц Iceberg с пользователями и правами.",
+  "metrics.catalog_requests": "Запросы к каталогу в секунду",
+  "metrics.catalog_errors": "Ошибки каталога в секунду",
+  "metrics.catalog_latency": "Среднее время запроса к каталогу, секунды",
+  "metrics.catalog_heap": "Память каталога, байты"
+}

@@ -1,4 +1,11 @@
 {
   "title": "SeaweedFS",
-  "about": "Хранилище S3 на дисках роли."
+  "about": "Хранилище S3 на дисках роли.",
+  "metrics.weed_requests": "Запросы к SeaweedFS в секунду по операциям",
+  "metrics.weed_errors": "Ошибки SeaweedFS в секунду",
+  "metrics.weed_latency": "Время запроса к SeaweedFS, 99-й процентиль, секунды",
+  "metrics.weed_bytes": "Байты в SeaweedFS и из него в секунду",
+  "metrics.weed_volume": "Сервер томов SeaweedFS, 99-й процентиль, секунды",
+  "metrics.weed_filer": "Обращения SeaweedFS к базе имён файлов, 99-й процентиль, секунды",
+  "metrics.weed_space": "Данные в SeaweedFS, байты"
 }

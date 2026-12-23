@@ -97,7 +97,7 @@ func TestPreviewDiskDemand(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			require.Equal(t, []spec.Disk{{Name: "data", GB: tc.wantGB, Type: tc.wantType, Mount: "/data"}}, plan.Machines[0].Disks)
+			require.Equal(t, []spec.Disk{{Name: "data", GB: tc.wantGB, Type: tc.wantType, Mount: "/data", Filesystem: "ext4"}}, plan.Machines[0].Disks)
 		})
 	}
 }

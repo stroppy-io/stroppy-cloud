@@ -1,4 +1,12 @@
 {
   "title": "Trino",
-  "about": "Движок запросов к таблицам Iceberg."
+  "about": "Движок запросов к таблицам Iceberg.",
+  "metrics.trino_running": "Запросы Trino: выполняются и ждут",
+  "metrics.trino_failed": "Запросы Trino с ошибкой за минуту",
+  "metrics.trino_input": "Данные, прочитанные Trino, байты в секунду",
+  "metrics.trino_memory": "Память запросов Trino, байты",
+  "metrics.trino_blocked": "Доля работы Trino в ожидании",
+  "metrics.trino_gc": "Долгие сборки мусора Trino, секунды в секунду",
+  "metrics.trino_s3_reads": "Чтения Trino из хранилища в секунду",
+  "metrics.trino_s3_latency": "Чтение Trino из хранилища, 99-й процентиль"
 }

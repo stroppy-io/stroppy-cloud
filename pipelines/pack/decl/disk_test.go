@@ -49,6 +49,32 @@ func TestDiskNeed(t *testing.T) {
 	}
 }
 
+// A new disk is formatted with ext4 unless the package names xfs.
+func TestDiskFilesystem(t *testing.T) {
+	t.Parallel()
+
+	for src, want := range map[string]string{
+		`d = disk("data", mount = "/data")`:             "ext4",
+		`d = disk("data", mount = "/data", fs = "xfs")`: "xfs",
+	} {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+
+			globals, err := starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "test"}, "x.star", src, predeclared(t))
+			require.NoError(t, err)
+
+			object, ok := builtins.AsObject(globals["d"], abi.TDisk)
+			require.True(t, ok)
+
+			disk, err := of[*abi.DiskDecl](object)
+			require.NoError(t, err)
+			require.Equal(t, want, disk.FS)
+		})
+	}
+
+	require.ErrorContains(t, execErr(t, `d = disk("data", fs = "btrfs")`), "fs")
+}
+
 // A role names no machine: the launch gives it.
 func TestRoleNamesNoMachine(t *testing.T) {
 	t.Parallel()

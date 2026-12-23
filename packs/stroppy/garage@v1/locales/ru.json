@@ -1,4 +1,11 @@
 {
   "title": "Garage",
-  "about": "Хранилище S3 на дисках роли."
+  "about": "Хранилище S3 на дисках роли.",
+  "metrics.garage_requests": "Запросы к Garage в секунду по операциям",
+  "metrics.garage_errors": "Ошибки Garage в секунду",
+  "metrics.garage_latency": "Время запроса к Garage, 99-й процентиль, секунды",
+  "metrics.garage_disk": "Чтение и запись Garage на диски, байты в секунду",
+  "metrics.garage_block_write": "Запись блока Garage, 99-й процентиль, секунды",
+  "metrics.garage_rpc": "Вызовы между узлами Garage, 99-й процентиль, секунды",
+  "metrics.garage_resync": "Блоки Garage, ждущие копирования"
 }

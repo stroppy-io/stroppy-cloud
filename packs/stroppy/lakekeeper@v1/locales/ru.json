@@ -1,4 +1,8 @@
 {
   "title": "Lakekeeper",
-  "about": "Каталог таблиц Iceberg."
+  "about": "Каталог таблиц Iceberg.",
+  "metrics.catalog_requests": "Запросы к каталогу в секунду",
+  "metrics.catalog_errors": "Ошибки каталога в секунду",
+  "metrics.catalog_latency": "Время запроса к каталогу, 99-й процентиль, секунды",
+  "metrics.catalog_pool": "Занятые соединения каталога с базой"
 }

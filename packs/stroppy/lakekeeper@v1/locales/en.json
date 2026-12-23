@@ -1,4 +1,8 @@
 {
   "title": "Lakekeeper",
-  "about": "The catalog of Iceberg tables."
+  "about": "The catalog of Iceberg tables.",
+  "metrics.catalog_requests": "Catalog requests per second",
+  "metrics.catalog_errors": "Catalog errors per second",
+  "metrics.catalog_latency": "Catalog request time, 99th percentile, seconds",
+  "metrics.catalog_pool": "Catalog's database connections in use"
 }

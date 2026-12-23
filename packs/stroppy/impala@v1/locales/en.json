@@ -1,0 +1,13 @@
+{
+  "title": "Apache Impala",
+  "about": "A query engine over Iceberg tables.",
+  "metrics.impala_queries": "Impala queries started per second",
+  "metrics.impala_latency": "Impala query time, 95th percentile, seconds",
+  "metrics.impala_reads": "Data read by Impala, bytes per second",
+  "metrics.impala_running": "Parts of queries running in Impala",
+  "metrics.impala_memory": "Impala's memory, bytes",
+  "metrics.impala_spilled": "Impala queries that went to the disk, per second",
+  "metrics.impala_queue": "Impala queries waiting for a place",
+  "metrics.impala_nodes": "Impala nodes alive",
+  "metrics.impala_gc": "Impala's garbage collection, seconds per second"
+}

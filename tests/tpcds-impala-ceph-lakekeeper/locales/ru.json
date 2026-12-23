@@ -1,0 +1,12 @@
+{
+  "title": "TPC-DS на Impala поверх Ceph RGW с Lakekeeper",
+  "about": "Impala по таблицам Iceberg в Ceph RGW, каталог — Lakekeeper.",
+  "steps.fill": "Загрузка в хранилище",
+  "steps.gather": "Статистика таблиц",
+  "steps.work": "Запросы",
+  "files.fill_report": "Отчёт о загрузке",
+  "files.work_report": "Отчёт о замере",
+  "sections.results": "Результаты",
+  "needs.power_seconds": "вся последовательность",
+  "ranks.best": "Лучший результат"
+}

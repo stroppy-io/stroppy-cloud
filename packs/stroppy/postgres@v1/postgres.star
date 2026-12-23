@@ -19,6 +19,10 @@ SHM_MB = 65536
 login = struct(user = "postgres", password = "stroppy_postgres", database = "postgres")
 replication = struct(user = "replicator", password = "stroppy_replication")
 
+# For a database of a few megabytes, a catalogue or a list of names, on a
+# machine that has other work: the tuning gives a server the whole machine.
+modest = {"shared_buffers": "1GB", "effective_cache_size": "4GB"}
+
 # -- What it offers to a form. A field is asked only by the test that lists
 # it, and brings its words along. --
 fields = struct(version = input.choice("version", ["15", "16", "17", "18"], default = "17", facet = "system"))

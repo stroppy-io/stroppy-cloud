@@ -1,4 +1,11 @@
 {
   "title": "Garage",
-  "about": "An S3 storage over the disks of a role."
+  "about": "An S3 storage over the disks of a role.",
+  "metrics.garage_requests": "Garage requests per second by operation",
+  "metrics.garage_errors": "Garage errors per second",
+  "metrics.garage_latency": "Garage request time, 99th percentile, seconds",
+  "metrics.garage_disk": "Garage disk reads and writes, bytes per second",
+  "metrics.garage_block_write": "Garage block write, 99th percentile, seconds",
+  "metrics.garage_rpc": "Calls between Garage nodes, 99th percentile, seconds",
+  "metrics.garage_resync": "Garage blocks waiting for their copies"
 }

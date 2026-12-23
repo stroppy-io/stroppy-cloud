@@ -1,11 +1,15 @@
 # Ceph with a RADOS gateway on every machine: monitors on three of them, an
 # OSD per disk on a BlueStore file.
 load("@stand", "service")
-load("stroppy/std@v1", "product")
+load("@test", "pick")
+load("stroppy/std@v1", "metrics_relay", "product")
 load("stroppy/s3@v1", "PORT", "access", "bucket_jobs", "in_order")
 
 VERSION = "21.2.0"
 _metrics = 9926
+# The manager keeps the cluster's own numbers (health, pools, placement groups)
+# apart from the daemons' counters.
+_manager, _manager_relay = 9283, 9927
 _fsid = "5b0c2a7e-7d2e-4c55-9e0f-5374726f7079"
 _admin_key = "AgAxtyJrG7MRMCAAWud5eX9ZYsnE1FP3AiWEhHUQrMKCJMwM53LdramBmys="
 _mon_key = "AgAxtyJr5ILEMCAAqu8Ymxa3U/E/THiGdCmRcUU0T5L3qS8INxHBmF4S/cM="
@@ -44,6 +48,10 @@ mkdir -p /etc/ceph /var/run/ceph
   echo "err_to_stderr = true"
   echo "log_file = /dev/null"
   echo "mon_cluster_log_to_stderr = false"
+  # The exporter finds a daemon's process by its pid file.
+  echo 'pid_file = /var/run/ceph/$name.pid'
+  echo "rgw_user_counters_cache = true"
+  echo "rgw_bucket_counters_cache = true"
   echo "[mon]"
   echo "mon_data = /$FIRST/mon"
   echo "[mgr]"
@@ -71,6 +79,7 @@ until timeout 10 ceph -s >/dev/null 2>&1; do sleep 2; done
 if [ "$NODE" = 0 ]; then
   mkdir -p /$FIRST/mgr
   ceph auth get-or-create mgr.x mon 'allow profile mgr' osd 'allow *' mds 'allow *' > /$FIRST/mgr/keyring
+  ceph mgr module enable prometheus --force
   ceph-mgr -f -i x & pids+=($!)
 fi
 
@@ -109,12 +118,35 @@ if [ "$NODE" = 0 ] && ! radosgw-admin user info --uid stand >/dev/null 2>&1; the
   radosgw-admin user create --uid stand --display-name stand --access-key "$ACCESS_KEY" --secret-key "$SECRET_KEY" >/dev/null
 fi
 # The counters of this machine's daemons, read from their sockets.
-ceph-exporter -f --sock-dir /var/run/ceph --addrs 127.0.0.1 --port "$METRICS_PORT" & pids+=($!)
+ceph-exporter -f --sock-dir /var/run/ceph --addrs 127.0.0.1 --port "$METRICS_PORT" --prio-limit 0 --stats-period 10 & pids+=($!)
 touch /tmp/ready
 wait -n "${pids[@]}"
 """
 
-def ceph(on, disks, buckets = [], key = "ceph", erasure = (2, 2), osd_memory_gb = 6):
+def _line(expr, label, value):
+    """An expression as one named line of a panel."""
+    return 'label_replace(%s, "%s", "%s", "", "")' % (expr, label, value)
+
+# What the Metrics tab of a run watches on it.
+metrics = [
+    pick("ceph_requests", expr = " or ".join([_line("sum(rate(ceph_rgw_op_put_obj_ops[1m]))", "op", "put"), _line("sum(rate(ceph_rgw_op_get_obj_ops[1m]))", "op", "get")])),
+    pick("ceph_latency", expr = " or ".join([
+        _line("sum(rate(ceph_rgw_op_%s_obj_lat_sum[1m])) / sum(rate(ceph_rgw_op_%s_obj_lat_count[1m]))" % (op, op), "op", op) for op in ["put", "get"]])),
+    pick("ceph_bytes", expr = " or ".join([_line("sum(rate(ceph_rgw_op_put_obj_bytes[1m]))", "way", "in"), _line("sum(rate(ceph_rgw_op_get_obj_bytes[1m]))", "way", "out")])),
+    pick("ceph_queue", expr = "sum(ceph_rgw_qlen)"),
+    pick("ceph_osd_write", expr = "sum by (ceph_daemon) (rate(ceph_osd_op_w_latency_sum[1m])) / sum by (ceph_daemon) (rate(ceph_osd_op_w_latency_count[1m]))"),
+    pick("ceph_sync", expr = "sum by (ceph_daemon) (rate(ceph_bluestore_kv_sync_lat_sum[1m])) / sum by (ceph_daemon) (rate(ceph_bluestore_kv_sync_lat_count[1m]))"),
+    pick("ceph_health", expr = "max(ceph_health_status)"),
+]
+
+def _osd_memory(m, disks):
+    """The bytes one disk's daemon keeps: what the monitor, the manager, the
+    gateway and the system leave of the machine, shared by the disks. Ceph
+    takes no less than 1 GB."""
+    mib = int((int(m.hardware.ram_gb) * 1024 * 7 // 10 - 2048) / disks)
+    return (mib if mib > 1024 else 1024) << 20
+
+def ceph(on, disks, buckets = [], key = "ceph", erasure = (2, 2)):
     """on: a role. disks: the keys of its disks, each mounted at /<key>.
     erasure: data and coding chunks, each on a machine of its own."""
     if on.count < erasure[0] + erasure[1]:
@@ -127,7 +159,7 @@ def ceph(on, disks, buckets = [], key = "ceph", erasure = (2, 2), osd_memory_gb 
             "DISKS": str(len(disks)), "DISK_KEYS": ",".join(disks), "FIRST": disks[0], "METRICS_PORT": str(_metrics),
             "EC_K": str(erasure[0]), "EC_M": str(erasure[1]),
             # The BlueStore file leaves a twentieth of the disk to the filesystem.
-            "BLOCK_GB": str(int(m.disk(disks[0]).gb) * 19 // 20), "MEMORY_BYTES": str(osd_memory_gb << 30), "ADMIN_KEY": _admin_key, "MON_KEY": _mon_key,
+            "BLOCK_GB": str(int(m.disk(disks[0]).gb) * 19 // 20), "MEMORY_BYTES": str(_osd_memory(m, len(disks))), "ADMIN_KEY": _admin_key, "MON_KEY": _mon_key,
             "ACCESS_KEY": access.key, "SECRET_KEY": access.secret, "PORT": str(PORT),
         }
 
@@ -138,5 +170,6 @@ def ceph(on, disks, buckets = [], key = "ceph", erasure = (2, 2), osd_memory_gb 
     )
     made = bucket_jobs(buckets, on.first(), server)
     # The gateway: 3300 and 6789 are open on the monitors only.
-    return product(server, PORT, protocol = "http", items = made, on = on, access = access, made = made,
+    cluster = metrics_relay(key + "_manager", on.first(), server, ":%d/metrics" % _manager, _manager_relay)
+    return product(server, PORT, protocol = "http", items = made + cluster, on = on, access = access, made = made,
                    cluster = struct(port = PORT, label = "replication and recovery"), healthy = struct(path = "/", port = PORT))

@@ -1,6 +1,7 @@
 # TPC-DS over stroppy: a load into Iceberg and the benchmark sequence. The
 # test takes what it wants of them.
 load("@test", "input", "measure", "rule")
+load("stroppy/iceberg@v1", "address")
 load("stroppy/stroppy@v1", "bounded", "part", "query_seconds", "stroppy")
 
 fields = struct(
@@ -18,24 +19,43 @@ power_seconds = measure("power_seconds", unit = "s", better = "lower")
 throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
 maintenance_seconds = measure("maintenance_seconds", unit = "s", better = "lower")
 
-def load_iceberg(ctx, on, catalog_url, warehouse, s3_url, access, scale, step, workers = 16, file_rows = 2000000):
-    """The 24 tables as Parquet into the storage, committed to the catalog.
-    file_rows: the rows of one file. stroppy's own 65536 make files of a few
+TABLES = [
+    "call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer", "customer_address", "customer_demographics", "date_dim",
+    "household_demographics", "income_band", "inventory", "item", "promotion", "reason", "ship_mode", "store", "store_returns", "store_sales",
+    "time_dim", "warehouse", "web_page", "web_returns", "web_sales", "web_site",
+]
+
+def statistics(command):
+    """What gathers statistics of every table, name -> SQL: the planner of an
+    engine over Iceberg knows only the sizes of the files without them."""
+    return {table: "%s %s" % (command, table) for table in TABLES}
+
+def load_iceberg(ctx, on, warehouse, host, s3_url, access, scale, step, workers = 16, file_rows = 2000000):
+    """The 24 tables as Parquet into the storage, committed to the catalog of
+    `warehouse` at `host`. A catalog that asks for a credential has to be at
+    127.0.0.1: stroppy sends none over a network without TLS. file_rows: the rows of one file. stroppy's own 65536 make files of a few
     megabytes, and an engine then waits for requests, not for data. Answers
     struct(report, values)."""
-    report = stroppy(ctx, on, "tpcds/s3", ["--catalog-uri", catalog_url, "--warehouse", warehouse, "--s3-endpoint", s3_url,
-                                          "--scale-factor", str(scale), "--load-workers", str(workers), "--file-rows", str(file_rows)], step, env = access.env)
+    rights = ["--catalog-credential", warehouse.credential] if warehouse.credential else []
+    if warehouse.scope:
+        rights += ["--catalog-scope", warehouse.scope]
+    report = stroppy(ctx, on, "tpcds/s3", ["--catalog-uri", address(host, warehouse), "--warehouse", warehouse.location, "--catalog-warehouse", warehouse.name] + rights + [
+        "--s3-endpoint", s3_url, "--scale-factor", str(scale), "--load-workers", str(workers), "--file-rows", str(file_rows)], step, env = access.env)
     data = part(report, "tpcds.s3_load")
     return struct(report = report, values = {write_seconds: data["write_seconds"], loaded_bytes: data["total_bytes"]} if data else {})
 
-def sequence(ctx, on, url, client, scale, streams, query_timeout, step):
-    """Power, throughput, maintenance, throughput, maintenance on data that
-    is there. Answers struct(report, values)."""
-    report = stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1"] + bounded(query_timeout), step, client, url)
-    data = part(report, "tpcds.benchmark")
-    return struct(report = report, values = {
-        power_seconds: data["t_pt"] * 3600.0, throughput_seconds: data["t_tt"] * 3600.0, maintenance_seconds: data["t_dm"] * 3600.0,
-    } if data else {})
+def _mode(whole, streams):
+    return ["--benchmark=true", "--streams", str(streams), "--refresh-set", "1"] if whole else ["--mode", "queries"]
+
+def attach(ctx, on, url, client, scale, whole, steps, step):
+    """The first steps of on_loaded(...) alone, for an engine that has to know
+    its tables before their statistics are gathered."""
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _mode(whole, 4), step, client, url, steps = steps, name = "attach")
+
+def on_loaded(ctx, on, url, client, scale, streams, whole, query_timeout, step, skip = [], env = {}):
+    """On data that is there: power, throughput, maintenance, throughput,
+    maintenance when whole, every query once without it."""
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _mode(whole, streams) + bounded(query_timeout), step, client, url, skip = skip, env = env)
 
 def benchmark(ctx, on, url, client, scale, streams, query_timeout, step, dialect = None, workers = 16):
     """In a database that keeps its own tables: the load and the sequence, one
@@ -51,7 +71,7 @@ def one_pass(ctx, on, url, client, scale, query_timeout, step, dialect = None, w
                    client, url, workers)
 
 def values(report):
-    """What benchmark(...) or one_pass(...) yields."""
+    """What benchmark(...), one_pass(...) or on_loaded(...) yields."""
     data = part(report, "tpcds.benchmark")
     if data == None:
         spent = query_seconds(report, "tpcds_query_")

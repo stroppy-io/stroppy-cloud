@@ -1,4 +1,11 @@
 {
   "title": "Ceph RGW",
-  "about": "Кластер Ceph со шлюзом S3."
+  "about": "Кластер Ceph со шлюзом S3.",
+  "metrics.ceph_requests": "Чтения и записи через шлюз Ceph в секунду",
+  "metrics.ceph_latency": "Среднее время запроса к шлюзу Ceph, секунды",
+  "metrics.ceph_bytes": "Байты в Ceph и из него в секунду",
+  "metrics.ceph_queue": "Очередь запросов на шлюзах Ceph",
+  "metrics.ceph_osd_write": "Среднее время записи на OSD Ceph, секунды",
+  "metrics.ceph_sync": "Среднее время синхронизации метаданных BlueStore, секунды",
+  "metrics.ceph_health": "Состояние Ceph: 0 — в порядке, 1 — предупреждение, 2 — ошибка"
 }

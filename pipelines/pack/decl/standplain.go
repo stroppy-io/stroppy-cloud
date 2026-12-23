@@ -157,7 +157,7 @@ func resourcesPlain(resources []*abi.Resource) []any {
 func disksJSON(disks []*abi.DiskDecl) []any {
 	out := make([]any, 0, len(disks))
 	for _, disk := range disks {
-		row := map[string]any{argKey: disk.Key, "cls": disk.Cls, fieldMount: disk.Mount}
+		row := map[string]any{argKey: disk.Key, "cls": disk.Cls, fieldMount: disk.Mount, "fs": disk.FS}
 		if !builtins.IsNone(disk.Need) {
 			row["need"] = Plain(disk.Need)
 		}

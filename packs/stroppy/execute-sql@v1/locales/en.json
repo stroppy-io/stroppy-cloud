@@ -2,5 +2,6 @@
   "title": "Your own SQL",
   "about": "Runs the given SQL over and over.",
   "inputs.sql": "SQL",
-  "hints.sql": "A line `--= name` starts a query of its own."
+  "hints.sql": "A line `--= name` starts a query of its own.",
+  "failures.statement_failed": "{count} statements of “{what}” failed; the log of the step has them."
 }

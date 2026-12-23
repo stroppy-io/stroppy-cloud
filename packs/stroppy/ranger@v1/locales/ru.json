@@ -1,4 +1,7 @@
 {
   "title": "Apache Ranger",
-  "about": "Права доступа для Trino."
+  "about": "Права доступа к таблицам.",
+  "metrics.ranger_requests": "Соединения с Ranger",
+  "metrics.ranger_threads": "Занятые потоки Ranger",
+  "metrics.ranger_memory": "Память Ranger, байты"
 }

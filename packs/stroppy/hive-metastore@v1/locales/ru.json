@@ -1,0 +1,7 @@
+{
+  "title": "Hive Metastore",
+  "about": "Где Impala хранит имена своих таблиц.",
+  "metrics.hms_calls": "Вызовы Hive Metastore в секунду",
+  "metrics.hms_get_table": "Чтение таблицы в Hive Metastore, 99-й процентиль, мс",
+  "metrics.hms_heap": "Память Hive Metastore, байты"
+}

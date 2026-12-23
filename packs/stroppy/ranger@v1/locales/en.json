@@ -1,4 +1,7 @@
 {
   "title": "Apache Ranger",
-  "about": "Access rights for Trino."
+  "about": "Who may do what with the tables.",
+  "metrics.ranger_requests": "Connections to Ranger",
+  "metrics.ranger_threads": "Ranger's busy threads",
+  "metrics.ranger_memory": "Ranger's memory, bytes"
 }

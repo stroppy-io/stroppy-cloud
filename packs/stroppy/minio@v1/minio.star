@@ -1,11 +1,28 @@
 # MinIO: one erasure set over every disk it is given. Its images have not
 # been published since October 2025: ours is built from the release tag.
 load("@stand", "service")
+load("@test", "pick")
 load("stroppy/std@v1", "product")
 load("stroppy/s3@v1", "PORT", "access", "bucket_jobs", "in_order")
 
 VERSION = "2025-10-15"
 _image = "registry.stroppy.io/stroppy-io/minio:RELEASE.2025-10-15T17-29-55Z@sha256:ff70d257555023ee3932c0f3dbba9de01a1830a9d93f95082dc4c7ff116c44a5"
+
+def _line(expr, label, value):
+    """An expression as one named line of a panel."""
+    return 'label_replace(%s, "%s", "%s", "", "")' % (expr, label, value)
+
+# What the Metrics tab of a run watches on it.
+metrics = [
+    pick("minio_requests", expr = "sum by (name) (rate(minio_api_requests_total[1m]))"),
+    pick("minio_errors", expr = "sum by (name) (rate(minio_api_requests_errors_total[1m]))"),
+    pick("minio_ttfb", expr = "histogram_quantile(0.99, sum by (le, name) (rate(minio_api_requests_ttfb_seconds_distribution[1m])))"),
+    pick("minio_bytes", expr = " or ".join([_line("sum(rate(minio_api_requests_traffic_received_bytes[1m]))", "way", "in"),
+                                            _line("sum(rate(minio_api_requests_traffic_sent_bytes[1m]))", "way", "out")])),
+    pick("minio_waiting", expr = 'sum by ("graphene.agent") (minio_api_requests_waiting_total)'),
+    pick("minio_drive", expr = 'max by ("graphene.agent", drive) (minio_system_drive_api_latency_micros)'),
+    pick("minio_space", expr = 'sum by ("graphene.agent") (minio_system_drive_used_bytes)'),
+]
 
 def minio(on, disks, buckets = [], key = "minio", parity = None):
     """on: a role. disks: the keys of its disks, each mounted at /<key>.
@@ -19,8 +36,7 @@ def minio(on, disks, buckets = [], key = "minio", parity = None):
                "MINIO_STORAGE_CLASS_STANDARD": "EC:%d" % (parity if parity != None else len(disks))},
         mounts = {"/" + d: d + "/minio" for d in disks},
         ready = ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:%d/minio/health/live" % PORT],
-        # The machine's own numbers: the cluster's would come once from each machine.
-        scrape = ":%d/minio/v2/metrics/node" % PORT,
+        scrape = ":%d/minio/metrics/v3" % PORT,
     )
     made = bucket_jobs(buckets, on.first(), server)
     return product(server, PORT, protocol = "http", items = made, on = on, access = access, made = made,

@@ -1,4 +1,11 @@
 {
   "title": "Picodata S3R",
-  "about": "An S3 storage by Picodata."
+  "about": "An S3 storage by Picodata.",
+  "metrics.s3r_requests": "S3R requests per second by operation",
+  "metrics.s3r_latency": "S3R request time, 99th percentile, seconds",
+  "metrics.s3r_bytes": "Bytes per second to and from S3R",
+  "metrics.s3r_running": "Requests running in S3R",
+  "metrics.s3r_disk": "Time S3R's disks are busy, seconds per second",
+  "metrics.s3r_rejected": "Requests S3R refused per second",
+  "metrics.s3r_degraded": "S3R groups that miss a fragment"
 }

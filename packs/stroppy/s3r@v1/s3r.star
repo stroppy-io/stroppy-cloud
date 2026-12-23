@@ -1,5 +1,6 @@
 # Picodata S3R: one cluster over the machines and the disks it is given.
 load("@stand", "host", "service")
+load("@test", "pick")
 load("stroppy/std@v1", "product")
 load("stroppy/s3@v1", "PORT", "access", "bucket_jobs", "in_order")
 
@@ -42,6 +43,17 @@ def _init(disks, capacity_gib, data, parity):
         'GRANT "s3r_superuser" TO "admin";', plugin + " ENABLE;",
         plugin + ' SET s3r_api.credentials = \'[{"access_key":"%s","secret_key":"%s","pico_user":"admin"}]\';' % (access.key, access.secret), "",
     ])
+
+# What the Metrics tab of a run watches on it.
+metrics = [
+    pick("s3r_requests", expr = "sum by (op) (rate(s3r_requests_total[1m]))"),
+    pick("s3r_latency", expr = "histogram_quantile(0.99, sum by (le, op) (rate(s3r_request_duration_seconds_bucket[1m])))"),
+    pick("s3r_bytes", expr = "sum by (direction) (rate(s3r_request_bytes_total[1m]))"),
+    pick("s3r_running", expr = "sum(s3r_requests_in_flight)"),
+    pick("s3r_disk", expr = 'sum by ("graphene.agent", disk) (rate(s3r_disk_io_time_seconds_total[1m]))'),
+    pick("s3r_rejected", expr = "sum(rate(s3r_admission_rejected_total[1m]))"),
+    pick("s3r_degraded", expr = "max(s3r_pg_degraded)"),
+]
 
 def s3r(on, disks, buckets = [], key = "s3r", erasure = (2, 2)):
     """on: a role. disks: the keys of its disks, each mounted at /<key>.

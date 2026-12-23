@@ -282,7 +282,9 @@ that come with it, and a link to every product it was given. It also offers
 | `etcd`, `haproxy`, `proxysql`, `maxscale`, `pgbouncer` | what stands around a database |
 | `s3` | what every storage shares: keys, the port, buckets |
 | `minio`, `garage`, `seaweedfs`, `ceph`, `s3r` | object storage |
-| `lakekeeper`, `ranger`, `trino` | the lakehouse |
+| `iceberg` | what every Iceberg catalog is to an engine and to the loader: where the tables lie, the address, the credential |
+| `lakekeeper`, `polaris`, `ranger` | catalogs of Iceberg tables, and who may do what with them; SeaweedFS keeps a catalog of its own |
+| `trino`, `impala`, `hive-metastore` | engines over those tables, and where Impala keeps their names |
 | `stroppy` | the load generator: runs a script, reads its report, shows its progress |
 | `tpcb`, `tpcc`, `tpch`, `tpcds`, `banking`, `baseline`, `simple`, `execute-sql` | loads over `stroppy` |
 
@@ -293,7 +295,8 @@ package's own file, beside it. The tuning of the engines is described in
 A shipped test is one database in one topology under one load, and its name
 says so: `<load>-<database>[-<topology>][-<proxy>]` — `tpcc-postgres`,
 `tpcb-mysql-group-proxysql`, `tpcds-patroni-pgbouncer`,
-`tpch-ydb-block`. What does not change the drawing is an input: the version,
+`tpch-ydb-block`. Over object storage the name is the engine, the storage and
+the catalog: `tpcds-trino-minio-polaris-ranger`. What does not change the drawing is an input: the version,
 the sizes, how many replicas a commit waits for, how many nodes a cluster
 has. A database stroppy cannot run a load on has no such test. The drawing of
 the stand is made of what the test's code raises, by the platform, the same
@@ -823,8 +826,8 @@ budget, not the physical allocation.
 After the new machine's agent connects, the platform prepares only its
 new secondary disks with a `mount` path, before calibration or deploy.
 It uses the attachment's device name, never a positional device path.
-The script formats only a blank device, mounts it as ext4 and refuses
-unexpected signatures. Raw disks and disks of brought or reused machines
+The script formats only a blank device (`disk(..., fs = "xfs")`, ext4
+without it), mounts it and refuses unexpected signatures. Raw disks and disks of brought or reused machines
 are not prepared. A preparation failure stops the run before deploy.
 
 Tables: `pack_packages`, `pack_releases` (manifest, the test, files by

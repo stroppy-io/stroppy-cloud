@@ -549,6 +549,7 @@ func Modules() []*Module {
 								"none, and the least size the launch may give. None: the launch has to size it."),
 						opt("cls", typ.str, "None", "Provider disk class; the profile's default when None."),
 						opt("mount", typ.str, "None", "Mount point on the machine."),
+						opt("fs", Enum("ext4", "xfs"), "\"ext4\"", "What a new disk with a mount point is formatted with."),
 					},
 					Result: Ref(TDisk), Doc: "A disk of a role's machines.",
 				},

@@ -1,0 +1,111 @@
+# Impala: one cluster over every machine of a role. The first machine takes
+# the queries and also keeps the cluster's state and its catalogue; every
+# machine works. Its catalog, its storage and its metastore are handed to it.
+load("@stand", "service")
+load("@test", "pick")
+load("stroppy/hive-metastore@v1", "site")
+load("stroppy/iceberg@v1", "address_of")
+load("stroppy/s3@v1", "hadoop_xml", "s3a_site")
+load("stroppy/std@v1", "product", "to")
+
+VERSION = "4.5.3"
+PORT = 21050
+# The database of the benchmark, and the name stroppy calls the catalog by.
+DATABASE = "tpcds_iceberg"
+_catalog = "tpcds_rest"
+# One image holds every daemon.
+_image = "apache/impala:" + VERSION + "-impalad_coord_exec"
+_conf, _bin = "/opt/impala/conf/", "/opt/impala/bin/"
+_entry = [_bin + "daemon_entrypoint.sh"]
+_web, _state_web, _catalog_web = 25000, 25010, 25020
+_peers, _state, _catalog_port, _state_reader, _catalog_reader = 27000, 24000, 26000, 23000, 23020
+
+client = struct(driver = "impala", pool = None, options = {})
+
+# What the Metrics tab of a run watches on it.
+metrics = [
+    pick("impala_queries", expr = 'sum by ("graphene.agent") (rate(impala_server_num_queries[1m]))'),
+    pick("impala_latency", expr = 'max(impala_server_query_durations_ms{quantile="0.95"})'),
+    pick("impala_reads", expr = 'sum by ("graphene.agent") (rate(impala_server_io_mgr_bytes_read[1m]))'),
+    pick("impala_running", expr = 'sum by ("graphene.agent") (impala_server_num_fragments_in_flight)'),
+    pick("impala_memory", expr = 'sum by ("graphene.agent") (impala_memory_rss)'),
+    pick("impala_spilled", expr = "sum(rate(impala_server_num_queries_spilled[5m]))"),
+    pick("impala_queue", expr = "sum(impala_admission_controller_local_num_queued_default_pool)"),
+    pick("impala_nodes", expr = "max(impala_statestore_live_backends)"),
+    pick("impala_gc", expr = 'sum by ("graphene.agent") (rate(impala_jvm_gc_time_millis[1m]))'),
+]
+
+def _healthy(port):
+    """A daemon answers 200 once it has joined the cluster."""
+    return ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/%d; printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3; grep -q ' 200 ' <&3" % port]
+
+def _least(a, b):
+    return a if a < b else b
+
+def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "impala", catalog_heap_gb = 2, scratch_gb = 15):
+    """s3: the storage as every machine of `on` sees it, a product on each of
+    them. metastore: a hive-metastore. bucket: where the tables of its own
+    lie. beside_gb: the memory of a machine that everything else on the first
+    one takes, Impala's own catalogue and state too; every node leaves as much,
+    for a query is spread evenly. scratch_gb: how much of the system disk big
+    sorts and joins may take."""
+    first = on.first()
+
+    def files(m):
+        rest = {
+            "type": "rest", "uri": address_of(catalog), "warehouse": catalog.warehouse.name, "io-impl": "org.apache.iceberg.aws.s3.S3FileIO",
+            "s3.endpoint": "http://127.0.0.1:%d" % s3.port, "s3.path-style-access": "true", "s3.region": access.region,
+        }
+        for name, value in [("credential", catalog.warehouse.credential), ("scope", catalog.warehouse.scope)]:
+            if value:
+                rest[name] = value
+        return {
+            _conf + "core-site.xml": hadoop_xml(s3a_site(s3.port)),
+            _conf + "hive-site.xml": hadoop_xml(dict(site(metastore.service.on(metastore.on).ip, bucket),
+                                                     **{"iceberg.catalog.%s.%s" % (_catalog, name): value for name, value in rest.items()})),
+        }
+
+    def daemon(name, flags):
+        """The image's own command names hosts of its Compose file: ours names machines."""
+        return [_bin + name, "-log_dir=/opt/impala/logs", "-redirect_stdout_stderr=false", "-logtostderr", "-v=1"] + flags
+
+    def env(heap_gb):
+        return dict(access.env, JAVA_TOOL_OPTIONS = "-Xmx%dg" % heap_gb, HADOOP_CONF_DIR = _conf.removesuffix("/"))
+
+    def work(m):
+        # A Java heap for the planner, inside the limit; parts of one query on
+        # half of the threads, which is the machine's physical cores.
+        return daemon("impalad", [
+            "-hostname=" + m.ip, "-state_store_host=%s" % state.on(first).ip, "-catalog_service_host=%s" % names.on(first).ip,
+            "-is_coordinator=%s" % ("true" if m.ip == state.on(first).ip else "false"), "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
+            "-mem_limit=%dgb" % ((int(m.hardware.ram_gb) - beside_gb) * 9 // 10), "-scratch_dirs=/tmp:%dG" % scratch_gb, "-mt_dop_auto_fallback=true",
+            "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % _least(32, int(m.hardware.cpu) // 2),
+        ])
+
+    state = service(
+        key + "_statestore", on = first, image = _image, entrypoint = _entry, cmd = lambda m: daemon("statestored", ["-hostname=" + m.ip]), ports = [_state, _state_web],
+        restart = "always", ready = _healthy(_state_web), scrape = ":%d/metrics_prometheus" % _state_web,
+    )
+    names = service(
+        key + "_catalog", on = first, image = _image, entrypoint = _entry, ports = [_catalog_port, _catalog_web, _catalog_reader], restart = "always",
+        cmd = lambda m: daemon("catalogd", [
+            "-hostname=" + m.ip, "-state_store_host=" + m.ip, "-catalog_topic_mode=minimal", "-hms_event_polling_interval_s=1",
+            "-invalidate_tables_on_memory_pressure=true", "-invalidate_tables_timeout_s=999999"]),
+        after = [state, metastore.service, catalog.ready], env = env(catalog_heap_gb), files = files, ready = _healthy(_catalog_web),
+        scrape = ":%d/metrics_prometheus" % _catalog_web,
+    )
+    server = service(
+        key, on = on, image = _image, entrypoint = _entry, cmd = work, ports = [PORT, _peers, _web, _state_reader], restart = "always", ulimits = {"nofile": 1048576},
+        after = [names, catalog.service], env = lambda m: env(_least(16, int(m.hardware.ram_gb) // 8)), files = files, ready = _healthy(_web),
+        scrape = ":%d/metrics_prometheus" % _web,
+    )
+    seen = to(catalog, label = "table metadata", local = catalog.local)
+    keeper = product(state, _state)
+    memory = product(names, _catalog_port, talks = [to(keeper, label = "cluster state", local = True), to(metastore, label = "table names", local = True), seen])
+    return product(
+        server, PORT, items = keeper.items + memory.items, on = on, cluster = struct(port = _peers, label = "exchange"),
+        talks = [to(keeper, label = "cluster state"), to(memory, label = "table definitions"), seen, to(s3, label = "data", local = True)],
+    )
+
+def url(host, database = DATABASE):
+    return "impala://%s:%d/%s?auth=NOSASL" % (host, PORT, database)

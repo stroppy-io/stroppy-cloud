@@ -1,5 +1,5 @@
 # Ranger's own files: the image's install.properties with the database on
-# this machine and no audit store, and the script that makes Trino's service.
+# this machine and no audit store, and the script that makes a product's service.
 install = """PYTHON_COMMAND_INVOKER=python3
 RANGER_ADMIN_LOG_DIR=/var/log/ranger
 RANGER_PID_DIR_PATH=/var/run/ranger
@@ -60,13 +60,13 @@ audit_jaas_client_option_serviceName=
 audit_jaas_client_option_keyTab=
 audit_jaas_client_option_principal=
 """
-services = """# The stand's Trino service in Ranger and the one policy the benchmark needs:
-# its user may do everything on every catalog, schema, table and column.
+services = """# The service a product downloads its policies from. Ranger gives a new one
+# the policies that let its user do everything.
 import time
 from apache_ranger.client.ranger_client import RangerClient
 from apache_ranger.model.ranger_service import RangerService
-from apache_ranger.model.ranger_policy import RangerPolicy, RangerPolicyItem, RangerPolicyItemAccess, RangerPolicyResource
 
+name, kind, user = %s
 client = RangerClient("http://127.0.0.1:6080", ("admin", "rangerR0cks!"))
 for _ in range(60):
     try:
@@ -74,10 +74,7 @@ for _ in range(60):
         break
     except Exception:
         time.sleep(5)
-if client.get_service("stroppy_trino") is None:
-    client.create_service(RangerService({"name": "stroppy_trino", "type": "trino",
-                                         "configs": {"username": "stroppy", "password": "stroppy",
-                                                     "jdbc.driverClassName": "io.trino.jdbc.TrinoDriver",
-                                                     "jdbc.url": "jdbc:trino://127.0.0.1:8080"}}))
+if client.get_service(name) is None:
+    client.create_service(RangerService({"name": name, "type": kind, "configs": {"username": user, "password": user}}))
 print("services", [s.name for s in client.find_services()])
 """

@@ -1,5 +1,6 @@
 # Garage: whole copies of every object, each on a machine of its own.
 load("@stand", "job", "service")
+load("@test", "pick")
 load("stroppy/std@v1", "product")
 load("stroppy/s3@v1", "PORT", "access", "bucket_jobs", "in_order")
 
@@ -11,6 +12,10 @@ _admin_token = "stroppy-stand-admin"
 def _config(ip, disks, gb, copies):
     return "\n".join([
         'metadata_dir = "/meta"', "data_dir = [ %s ]" % ", ".join(['{ path = "/%s", capacity = "%dG" }' % (d, gb) for d in disks]),
+        # Parquet is compressed already, and an engine writes it in parts of tens of
+        # megabytes: the default 1 MiB block makes a file of thousands of pieces.
+        # Flushed as the other storages flush: an answered write is on the disk.
+        'block_size = "8MiB"', 'compression_level = "none"', "metadata_fsync = true", "data_fsync = true",
         'db_engine = "lmdb"', "replication_factor = %d" % copies, 'rpc_bind_addr = "[::]:%d"' % _rpc, 'rpc_public_addr = "%s:%d"' % (ip, _rpc),
         'rpc_secret = "%s"' % _rpc_secret, "[s3_api]", 's3_region = "%s"' % access.region, 'api_bind_addr = "[::]:%d"' % PORT,
         "[admin]", 'api_bind_addr = "[::]:%d"' % _admin, 'admin_token = "%s"' % _admin_token, "",
@@ -67,6 +72,21 @@ for _ in range(150):
     time.sleep(2)
 raise SystemExit(f"garage is not healthy: {health}")
 """
+
+def _line(expr, label, value):
+    """An expression as one named line of a panel."""
+    return 'label_replace(%s, "%s", "%s", "", "")' % (expr, label, value)
+
+# What the Metrics tab of a run watches on it.
+metrics = [
+    pick("garage_requests", expr = "sum by (api_endpoint) (rate(api_s3_request_counter[1m]))"),
+    pick("garage_errors", expr = "sum by (api_endpoint, status_code) (rate(api_s3_error_counter[1m]))"),
+    pick("garage_latency", expr = "histogram_quantile(0.99, sum by (le, api_endpoint) (rate(api_s3_request_duration_bucket[1m])))"),
+    pick("garage_disk", expr = " or ".join([_line("sum(rate(block_bytes_read[1m]))", "way", "read"), _line("sum(rate(block_bytes_written[1m]))", "way", "written")])),
+    pick("garage_block_write", expr = "histogram_quantile(0.99, sum by (le) (rate(block_write_duration_bucket[1m])))"),
+    pick("garage_rpc", expr = "histogram_quantile(0.99, sum by (le, rpc_endpoint) (rate(rpc_duration_bucket[1m])))"),
+    pick("garage_resync", expr = "sum(block_resync_queue_length)"),
+]
 
 def garage(on, disks, buckets = [], key = "garage", copies = 3):
     """on: a role. disks: the keys of its disks, each mounted at /<key>."""

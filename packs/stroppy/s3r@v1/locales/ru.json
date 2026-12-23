@@ -1,4 +1,11 @@
 {
   "title": "Picodata S3R",
-  "about": "Хранилище S3 от Picodata."
+  "about": "Хранилище S3 от Picodata.",
+  "metrics.s3r_requests": "Запросы к S3R в секунду по операциям",
+  "metrics.s3r_latency": "Время запроса к S3R, 99-й процентиль, секунды",
+  "metrics.s3r_bytes": "Байты в S3R и из него в секунду",
+  "metrics.s3r_running": "Запросы, выполняемые в S3R",
+  "metrics.s3r_disk": "Время занятости дисков S3R, секунды в секунду",
+  "metrics.s3r_rejected": "Запросы, отклонённые S3R, в секунду",
+  "metrics.s3r_degraded": "Группы S3R без части фрагментов"
 }

@@ -1,0 +1,12 @@
+{
+  "title": "TPC-DS on Impala over SeaweedFS with Polaris with Ranger",
+  "about": "Impala over Iceberg tables in SeaweedFS, the catalog is Apache Polaris, and Apache Ranger decides who may do what.",
+  "steps.fill": "Load into the storage",
+  "steps.gather": "Table statistics",
+  "steps.work": "Queries",
+  "files.fill_report": "Load report",
+  "files.work_report": "Benchmark report",
+  "sections.results": "Results",
+  "needs.power_seconds": "the whole sequence",
+  "ranks.best": "Best result"
+}

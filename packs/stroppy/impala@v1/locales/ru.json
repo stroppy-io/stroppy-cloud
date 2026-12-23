@@ -1,0 +1,13 @@
+{
+  "title": "Apache Impala",
+  "about": "Движок запросов к таблицам Iceberg.",
+  "metrics.impala_queries": "Запросы Impala в секунду",
+  "metrics.impala_latency": "Время запроса Impala, 95-й процентиль, секунды",
+  "metrics.impala_reads": "Данные, прочитанные Impala, байты в секунду",
+  "metrics.impala_running": "Части запросов, выполняемые в Impala",
+  "metrics.impala_memory": "Память Impala, байты",
+  "metrics.impala_spilled": "Запросы Impala, которым не хватило памяти, в секунду",
+  "metrics.impala_queue": "Запросы Impala в очереди",
+  "metrics.impala_nodes": "Живые узлы Impala",
+  "metrics.impala_gc": "Сборка мусора Impala, секунды в секунду"
+}

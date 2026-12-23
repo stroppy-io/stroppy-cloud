@@ -29,6 +29,7 @@
       "disks": [
         {
           "cls": "",
+          "fs": "ext4",
           "key": "data",
           "mount": "/data",
           "need": 100

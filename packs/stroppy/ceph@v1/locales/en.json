@@ -1,4 +1,11 @@
 {
   "title": "Ceph RGW",
-  "about": "A Ceph cluster with its S3 gateway."
+  "about": "A Ceph cluster with its S3 gateway.",
+  "metrics.ceph_requests": "Ceph gateway reads and writes per second",
+  "metrics.ceph_latency": "Ceph gateway request time, average, seconds",
+  "metrics.ceph_bytes": "Bytes per second to and from Ceph",
+  "metrics.ceph_queue": "Requests queued at the Ceph gateways",
+  "metrics.ceph_osd_write": "Write on a Ceph disk daemon, average, seconds",
+  "metrics.ceph_sync": "BlueStore metadata sync, average, seconds",
+  "metrics.ceph_health": "Ceph health: 0 is fine, 1 a warning, 2 an error"
 }

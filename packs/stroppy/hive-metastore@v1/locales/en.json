@@ -1,0 +1,7 @@
+{
+  "title": "Hive Metastore",
+  "about": "Where Impala keeps the names of its tables.",
+  "metrics.hms_calls": "Calls to Hive Metastore per second",
+  "metrics.hms_get_table": "Hive Metastore table lookup, 99th percentile, ms",
+  "metrics.hms_heap": "Hive Metastore's memory, bytes"
+}

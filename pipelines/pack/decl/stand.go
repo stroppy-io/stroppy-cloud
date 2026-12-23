@@ -159,6 +159,8 @@ func diskBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		disk.Mount = s
 	}
 
+	disk.FS, _ = starlark.AsString(args["fs"])
+
 	return obj(abi.TDisk, disk.Key, args, disk, thread), nil
 }
 

@@ -1,4 +1,11 @@
 {
   "title": "MinIO",
-  "about": "An S3 storage over the disks of a role."
+  "about": "An S3 storage over the disks of a role.",
+  "metrics.minio_requests": "MinIO requests per second by operation",
+  "metrics.minio_errors": "MinIO errors per second by operation",
+  "metrics.minio_ttfb": "MinIO time to first byte, 99th percentile, seconds",
+  "metrics.minio_bytes": "Bytes per second to and from MinIO",
+  "metrics.minio_waiting": "Requests waiting in MinIO",
+  "metrics.minio_drive": "MinIO disk latency, microseconds",
+  "metrics.minio_space": "Space taken by MinIO, bytes"
 }

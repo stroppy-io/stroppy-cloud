@@ -518,6 +518,8 @@ type DiskDecl struct {
 	Need  starlark.Value
 	Cls   string
 	Mount string
+	// FS is the filesystem a new disk with a mount point is formatted with.
+	FS string
 }
 
 // Selector picks machines of a role: all, the first, the rest, or one index.

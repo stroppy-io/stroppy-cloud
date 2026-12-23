@@ -368,7 +368,7 @@ func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
 			return spec.Machine{}, fmt.Errorf("machine %q disk %q: %w", machine.Name, disk.Key, err)
 		}
 
-		disks = append(disks, spec.Disk{Name: disk.Key, GB: gb, Type: kinds[index], Mount: disk.Mount})
+		disks = append(disks, spec.Disk{Name: disk.Key, GB: gb, Type: kinds[index], Mount: disk.Mount, Filesystem: disk.FS})
 	}
 
 	zone := input.Machines.Zone

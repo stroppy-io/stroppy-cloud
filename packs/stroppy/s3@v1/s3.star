@@ -17,6 +17,31 @@ def bucket_jobs(names, on, after):
                 cmd = ["-fsS", "--max-time", "30", "--retry", "60", "--retry-delay", "2", "--retry-all-errors", "--aws-sigv4", "aws:amz:%s:s3" % _region,
                        "--user", _key + ":" + _secret, "-X", "PUT", "http://127.0.0.1:%d/%s" % (PORT, name)]) for name in names]
 
+def table_bucket_jobs(names, on, after):
+    """The same for buckets that keep Iceberg tables: the S3 Tables API."""
+    return [job("table_bucket_" + name, on = on, after = [after], image = "curlimages/curl:8.23.0", security_opt = ["no-new-privileges"],
+                cmd = ["-fsS", "--max-time", "30", "--retry", "60", "--retry-delay", "2", "--retry-all-errors", "--aws-sigv4", "aws:amz:%s:s3tables" % _region,
+                       "--user", _key + ":" + _secret, "-H", "Content-Type: application/json", "-X", "PUT", "--data", json.encode({"name": name}),
+                       "http://127.0.0.1:%d/buckets" % PORT]) for name in names]
+
+def hadoop_xml(values):
+    """A configuration of the Hadoop family, name -> value."""
+    return "\n".join(['<?xml version="1.0" encoding="UTF-8"?>', "<configuration>"] +
+                     ["  <property><name>%s</name><value>%s</value></property>" % kv for kv in values.items()] + ["</configuration>", ""])
+
+def s3a_site(port):
+    """How Hadoop's S3 client reaches the storage at a port of its own machine."""
+    out = {}
+    for scheme in ["s3a", "s3"]:
+        out.update({
+            "fs.%s.impl" % scheme: "org.apache.hadoop.fs.s3a.S3AFileSystem", "fs.AbstractFileSystem.%s.impl" % scheme: "org.apache.hadoop.fs.s3a.S3A",
+            "fs.%s.endpoint" % scheme: "http://127.0.0.1:%d" % port, "fs.%s.path.style.access" % scheme: "true",
+            "fs.%s.connection.ssl.enabled" % scheme: "false", "fs.%s.access.key" % scheme: _key, "fs.%s.secret.key" % scheme: _secret,
+            "fs.%s.aws.credentials.provider" % scheme: "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
+            "fs.%s.connection.maximum" % scheme: "1500",
+        })
+    return out
+
 def in_order(service, on):
     """The addresses of a service's instances in one order on every machine."""
     return [p.ip for p in sorted(service.on(on).instances(), key = lambda p: p.machine.name)]

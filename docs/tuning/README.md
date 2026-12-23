@@ -12,6 +12,7 @@
 | MySQL, MariaDB | 70 % RAM под пул InnoDB, redo в четверть пула, полный durable-коммит | [innodb.md](innodb.md) |
 | CockroachDB, YDB, Picodata | доли памяти, пулы ядер, пределы SQL | [distributed.md](distributed.md) |
 | Семейство Greenplum | 90 % RAM сегментам, строгий overcommit | [mpp.md](mpp.md) |
+| Trino, Impala, хранилища S3, каталоги | память движка за вычетом соседей по машине, статистика таблиц, xfs, одинаковая надёжность записи | [lakehouse.md](lakehouse.md) |
 
 ## Кто что решает
 
