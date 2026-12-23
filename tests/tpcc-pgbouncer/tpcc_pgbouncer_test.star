@@ -1,10 +1,9 @@
 load("@testing", "t")
 load("test.star", "tpcc_pgbouncer")
 
-def test_the_pooler_is_the_only_difference():
-    for pooled in [False, True]:
-        st = t.stand(tpcc_pgbouncer, inputs = {"pooled": pooled})
-        t.eq([st.postgres.count, len(st.front.all())], [1, 1 if pooled else 0])
+def test_the_pooler_has_a_machine_of_its_own():
+    st = t.stand(tpcc_pgbouncer, inputs = {})
+    t.eq([st.postgres.count, st.pgbouncer.count, len(st.front.all())], [1, 1, 1])
 
 def test_the_pool_follows_the_servers_machine():
     st = t.stand(tpcc_pgbouncer, inputs = {})

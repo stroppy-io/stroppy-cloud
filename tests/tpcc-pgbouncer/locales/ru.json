@@ -1,8 +1,6 @@
 {
   "title": "TPC-C на PostgreSQL за PgBouncer",
   "about": "Много клиентов, мало соединений с сервером: что даёт пул и сколько он стоит?",
-  "inputs.pooled": "Через PgBouncer",
-  "hints.pooled": "Без него каждый клиент держит своё соединение с сервером.",
   "steps.fill": "Загрузка",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",

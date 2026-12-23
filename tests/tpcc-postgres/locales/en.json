@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C on PostgreSQL",
+  "about": "One server: the base line the clusters and the pooler are compared with.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

@@ -1,0 +1,13 @@
+{
+  "title": "TPC-C on PostgreSQL with Patroni behind PgBouncer",
+  "about": "Three servers under Patroni and a pooler in front: many clients, few server connections.",
+  "inputs.sync": "Synchronous standbys",
+  "hints.sync": "How many standbys a commit waits for.",
+  "steps.fill": "Load",
+  "steps.settle": "Standbys catch up",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

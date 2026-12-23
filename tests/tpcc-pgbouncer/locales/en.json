@@ -1,8 +1,6 @@
 {
   "title": "TPC-C on PostgreSQL behind PgBouncer",
   "about": "Many clients over a few server connections: what does the pooler give and cost?",
-  "inputs.pooled": "Through PgBouncer",
-  "hints.pooled": "Without it every client holds a server connection of its own.",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "files.report": "stroppy report",
