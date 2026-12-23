@@ -1,12 +1,12 @@
 # OrioleDB: PostgreSQL whose tables an engine of its own keeps. One server;
 # upstream has no failover for it.
 load("@test", "input")
-load("stroppy/postgres@v1", "PORT", "analytic", "server_of", "settings_of", postgres_client = "client", postgres_url = "url")
+load("stroppy/postgres@v1", "PORT", "analytic", "server_of", "settings_of", postgres_client = "client", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "product")
 
-VERSIONS = ["beta19-pg17", "beta19-pg18", "beta19-pg16"]
+VERSIONS = ["beta%d-pg%d" % (beta, major) for beta in [19, 18, 17] for major in [18, 17, 16]]
 fields = struct(version = input.choice("version", VERSIONS, default = "beta19-pg17", facet = "system"))
-client, url = postgres_client, postgres_url
+client, url, metrics = postgres_client, postgres_url, postgres_metrics
 # Its files on disk against the data loaded: pages and undo logs are cleaned
 # behind the load (docs/tuning/orioledb.md).
 DISK_FACTOR = 4

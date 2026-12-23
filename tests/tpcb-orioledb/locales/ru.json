@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B на OrioleDB",
+  "about": "Транзакция банковского кассира. Один сервер.",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

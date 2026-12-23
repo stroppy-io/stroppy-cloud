@@ -1,0 +1,9 @@
+{
+  "title": "TPC-H на OrioleDB",
+  "about": "Двадцать два аналитических запроса. Один сервер.",
+  "steps.bench": "Загрузка и бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим",
+  "ranks.best": "Лучший результат"
+}

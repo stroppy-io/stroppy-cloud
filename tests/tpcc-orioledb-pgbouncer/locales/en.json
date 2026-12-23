@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C on OrioleDB behind PgBouncer",
+  "about": "Many clients over a few server connections: what does the pooler give and cost?",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}
