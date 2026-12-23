@@ -5,7 +5,7 @@ load("@test", "file", "hw_class", "input", "rank", "rule", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/servers@v1", "SERVERS", "brought", "disk_gb", "machines", "reach", "server", "server_host", "speaks", "system_of", "talks_to")
 load("stroppy/std@v1", "assemble")
-load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures")
+load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
 load("stroppy/tpcds@v1", "benchmark", "maintenance_seconds", "one_pass", "pass_seconds", "power_seconds", "qphds", "throughput_seconds", "values",
      tpcds_fields = "fields")
 
@@ -31,16 +31,16 @@ def run(ctx, i, st):
     runner, base = st.runner.first(), reach(i, st.db)
 
     if i.whole:
-        result = benchmark(ctx, runner, base.url, base.client, i.scale_factor, i.streams, bench)
+        result = benchmark(ctx, runner, base.url, base.client, i.scale_factor, i.streams, i.query_timeout, bench)
     else:
-        result = one_pass(ctx, runner, base.url, base.client, i.scale_factor, bench)
+        result = one_pass(ctx, runner, base.url, base.client, i.scale_factor, i.query_timeout, bench)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))
 
 tpcds_server = test(
     "stroppy/tpcds-server", "1.0.0",
-    inputs = [database, tpcds_fields.scale_factor, tpcds_fields.streams, whole] + brought(["postgres", "mysql", "ydb"]),
+    inputs = [database, tpcds_fields.scale_factor, tpcds_fields.streams, whole, stroppy_fields.query_timeout] + brought(["postgres", "mysql", "ydb"]),
     rules = [rule("!root.whole || !" + speaks(["ydb"]), "only_a_pass")],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = qphds, system = system_of,

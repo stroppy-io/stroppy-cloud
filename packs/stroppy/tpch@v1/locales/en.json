@@ -14,6 +14,6 @@
   "inputs.mode.throughput-query-only": "Several streams, queries only",
   "measures.qphh": "TPC-H queries per hour",
   "inputs.mode.pass": "Every query once",
-  "rules.tpch_full_scale": "The full mode takes a standard scale factor: 1, 10, 30, 100, 300, 1000, 3000 or 10000.",
+  "rules.tpch_full_scale": "The full mode takes a standard scale factor: 1, 10, 30, 100, 300, 1000, 3000, 10000 or 30000.",
   "measures.pass_seconds": "One pass of the queries"
 }

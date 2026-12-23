@@ -13,6 +13,12 @@ def test_a_full_run_takes_the_streams_of_its_scale():
     args = t.calls(ctx, "container")[0]["args"]
     t.eq(args[args.index("--streams") + 1], "3")
 
+def test_a_query_has_a_limit():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 10, "query_timeout": "30m"})
+    t.run(tpch_server, ctx)
+    args = t.calls(ctx, "container")[0]["args"]
+    t.eq(args[args.index("--query-timeout") + 1], "30m0s")
+
 def test_a_pass_is_the_queries_once():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": PASS}, inputs = {"mode": "pass", "database": "ydb"})
     t.run(tpch_server, ctx)

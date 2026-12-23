@@ -17,6 +17,7 @@ failures = [failed, no_report]
 fields = struct(
     vus = input.int("vus", min = 1, max = 100000, default = 64, facet = "workload"),
     duration = input.duration("duration", default = minutes(10), facet = "workload"),
+    query_timeout = input.duration("query_timeout", default = minutes(60), facet = "workload"),
 )
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 qps = measure("qps", unit = "reqps", better = "higher", series = metric("sum(stroppy_queries_per_second)"))
@@ -93,6 +94,10 @@ def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 
     if type(data) != "dict":
         ctx.fail(no_report)
     return struct(data = data, path = result.out + _report)
+
+def bounded(query_timeout):
+    """No statement of the invocation runs longer: a query cut short is a failed one."""
+    return ["--query-timeout", str(query_timeout)]
 
 def query_seconds(report, prefix):
     """The time of one pass over a query set: tpch_q, tpcds_query_."""

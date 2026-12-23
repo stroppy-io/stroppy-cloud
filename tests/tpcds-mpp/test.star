@@ -4,7 +4,7 @@ load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/mpp@v1", "DIALECT", "RELEASES", "client", "mpp", "url", mpp_fields = "fields")
 load("stroppy/std@v1", "assemble", "to")
-load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures")
+load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
 load("stroppy/tpcds@v1", "benchmark", "maintenance_seconds", "power_seconds", "qphds", "throughput_seconds", "values", tpcds_fields = "fields")
 
 # The question of this test: how do the queries speed up with the hosts and
@@ -26,14 +26,14 @@ report = file("report")
 
 def run(ctx, i, st):
     runner = st.runner.first()
-    result = benchmark(ctx, runner, url(st.head.first().ip), client, i.scale_factor, i.streams, bench, dialect = DIALECT)
+    result = benchmark(ctx, runner, url(st.head.first().ip), client, i.scale_factor, i.streams, i.query_timeout, bench, dialect = DIALECT)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))
 
 tpcds_mpp = test(
     "stroppy/tpcds-mpp", "1.0.0",
-    inputs = [mpp_fields.release, hosts, per_host, tpcds_fields.scale_factor, tpcds_fields.streams],
+    inputs = [mpp_fields.release, hosts, per_host, tpcds_fields.scale_factor, tpcds_fields.streams, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds], score = qphds, system = lambda i: {RELEASES[i.release].name: RELEASES[i.release].version},
     ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()])],

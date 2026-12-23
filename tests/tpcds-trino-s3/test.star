@@ -15,7 +15,7 @@ load("stroppy/s3@v1", s3_access = "access")
 load("stroppy/s3r@v1", "s3r", S3R = "VERSION")
 load("stroppy/seaweedfs@v1", "seaweedfs", SEAWEEDFS = "VERSION")
 load("stroppy/std@v1", "assemble", "to")
-load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures")
+load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
 load("stroppy/tpcds@v1", "load_iceberg", "loaded_bytes", "maintenance_seconds", "power_seconds", "sequence", "throughput_seconds", "write_seconds",
      tpcds_fields = "fields")
 load("stroppy/trino@v1", "trino", trino_client = "client", TRINO = "VERSION", trino_url = "url")
@@ -63,7 +63,7 @@ def run(ctx, i, st):
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
-    done = sequence(ctx, runner, trino_url(st.trino.first().ip, "tpcds"), trino_client, i.scale_factor, i.streams, work)
+    done = sequence(ctx, runner, trino_url(st.trino.first().ip, "tpcds"), trino_client, i.scale_factor, i.streams, i.query_timeout, work)
     ctx.save(work_report, m = runner, path = done.report.path)
     ctx.record(done.values)
 
@@ -74,7 +74,7 @@ def system(i):
 
 tpcds_trino_s3 = test(
     "stroppy/tpcds-trino-s3", "1.0.0",
-    inputs = [storage, tpcds_fields.scale_factor, tpcds_fields.streams],
+    inputs = [storage, tpcds_fields.scale_factor, tpcds_fields.streams, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, work],
     measures = [write_seconds, loaded_bytes, power_seconds, throughput_seconds, maintenance_seconds, queries_per_hour], score = power_seconds,
     system = system,

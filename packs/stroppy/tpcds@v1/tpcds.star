@@ -1,10 +1,10 @@
 # TPC-DS over stroppy: a load into Iceberg and the benchmark sequence. The
 # test takes what it wants of them.
 load("@test", "input", "measure", "rule")
-load("stroppy/stroppy@v1", "part", "query_seconds", "stroppy")
+load("stroppy/stroppy@v1", "bounded", "part", "query_seconds", "stroppy")
 
 fields = struct(
-    scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10, facet = "scale"),
+    scale_factor = input.float("scale_factor", min = 0.01, max = 30000, default = 10, facet = "scale"),
     streams = input.int("streams", min = 4, max = 64, default = 4, facet = "workload", rules = [rule("this % 2 == 0", "streams_even")]),
 )
 # The value is stroppy's report's only; the series is the live rate it stands on.
@@ -26,26 +26,26 @@ def load_iceberg(ctx, on, catalog_url, warehouse, s3_url, access, scale, step, w
     data = part(report, "tpcds.s3_load")
     return struct(report = report, values = {write_seconds: data["write_seconds"], loaded_bytes: data["total_bytes"]} if data else {})
 
-def sequence(ctx, on, url, client, scale, streams, step):
+def sequence(ctx, on, url, client, scale, streams, query_timeout, step):
     """Power, throughput, maintenance, throughput, maintenance on data that
     is there. Answers struct(report, values)."""
-    report = stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1"], step, client, url)
+    report = stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1"] + bounded(query_timeout), step, client, url)
     data = part(report, "tpcds.benchmark")
     return struct(report = report, values = {
         power_seconds: data["t_pt"] * 3600.0, throughput_seconds: data["t_tt"] * 3600.0, maintenance_seconds: data["t_dm"] * 3600.0,
     } if data else {})
 
-def benchmark(ctx, on, url, client, scale, streams, step, dialect = None, workers = 16):
+def benchmark(ctx, on, url, client, scale, streams, query_timeout, step, dialect = None, workers = 16):
     """In a database that keeps its own tables: the load and the sequence, one
     invocation. dialect: the product's DIALECT, when it has one."""
     return stroppy(ctx, on, "tpcds", [
-        "--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1", "--load-workers", str(workers)] + (
+        "--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1", "--load-workers", str(workers)] + bounded(query_timeout) + (
         ["--sql-dialect", dialect] if dialect else []), step, client, url, streams if streams > workers else workers)
 
-def one_pass(ctx, on, url, client, scale, step, dialect = None, workers = 16):
+def one_pass(ctx, on, url, client, scale, query_timeout, step, dialect = None, workers = 16):
     """The load and every query once."""
     return stroppy(ctx, on, "tpcds", [
-        "--scale-factor", str(scale), "--mode", "queries", "--load-workers", str(workers)] + (["--sql-dialect", dialect] if dialect else []), step,
+        "--scale-factor", str(scale), "--mode", "queries", "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, workers)
 
 def values(report):

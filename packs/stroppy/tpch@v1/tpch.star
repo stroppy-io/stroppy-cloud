@@ -1,16 +1,16 @@
 # TPC-H over stroppy: the load and the benchmark in one of its modes.
 load("@test", "input", "measure", "rule")
-load("stroppy/stroppy@v1", "part", "query_seconds", "stroppy")
+load("stroppy/stroppy@v1", "bounded", "part", "query_seconds", "stroppy")
 
 fields = struct(
-    scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1, facet = "scale"),
+    scale_factor = input.float("scale_factor", min = 0.001, max = 30000, default = 1, facet = "scale"),
     # full: power and throughput twice, the only mode that yields QphH@SF.
     # power: the queries one after another. throughput: in several streams.
     # pass: the queries once and nothing else, what every database can do.
     mode = input.choice("mode", ["full", "power", "throughput", "power-query-only", "throughput-query-only", "pass"], default = "full", facet = "workload"),
 )
 # For test(rules = ...): stroppy refuses a full run at any other scale.
-rules = [rule("root.mode != 'full' || root.scale_factor in [1.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0]", "tpch_full_scale")]
+rules = [rule("root.mode != 'full' || root.scale_factor in [1.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0]", "tpch_full_scale")]
 # The value is stroppy's report's only; the series is the live rate it stands on.
 qphh = measure("qphh", unit = "QphH", better = "higher")
 power_seconds = measure("power_seconds", unit = "s", better = "lower")
@@ -19,22 +19,22 @@ pass_seconds = measure("pass_seconds", unit = "s", better = "lower")
 
 def streams(scale_factor):
     """The streams TPC-H 5.3.4 asks for at a standard scale factor."""
-    for size, least in [(1, 2), (10, 3), (30, 4), (100, 5), (300, 6), (1000, 7), (3000, 8), (10000, 9)]:
+    for size, least in [(1, 2), (10, 3), (30, 4), (100, 5), (300, 6), (1000, 7), (3000, 8), (10000, 9), (30000, 10)]:
         if scale_factor <= size:
             return least
-    return 9
+    return 10
 
-def tpch(ctx, on, url, client, scale, mode, step, dialect = None, workers = 16):
+def tpch(ctx, on, url, client, scale, mode, query_timeout, step, dialect = None, workers = 16):
     """Schema, rows, indexes and the benchmark: one invocation, its report.
     dialect: the product's DIALECT, when it has one."""
     if mode == "pass":
         return stroppy(ctx, on, "tpch/tx", [
-            "--scale-factor", str(scale), "--load-workers", str(workers), "--executor", "shared-iterations", "--vus", "1", "--iterations", "1"] + (
+            "--scale-factor", str(scale), "--load-workers", str(workers), "--executor", "shared-iterations", "--vus", "1", "--iterations", "1"] + bounded(query_timeout) + (
             ["--sql-dialect", dialect] if dialect else []), step, client, url, workers)
     many = streams(scale)
     pool = many + 1 if mode == "full" or mode.startswith("throughput") else 1
     return stroppy(ctx, on, "tpch/tx", [
-        "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + (["--sql-dialect", dialect] if dialect else []), step,
+        "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, pool if pool > workers else workers)
 
 def values(report):

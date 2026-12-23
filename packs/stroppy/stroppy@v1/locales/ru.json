@@ -2,6 +2,8 @@
   "title": "stroppy",
   "about": "Генератор нагрузки: запускает скрипт, читает отчёт, показывает ход.",
   "inputs.vus": "Виртуальные пользователи",
+  "inputs.query_timeout": "Предел на запрос",
+  "hints.query_timeout": "Запрос, который идёт дольше, останавливается и считается ошибкой.",
   "inputs.duration": "Замер",
   "measures.errors": "Ошибки",
   "failures.stroppy_failed": "stroppy завершился с ошибкой",

@@ -2,6 +2,8 @@
   "title": "stroppy",
   "about": "The load generator: runs a script, reads its report, shows its progress.",
   "inputs.vus": "Virtual users",
+  "inputs.query_timeout": "Query timeout",
+  "hints.query_timeout": "A query that runs longer is stopped and counts as failed.",
   "inputs.duration": "Measurement",
   "measures.errors": "Errors",
   "failures.stroppy_failed": "stroppy exited with an error",
