@@ -3,7 +3,7 @@ load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION")
-load("stroppy/picodata@v1", "client", "picodata", "url", picodata_fields = "fields", picodata_metrics = "metrics")
+load("stroppy/picodata@v1", "instances_for", "client", "picodata", "url", picodata_fields = "fields", picodata_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
      stroppy_fields = "fields")
@@ -19,7 +19,7 @@ def stand(i, env):
     front  = role("front")
     runner = role("runner", generator = True)
 
-    cluster = picodata(on = db, version = i.version, copies = i.copies, data = "data", clients = i.vus)
+    cluster = picodata(on = db, version = i.version, copies = i.copies, data = "data", clients = i.vus, instances = instances_for(env.machine("db")))
     entry   = haproxy(on = front, target = cluster, port = SQL)
 
     return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "transactions")], extra = database_host(db))

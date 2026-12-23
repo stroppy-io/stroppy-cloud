@@ -2,7 +2,7 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
-load("stroppy/cockroach@v1", "client", "cockroach", "url", cockroach_fields = "fields", cockroach_metrics = "metrics")
+load("stroppy/cockroach@v1", "kernel", "client", "cockroach", "url", cockroach_fields = "fields", cockroach_metrics = "metrics")
 load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
@@ -24,7 +24,7 @@ def stand(i, env):
     cluster = cockroach(on = db, version = i.version, data = "data")
     entry   = haproxy(on = front, target = cluster, port = SQL, check = cluster.healthy)
 
-    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "transactions")], extra = database_host(db))
+    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "transactions")], extra = database_host(db, thp = kernel.thp))
 
 fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))
 report = file("report")

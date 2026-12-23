@@ -30,6 +30,7 @@ small = refusal("small", field = warehouses, params = ["need_gb"])
 subj = column("subj")
 def stand(i, env):
     db = role("db", count = 1)
+    vcpu = env.machine("db").vcpu or 1
     svc = service("svc", on = db, image = "x:" + env.provider)
     return [db, svc, link(db, svc)]
 def can_start(i, st):

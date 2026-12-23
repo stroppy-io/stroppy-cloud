@@ -7,7 +7,7 @@ load("stroppy/std@v1", "product")
 PORT = 2136
 _storage_port, _interconnect, _monitor = 2135, 19001, 8765
 _conf, _state = "/opt/ydb/cfg/config.yaml", "/ydb_data"
-VERSIONS = {"26.3": "26.3.1.14", "26.2": "26.2.1.14", "26.1": "26.1.1.22"}
+VERSIONS = {"26.3": "26.3.1.14", "26.2": "26.2.1.14", "26.1": "26.1.1.22", "25.4": "25.4.1.15"}
 # Machines an erasure needs, nodes that keep its state storage, the groups' width.
 _erasures = {"none": (1, 0, 1), "block-4-2": (8, 5, 8), "mirror-3-dc": (9, 9, 9)}
 
@@ -26,11 +26,13 @@ kernel = struct(thp = "madvise", sysctl = {"vm.overcommit_memory": 1})
 def url(host, port = PORT, database = "/Root/stroppy"):
     return "grpc://%s:%d%s" % (host, port, database)
 
-def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure = "none", database = "/Root/stroppy", groups = 4, drives = 1):
+def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure = "none", database = "/Root/stroppy", groups = 4, drives = 1, queries = 0):
     """storage, compute: two roles. data: the disk of both; a storage node
     keeps `drives` files of 80 GB or more on it. erasure: none, block-4-2
     (eight storage nodes) or mirror-3-dc (nine, by threes over zones).
-    groups: storage groups of the database."""
+    in one zone the threes are named by turns. groups: storage groups of the
+    database. queries: analytic ones at once, for a load that is not
+    transactions."""
     need, voters, width = _erasures[erasure]
     if storage.count < need or (erasure == "mirror-3-dc" and storage.count % 3 != 0):
         fail("YDB %s needs %d storage nodes%s, the role has %d" % (erasure, need, " or more by threes" if erasure == "mirror-3-dc" else "", storage.count))
@@ -38,17 +40,34 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     image = "ydbplatform/local-ydb:" + VERSIONS[version]
     limits = {"memlock": -1, "nofile": 1048576}
 
+    def centre(m, number, peers):
+        """The data centre of a machine: its zone, or one of three by turns
+        when mirror-3-dc stands in fewer zones."""
+        zones = {p.machine.zone: True for p in peers}
+        if erasure != "mirror-3-dc" or len(zones) >= 3:
+            return m.zone or "zone"
+        return "dc-%d" % (number % 3 + 1)
+
     def config(m, kind):
         shift = together if kind == "COMPUTE" else 0
         nodes = store.on(storage).instances()
         drive = "\n".join(["  - path: %s/pdisk-%d.data\n    type: SSD" % (_state, n + 1) for n in range(drives)])
         hosts = "\n".join(["- host: %s\n  node_id: %d\n  host_config_id: 1\n  port: %d\n  location:\n    data_center: '%s'\n    rack: 'rack-%d'" % (
-            p.ip, n + 1, _interconnect, p.machine.zone or "zone", n + 1) for n, p in enumerate(nodes)])
+            p.ip, n + 1, _interconnect, centre(p.machine, n, nodes), n + 1) for n, p in enumerate(nodes)])
         domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _state + "/pdisk-1.data", "pdisk_category": "SSD"}]} for n in range(len(nodes))]
-        rings = [{"fail_domains": domains[dc::3]} for dc in range(3)] if erasure == "mirror-3-dc" else [{"fail_domains": domains}]
+        rings = [{"fail_domains": domains}]
+        if erasure == "mirror-3-dc":
+            named = [centre(p.machine, n, nodes) for n, p in enumerate(nodes)]
+            rings = [{"fail_domains": [d for n, d in enumerate(domains) if named[n] == dc]} for dc in sorted({one: True for one in named})]
         cpu, ram = int(m.hardware.cpu), int(m.hardware.ram_gb * 1024) // (1 + together)
         reserve = 3072 if ram > 32768 else (2048 if ram > 8192 else ram // 4)
         count = (cpu - (2 if cpu > 8 else 1)) if kind == "STORAGE" or cpu >= 8 else cpu
+        if together: # a quarter of the cores keeps the data, the rest runs the queries
+            kept = cpu // 4 if cpu // 4 > 2 else 2
+            count = kept if kind == "STORAGE" else cpu - kept - (1 if cpu > 8 else 0)
+        # A query may take a gigabyte on a node; analytic ones share a half of it.
+        heavy = ["  query_limits:", "    phase_limits:", "      compute_node_memory_limit_bytes: %d" % (((ram - reserve) << 20) // (2 * queries))] if queries else []
+        room = int(m.disk(data).gb) << 30
         return "\n".join([
             "static_erasure: " + erasure, "host_configs:", "- host_config_id: 1", "  drive:", drive, "hosts:", hosts,
             "domains_config:", "  domain:", "  - name: Root", "    storage_pool_types:", "    - kind: ssd", "      pool_config:", "        box_id: 1",
@@ -61,8 +80,8 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
         ] + ["    - erasure_species: %s\n      pdisk_category: 1\n      storage_pool_kind: ssd" % erasure] * 3 + [
             "actor_system_config:", "  use_auto_config: true", "  node_type: " + kind, "  cpu_count: %d" % (count if count > 1 else 1),
             "grpc_config:", "  port: %d" % PORT, "interconnect_config:", "  start_tcp: true", "monitoring_config:", "  monitoring_port: %d" % (_monitor + shift),
-            "table_service_config:", "  enable_query_service_spilling: true", "  spilling_service_config:", "    local_file_config:", "      enable: true",
-            "      root: %s/spilling" % _state, "      max_total_size: 21474836480",
+            "table_service_config:"] + heavy + ["  enable_query_service_spilling: true", "  spilling_service_config:", "    local_file_config:", "      enable: true",
+            "      root: %s/spilling" % _state, "      max_total_size: %d" % (room // 3 if room // 3 < 20 << 30 else 20 << 30),
             "log_config:", "  default_level: 5", "  sys_log: false", "  format: full",
             "memory_controller_config:", "  hard_limit_bytes: %d" % ((ram - reserve) << 20), "  soft_limit_percent: 75",
             "  target_utilization_percent: %d" % (50 if kind == "STORAGE" else 60), "  shared_cache_min_percent: %d" % (20 if kind == "STORAGE" else 25),
@@ -95,8 +114,8 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     server = service(
         key, on = compute, image = image, entrypoint = ["/bin/sh"], ports = [PORT, _interconnect + together, _monitor + together], after = [form],
         cmd = lambda m: ["-ec", 'mkdir -p %s/spilling\nexec /ydbd "$@"' % _state, "--"] + args(PORT, together) + [
-            "--tenant", database, "--node-broker", "grpc://%s:%d" % (store.on(storage.first()).ip, _storage_port),
-            "--data-center", m.zone or "zone", "--rack", m.name.replace("_", "-")],
+            "--tenant", database] + [part for p in store.on(storage).instances()[:3] for part in ["--node-broker", "grpc://%s:%d" % (p.ip, _storage_port)]] + [
+            "--data-center", centre(m, [p.machine.name for p in server.on(compute).instances()].index(m.name), server.on(compute).instances() if erasure != "mirror-3-dc" else store.on(storage).instances()), "--rack", m.name.replace("_", "-")],
         files = lambda m: {_conf: config(m, "COMPUTE")}, mounts = {_state: data + "/ydb"}, restart = "always", ulimits = limits,
         # Ready when it knows its database's endpoints.
         ready = ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:%d -d %s discovery list)"' % (PORT, database)], scrape = ":%d/counters/prometheus" % (_monitor + together),

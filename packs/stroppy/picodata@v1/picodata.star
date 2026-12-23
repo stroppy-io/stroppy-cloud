@@ -1,6 +1,6 @@
 # Picodata: one cluster, an instance on every machine it is given. Any of
 # them takes a client; a proxy in front is the test's to put.
-load("@stand", "host", "job", "service")
+load("@stand", "host", "job", "link", "service")
 load("@test", "input", "pick")
 load("stroppy/std@v1", "product")
 
@@ -25,18 +25,28 @@ metrics = [
 def url(host, port = PORT):
     return "postgres://admin:%s@%s:%d?sslmode=disable" % (_password, host, port)
 
-def _arena_mb(m):
+def instances_for(m):
+    """How many instances keep a machine busy: each works on one core and
+    wants 8 GB. m: env.machine(role)."""
+    if m.vcpu == None or m.ram_gb == None:
+        return 1
+    cores, room = m.vcpu - 2, int(m.ram_gb) // 8
+    many = cores if cores < room else room
+    return 1 if many < 1 else (16 if many > 16 else many)
+
+def _arena_mb(m, instances):
     """What the machine's memory leaves to one instance's data: less the
     system's reserve, its own arenas and a headroom, in 256 MB steps."""
     ram = int(m.hardware.ram_gb * 1024)
     reserve = ram * 8 // 100 if ram * 8 // 100 > 2048 else 2048
-    arena = (ram - reserve - 512) * 100 // 115
+    arena = (ram - reserve - 512 * instances) // instances * 100 // 115
     return arena - arena % 256 if arena > 256 else 256
 
-def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wal = "fsync", sql = {}, clients = 64):
+def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wal = "fsync", sql = {}, clients = 64, instances = 1):
     """on: a role. data: the disk of its files. copies: of every row, each
     on a machine of its own. wal: fsync, or write (a commit does not wait
-    for the disk). sql: the cluster's SQL limits over the default ones."""
+    for the disk). sql: the cluster's SQL limits over the default ones.
+    instances: on every machine, see instances_for; a proxy reaches them all."""
     if on.count % copies != 0:
         fail("picodata puts %d copies on whole replica sets: %d machines do not divide by it" % (copies, on.count))
 
@@ -45,31 +55,37 @@ def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wa
     if version == "26.2":
         tier.update(replication_mode = "async", wal_mode = wal)
 
-    def config(m):
+    def config(m, n):
         return json.encode({"cluster": {"name": "stroppy", "tier": {"default": tier}}, "instance": {
-            "name": m.name, "tier": "default", "instance_dir": _state, "admin_socket": _socket,
-            "peer": ["%s:%d" % (p.ip, _iproto) for p in server.on(on).instances()], "failure_domain": {"host": m.name},
-            "memtx": {"memory": "%dM" % _arena_mb(m), "max_tuple_size": "1M", "system_memory": "256M"},
-            "iproto": {"listen": "0.0.0.0:%d" % _iproto, "advertise": "%s:%d" % (m.ip, _iproto)}, "http": {"listen": "0.0.0.0:%d" % _http},
-            "pgproto": {"listen": "0.0.0.0:%d" % PORT, "advertise": "%s:%d" % (m.ip, PORT), "tls": {"enabled": False}}}})
+            "name": m.name if n == 0 else "%s-%d" % (m.name, n + 1), "tier": "default", "instance_dir": _state, "admin_socket": _socket,
+            "peer": ["%s:%d" % (p.ip, _iproto) for p in servers[0].on(on).instances()], "failure_domain": {"host": m.name},
+            "memtx": {"memory": "%dM" % _arena_mb(m, instances), "max_tuple_size": "1M", "system_memory": "256M"},
+            "iproto": {"listen": "0.0.0.0:%d" % (_iproto + n), "advertise": "%s:%d" % (m.ip, _iproto + n)}, "http": {"listen": "0.0.0.0:%d" % (_http + n)},
+            "pgproto": {"listen": "0.0.0.0:%d" % (PORT + n), "advertise": "%s:%d" % (m.ip, PORT + n), "tls": {"enabled": False}}}})
 
-    mounts = {_state: data + "/picodata"} if data else {}
-    server = service(
-        key, on = on, image = image, ports = [PORT, _iproto, _http], cmd = ["run", "--config", _conf], files = lambda m: {_conf: config(m)},
-        env = {"PICODATA_ADMIN_PASSWORD": _password, "PICODATA_PG_LISTEN": "0.0.0.0:%d" % PORT}, mounts = mounts, restart = "always",
-        ulimits = {"nofile": 1048576}, scrape = ":%d/metrics" % _http,
+    folder = lambda n: "picodata" if n == 0 else "picodata-%d" % (n + 1)
+    mounts = lambda n: {_state: data + "/" + folder(n)} if data else {}
+    named = lambda n: key if n == 0 else "%s_%d" % (key, n + 1)
+    instance = lambda n: service(
+        named(n), on = on, image = image, ports = [PORT + n, _iproto + n, _http + n], cmd = ["run", "--config", _conf], files = lambda m: {_conf: config(m, n)},
+        env = {"PICODATA_ADMIN_PASSWORD": _password, "PICODATA_PG_LISTEN": "0.0.0.0:%d" % (PORT + n)}, mounts = mounts(n), restart = "always",
+        ulimits = {"nofile": 1048576}, scrape = ":%d/metrics" % (_http + n),
         ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().current_state.variant' | picodata admin " + _socket + " | grep -qx -- '- Online'"],
     )
 
-    limits = dict({"sql_vdbe_opcode_max": 0, "sql_storage_cache_count_max": 200, "sql_storage_cache_size_max": 32 << 20, "sql_motion_row_max": 50000 * on.count,
+    servers = [instance(n) for n in range(instances)]
+    server = servers[0]
+
+    limits = dict({"sql_vdbe_opcode_max": 0, "sql_storage_cache_count_max": 200, "sql_storage_cache_size_max": 32 << 20, "sql_motion_row_max": 50000 * on.count * instances,
                    "sql_runtime_concurrency_max": 50 if clients * 3 // 2 < 50 else clients * 3 // 2}, **sql)
     lua = "; ".join(["assert(pico.sql([[ALTER SYSTEM SET %s = %d]]))" % (name, limits[name]) for name in sorted(limits)]) + '; return "SET"'
     # The limits are set through the admin socket, which only a neighbour of
     # the first instance reaches.
     tune = job(
-        key + "_settings", on = on.first(), image = image, entrypoint = ["/bin/sh"], mounts = mounts, after = [server],
+        key + "_settings", on = on.first(), image = image, entrypoint = ["/bin/sh"], mounts = mounts(0), after = servers,
         cmd = ["-c", "printf '%%s\\n' '\\lua' '%s' | picodata admin %s | grep -qx -- '- SET'" % (lua, _socket)],
     )
-    owned = [host.dir("/%s/stroppy/picodata" % data, mode = "0750", owner = "1000:1000", on = on)] if data else []
-    return product(server, PORT, protocol = "postgres", items = owned + [tune], on = on, made = [tune],
+    owned = [host.dir("/%s/stroppy/%s" % (data, folder(n)), mode = "0750", owner = "1000:1000", on = on) for n in range(instances)] if data else []
+    return product(server, PORT, protocol = "postgres", items = owned + servers[1:] + [tune] + [link(one, server, protocol = "tcp", port = _iproto, label = "raft and motions") for one in servers[1:]],
+                   on = on, made = [tune], beside = [struct(service = one, port = PORT + n + 1) for n, one in enumerate(servers[1:])],
                    cluster = struct(port = _iproto, label = "raft and motions") if on.count > 1 else None)

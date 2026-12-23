@@ -7,7 +7,7 @@ load("stroppy/std@v1", "product")
 PORT = 26257
 _http = 8080
 _data, _settings = "/cockroach/cockroach-data", "/etc/stroppy/settings.sql"
-VERSIONS = {"26.3": "v26.3.1", "26.2": "v26.2.6", "25.4": "v25.4.16"}
+VERSIONS = {"26.3": "v26.3.1", "26.2": "v26.2.6", "25.4": "v25.4.16", "25.2": "v25.2.32", "24.3": "v24.3.39", "24.1": "v24.1.35"}
 
 fields = struct(version = input.choice("version", VERSIONS.keys(), default = "25.4", facet = "system"))
 
@@ -33,6 +33,9 @@ metrics = [
     pick("crdb_cpu", name = "sys_cpu_combined_percent_normalized"),
 ]
 
+# Its allocator asks for huge pages by madvise: database_host(role, thp = kernel.thp).
+kernel = struct(thp = "madvise")
+
 def url(host, port = PORT):
     return "postgresql://root@%s:%d/defaultdb?sslmode=disable" % (host, port)
 
@@ -47,11 +50,16 @@ def cockroach(on, key = "cockroach", version = "25.4", data = None, settings = {
     address = lambda ip: "%s:%d" % (ip, PORT)
     alone = on.count == 1
 
+    def spill(m):
+        """GB of the disk big sorts and joins may take: beside the store's 80 %."""
+        tenth = int(m.disk(data).gb) // 10 if data else 32
+        return 1 if tenth < 1 else (32 if tenth > 32 else tenth)
+
     def cmd(m):
         joined = ",".join([address(p.ip) for p in server.on(on).instances()])
         return ["start-single-node" if alone else "start", "--insecure", "--listen-addr=" + address("0.0.0.0"), "--advertise-addr=" + address(m.ip),
                 "--http-addr=0.0.0.0:%d" % _http, "--store=path=" + _data + ",size=80%", "--cache=%d%%" % cache_percent,
-                "--max-sql-memory=%d%%" % sql_memory_percent, "--max-offset=" + ("500ms" if alone else "2s"), "--cluster-name=stroppy",
+                "--max-sql-memory=%d%%" % sql_memory_percent, "--max-disk-temp-storage=%dGiB" % spill(m), "--max-offset=" + ("500ms" if alone else "2s"), "--cluster-name=stroppy",
                 "--log={sinks: {stderr: {channels: all, filter: WARNING, redact: false}}}"] + ([] if alone else ["--join=" + joined])
 
     server = service(

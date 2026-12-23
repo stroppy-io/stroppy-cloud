@@ -15,3 +15,8 @@ def test_it_loads_and_measures():
     t.eq("crdb" in first["args"], True)
     t.eq("--no-steps" in first["args"], True)
     t.eq("--duration" in second["args"], True)
+
+def test_the_spill_fits_beside_the_store():
+    for gb, wanted in {93: "9GiB", 1302: "32GiB"}.items():
+        st = t.stand(tpcc_cockroach, machines = {"db": {"vcpu": 32, "ram_gb": 128, "disks": {"data": gb}}})
+        t.eq("--max-disk-temp-storage=" + wanted in st.cockroach.cmd(st.db.first()), True)

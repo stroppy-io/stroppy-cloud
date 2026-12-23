@@ -1395,9 +1395,9 @@ func (ch *checker) fields() {
 						"scope", "stand", "field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "env"):
-				if !isEnvField(attr.Name.Name) {
+				if fields := envFields(); !slices.Contains(fields, attr.Name.Name) {
 					ch.add(SevError, CodeFieldUnknown, file, start(attr),
-						fmt.Sprintf("env.%s is not a profile field (provider, profile, region, disk_classes, run_id)", attr.Name.Name),
+						fmt.Sprintf("env.%s is not a profile field (%s)", attr.Name.Name, strings.Join(fields, ", ")),
 						"scope", "env", "field", attr.Name.Name)
 				}
 			}
@@ -1417,14 +1417,17 @@ func (ch *checker) packageInputs() map[string]bool {
 	return inputs
 }
 
-// isEnvField reports whether env carries the field.
-func isEnvField(name string) bool {
-	switch name {
-	case "provider", "profile", "region", "disk_classes", "run_id", "cpu":
-		return true
+// envFields are the names env answers, as the ABI declares them: cpu is not
+// among them, the machine of a role is asked by env.machine(role).
+func envFields() []string {
+	env, _ := abi.Default().ObjectType(abi.TEnv)
+	names := make([]string, 0, len(env.Attrs))
+
+	for _, attr := range env.Attrs {
+		names = append(names, attr.Name)
 	}
 
-	return false
+	return names
 }
 
 // eachCall visits every call of every file.
