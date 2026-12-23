@@ -3,7 +3,7 @@
 load("@stand", "disk", "role")
 load("@test", "failure", "file", "input", "measure", "seconds", "step", "test")
 load("@ui", "grid", "pages", "section", "stat")
-load("stroppy/postgres@v1", "postgres", postgres_fields = "fields", postgres_url = "url")
+load("stroppy/postgres@v1", "postgres", postgres_fields = "fields", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 
 scale   = input.int("scale", min = 1, max = 100000, default = 100, facet = "scale")
@@ -50,6 +50,6 @@ pgbench = test(
     "stroppy/pgbench", "1.0.0",
     inputs = [postgres_fields.version, scale, clients, length], stand = stand, run = run, steps = [fill, work],
     measures = [tps, latency], score = tps, system = lambda i: {"PostgreSQL": i.version},
-    files = [output], failures = [pgbench_failed],
+    metrics = postgres_metrics, files = [output], failures = [pgbench_failed],
     pages = pages(results = section("results", grid(stat(tps.value()), stat(latency.value())))),
 )

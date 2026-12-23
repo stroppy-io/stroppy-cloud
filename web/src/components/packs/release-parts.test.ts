@@ -6,9 +6,9 @@ it('lists the packages of a test by address, without the test itself', () => {
   expect(
     closureParts({
       owner: 'stroppy',
-      name: 'tpcc-server',
+      name: 'tpcc-postgres',
       closure: {
-        'stroppy/tpcc-server@v1': pinned('1.0.0'),
+        'stroppy/tpcc-postgres@v1': pinned('1.0.0'),
         'stroppy/tpcc@v1': pinned('1.2.0'),
         'stroppy/postgres@v1': pinned('1.0.3'),
       },

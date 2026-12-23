@@ -19,16 +19,22 @@ func TestPreviewDiskDemand(t *testing.T) {
 		class       string
 		defaultType string
 		classes     map[string]string
-		requested   float64
-		wantType    string
-		wantGB      int
-		refused     bool
+		// requested is the size the launch names; zero with unnamed: it names none.
+		requested float64
+		unnamed   bool
+		wantType  string
+		wantGB    int
+		refused   bool
 	}{
 		{name: "default type", defaultType: "network-hdd", requested: 1, wantType: "network-hdd", wantGB: 4},
 		// The fixture's database machine has 8 vCPU: 800 MB/s, ten blocks.
 		{
-			name: "builtin SSD is nonreplicated at the machine's ceiling", class: "ssd", defaultType: "network-hdd", requested: 10,
+			name: "builtin SSD is nonreplicated at the machine's ceiling", class: "ssd", defaultType: "network-hdd", unnamed: true,
 			wantType: "network-ssd-nonreplicated", wantGB: 930,
+		},
+		{
+			name: "a size the launch names is not grown", class: "ssd", requested: 100,
+			wantType: "network-ssd-nonreplicated", wantGB: 186,
 		},
 		{
 			name: "data above the ceiling takes its own size", class: "ssd", requested: 1000,
@@ -44,7 +50,7 @@ func TestPreviewDiskDemand(t *testing.T) {
 		},
 		{
 			name: "a mapped nonreplicated class reaches the ceiling too", class: "fast", classes: map[string]string{"fast": "network-ssd-nonreplicated"},
-			requested: 93, wantType: "network-ssd-nonreplicated", wantGB: 930,
+			unnamed: true, wantType: "network-ssd-nonreplicated", wantGB: 930,
 		},
 		{name: "unknown class", class: "network-ssd", defaultType: "network-ssd", requested: 100, refused: true},
 		{name: "empty mapping", class: "ssd", classes: map[string]string{"ssd": ""}, requested: 1, refused: true},
@@ -62,12 +68,18 @@ func TestPreviewDiskDemand(t *testing.T) {
 			t.Parallel()
 
 			l, _ := loaded(t, nil)
+
+			named := map[string]float64{"data": tc.requested}
+			if tc.unnamed {
+				named = nil
+			}
+
 			in := &spec.PackRun{
 				Provider: spec.Provider{Kind: spec.ProviderYandex},
 				Machines: spec.MachineDefaults{DiskType: tc.defaultType, DiskClasses: tc.classes},
 				Limits:   spec.PackLimits{MaxMachines: 10},
 				Binding: spec.Binding{Machines: map[string]spec.MachineBinding{
-					"db":     {VCPU: 8, RAMGB: 32, Disks: map[string]float64{"data": tc.requested}},
+					"db":     {VCPU: 8, RAMGB: 32, Disks: named},
 					"runner": {VCPU: 4, RAMGB: 16},
 				}},
 			}

@@ -174,6 +174,7 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 					require.NoError(t, err)
 					require.NotEmpty(t, system, "the test names nothing under test")
 
+					requireOrdered(t, loaded)
 					requireObserved(t, bound)
 					requireWritten(t, loaded.Thread, bound)
 				})
@@ -235,6 +236,21 @@ func (a boundAddresses) InstanceIP(service string, sel *abi.Selector) (string, e
 	}
 
 	return instances[0].IP, nil
+}
+
+// requireOrdered plans the machines as a launch in Yandex Cloud does: a disk
+// class the platform does not know stops there.
+func requireOrdered(t *testing.T, loaded *host.Loaded) {
+	t.Helper()
+
+	binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
+	require.NoError(t, err)
+
+	_, err = bind.Preview(loaded.Thread, loaded.Test, loaded.Inputs, &spec.PackRun{
+		Provider: spec.Provider{Kind: spec.ProviderYandex, CredentialsSecret: "cloud"}, Machines: spec.MachineDefaults{DiskType: "network-ssd", Zone: "ru-central1-d"},
+		Limits: spec.PackLimits{MaxMachines: 1000}, Binding: binding,
+	})
+	require.NoError(t, err)
 }
 
 func requireObserved(t *testing.T, bound *bind.Bound) {

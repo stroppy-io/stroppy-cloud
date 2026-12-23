@@ -10,7 +10,7 @@ load("stroppy/tpcds@v1", "benchmark", "maintenance_seconds", "one_pass", "pass_s
      tpcds_fields = "fields")
 
 def stand(i, env):
-    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 20, cls = "ssd", mount = "/data")])
+    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 10, cls = "ssd", mount = "/data")])
     pooler = role("pooler")
     runner = role("runner", generator = True)
 

@@ -9,7 +9,7 @@ load("stroppy/tpch@v1", "at_once", "pass_seconds", "power_seconds", "qphh", "thr
      tpch_rules = "rules")
 
 def stand(i, env):
-    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 20, cls = "ssd", mount = "/data")])
+    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 10, cls = "ssd", mount = "/data")])
     runner = role("runner", generator = True)
 
     server  = orioledb(on = db, version = i.version, data = "data", clients = 40, queries = at_once(i.scale_factor, i.mode))

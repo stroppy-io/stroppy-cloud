@@ -20,7 +20,7 @@ WAREHOUSE = warehouse("warehouse")
 
 def stand(i, env):
     # What the tables take on sixteen disks and room for the updates.
-    nodes  = role("storage", count = 4, disks = [disk(d, need = i.scale_factor * 1.4 / 16 + 20, cls = "nonreplicated", mount = "/" + d, fs = "xfs") for d in DISKS])
+    nodes  = role("storage", count = 4, disks = [disk(d, need = i.scale_factor * 1.4 / 16 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
     engine = role("engine", count = 3)
     runner = role("runner", generator = True)
     head   = engine.first()  # shares its machine with the catalog and what the catalog needs

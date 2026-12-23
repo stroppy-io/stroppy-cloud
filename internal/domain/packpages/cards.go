@@ -47,6 +47,9 @@ const (
 	trendSettled = 2 * time.Minute
 	// paramOutput is the failure parameter with a container's last output.
 	paramOutput = "tail"
+	// kindNumber is an option that counts something: how many standbys a
+	// commit waits for is part of the configuration at its default too.
+	kindNumber = "int"
 	// briefRunes is how much of a failure's parameter the list tells.
 	briefRunes = 120
 	// maxCached bounds each of the card caches.
@@ -394,7 +397,7 @@ func (f face) card(inputs map[string]string, parts []decl.SystemPart) Card {
 
 			card.System = append(card.System, chip)
 		case abi.FacetOption:
-			if usual, _ := packrun.ScalarText(input.Default); usual != value {
+			if usual, _ := packrun.ScalarText(input.Default); input.Kind == kindNumber || usual != value {
 				card.System = append(card.System, chip)
 			}
 		case abi.FacetScale:

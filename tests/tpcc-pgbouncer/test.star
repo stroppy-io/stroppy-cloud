@@ -11,15 +11,15 @@ load("stroppy/tpcc@v1", "gigabytes", "load_data", "measure_rate", "tpmc", "value
 
 def stand(i, env):
     db     = role("db", disks = [disk("data", need = gigabytes(i.warehouses) * 2 + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    pooler = role("pooler")
     runner = role("runner", generator = True)
 
     # The load goes past the pooler: sixteen connections more.
     lent   = pool_for(env.machine("db").vcpu)
     server = postgres(on = db, version = i.version, data = "data", clients = lent + 40)
-    pool   = pgbouncer(on = front, target = server, clients = i.vus, pool = lent)
+    pool   = pgbouncer(on = pooler, target = server, clients = i.vus, pool = lent)
 
-    return assemble([db, front, runner], [server, pool], generator = runner, talks = [to(pool, label = "transactions")],
+    return assemble([db, pooler, runner], [server, pool], generator = runner, talks = [to(pool, label = "transactions")],
                     extra = database_host(db, huge_pages = server.huge_pages))
 
 fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))

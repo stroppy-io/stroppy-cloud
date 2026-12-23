@@ -7,7 +7,7 @@ const file = (text: string) => ({ sha256: 'old', content: encodeBase64(text) })
 describe('copiedFiles', () => {
   it('names the copy in its manifest and keeps every other file', async () => {
     const files = {
-      'test.star': file('test("stroppy/tpcc-server", "1.4.2", inputs = [])\n'),
+      'test.star': file('test("stroppy/tpcc-postgres", "1.4.2", inputs = [])\n'),
       'locales/en.json': file('{"title": "TPC-C"}'),
     }
     const copy = await copiedFiles(files, 'acme/tpcc')

@@ -12,7 +12,7 @@
   "generator": "generates the load",
   "required": "Give the vCPU and RAM of this role's machine",
   "disk": "Disk {{disk}}, GB",
-  "diskNeed": "The workload takes {{gb}} GB; empty gives that",
+  "diskNeed": "The workload needs {{gb}} GB. Left empty, the disk takes that or more, so that it is no slower than the machine",
   "diskNoNeed": "The workload names no size: give one",
   "title": "Machines",
   "summary_one": "{{count}} role",

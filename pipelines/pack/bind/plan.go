@@ -359,7 +359,7 @@ func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
 	disks := make([]spec.Disk, 0, len(machine.Role.Disks))
 	for index, disk := range machine.Role.Disks {
 		floor := 0
-		if kinds[index] == spec.YandexDiskNonreplicated {
+		if _, named := machine.Ordered[disk.Key]; !named && kinds[index] == spec.YandexDiskNonreplicated {
 			floor = ceilingBlocks(machine.CPU, nonreplicated) * spec.YandexDiskAllocation(kinds[index]).StepGB
 		}
 
@@ -434,7 +434,7 @@ func diskKind(input *spec.PackRun, class string) (string, error) {
 }
 
 // diskSize is the size a disk of the kind is created with: what the role
-// asked for, at least `floorGB`, in the provider's allocation steps.
+// asks for, at least `floorGB`, in the provider's allocation steps.
 func diskSize(input *spec.PackRun, kind string, requestedGB float64, floorGB int) (int, error) {
 	if input.Provider.Kind != spec.ProviderYandex {
 		return int(requestedGB), nil

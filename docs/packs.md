@@ -148,7 +148,8 @@ parts. An input says what it is with `facet`:
   the catalog). Always shown; the first one heads the line, under the name
   `system` gives, and takes the accent colour;
 - `"option"`: a part the system may have (`ha`, `pgbouncer`,
-  `replication`). Shown only when the launch changed its default;
+  `replication`). A number is always shown (synchronous standbys, copies);
+  a switch or a choice only when the launch changed its default;
 - `"topology"`: how many of a part there are (`replicas`, `haproxy`,
   `nodes`). Never shown as an input: the stand line has the machines;
 - `"scale"`: the size of the data (`warehouses`, `scale_factor`);
@@ -815,7 +816,7 @@ the pack executor's own setting.
 
 For a new YC machine, a disk with no `cls` uses `disk_type`. An explicit
 `cls` uses `disk_classes`; without an entry only `ssd` is recognized, as
-`network-ssd`. An unknown class or selected physical type stops the run
+`network-ssd-nonreplicated`. An unknown class or selected physical type stops the run
 before allocation. Preview and provisioning use the same physical size:
 round `gb` up to the catalog minimum and step (4 GiB for `network-ssd` and
 `network-hdd`; 93 GiB for `network-ssd-nonreplicated` and `network-ssd-io-m3`).
@@ -844,7 +845,9 @@ nonreplicated SSD sized to its machine's write ceiling: a VM writes at most
 its nonreplicated disks, and more when the data needs more
 (`ceilingBlocks` in `pipelines/pack/bind/plan.go`). A small test's disk is
 then as fast as a large one's on the same class, and engines are compared on
-the machine rather than on how much they load. An installation maps a class
+the machine rather than on how much they load. That is the size of a disk the
+launch leaves unnamed; a size the launch names is only rounded to the
+catalog's step. An installation maps a class
 to another disk type with `infra.packs.run.machines.disk_classes`.
 
 **Machines.** A package never chooses a machine: the same test runs on any

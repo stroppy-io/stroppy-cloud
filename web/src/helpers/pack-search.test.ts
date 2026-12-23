@@ -12,7 +12,7 @@ describe('filterReleases', () => {
   const releases = [
     one('stroppy', 'std', 'Shared code', 'The standard library'),
     one('acme', 'redis-bench', 'Redis'),
-    one('stroppy', 'tpcc-server', 'TPC-C on one server'),
+    one('stroppy', 'tpcc-postgres', 'TPC-C on one server'),
   ]
 
   it.each([

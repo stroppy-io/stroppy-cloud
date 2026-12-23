@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
 
-const address = { owner: 'stroppy', name: 'tpcc-server', version: '1.2.3-rc.1' }
+const address = { owner: 'stroppy', name: 'tpcc-postgres', version: '1.2.3-rc.1' }
 
 describe('test launch', () => {
   it('pins the shown release and preserves structured and falsy inputs', () => {
     expect(packRunInput(address, 'profile', { stock: false, tiers: [], warmup: '0s' })).toEqual({
-      test: 'stroppy/tpcc-server@1.2.3-rc.1',
+      test: 'stroppy/tpcc-postgres@1.2.3-rc.1',
       inputs: { stock: false, tiers: [], warmup: '0s' },
       provider_profile_id: 'profile',
     })

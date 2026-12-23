@@ -69,6 +69,7 @@ func TestFaceCard(t *testing.T) {
 				{Key: "version", Facet: abi.FacetSystem},
 				{Key: "ha", Facet: abi.FacetOption, Default: "none"},
 				{Key: "pooler", Facet: abi.FacetOption, Default: false},
+				{Key: "sync", Kind: kindNumber, Facet: abi.FacetOption, Default: 1},
 				{Key: "replicas", Facet: abi.FacetTopology, Default: 0},
 				{Key: "tuning"},
 				{Key: "warehouses", Facet: abi.FacetScale},
@@ -102,6 +103,11 @@ func TestFaceCard(t *testing.T) {
 			map[string]string{"version": "17", "ha": "patroni", "pooler": "true"},
 			[]CardChip{{"version", "PostgreSQL", "17"}, {"ha", "High availability", "Patroni"}, {"pooler", "pooler", "true"}},
 		},
+		{
+			"a number is told at its default too",
+			map[string]string{"version": "17", "sync": "1"},
+			[]CardChip{{"version", "PostgreSQL", "17"}, {"sync", "sync", "1"}},
+		},
 		{"a run without the input has no chip", map[string]string{}, []CardChip{}},
 	}
 
@@ -120,7 +126,7 @@ func TestFaceCard(t *testing.T) {
 	require.Equal(t, &CardScore{Measure: "tps", Label: "Rate", Unit: "reqps", Better: "higher", Needs: "one clean pass"}, card.Score)
 	require.Equal(t, &CardScore{Measure: "qps", Label: "Queries", Unit: "reqps", Better: "higher"}, card.Live,
 		"the score has no series: the first measure that has one stands for it")
-	require.Equal(t, []string{"version", "ha", "pooler", "replicas", "warehouses"}, shown.compared(),
+	require.Equal(t, []string{"version", "ha", "pooler", "sync", "replicas", "warehouses"}, shown.compared(),
 		"runs of other topologies are not compared")
 }
 

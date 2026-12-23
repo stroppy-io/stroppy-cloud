@@ -12,7 +12,7 @@ const preset = (name: string, test: string, description?: string) => ({
 
 describe('the search of the presets list', () => {
   const presets = [
-    preset('nightly', 'stroppy/tpcc-server@v1', 'Every night'),
+    preset('nightly', 'stroppy/tpcc-postgres@v1', 'Every night'),
     preset('quick', 'acme/check@v1/smoke'),
   ]
 

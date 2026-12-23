@@ -848,15 +848,15 @@ func TestParseTest(t *testing.T) {
 	t.Parallel()
 
 	for address, want := range map[string]struct{ line, exact string }{
-		"stroppy/tpcc-server@v1":         {"stroppy/tpcc-server@v1", ""},
-		"stroppy/tpcc-server@1.2.3":      {"stroppy/tpcc-server@v1", "1.2.3"},
-		"stroppy/tpcc-server@0.2.0-rc.1": {"stroppy/tpcc-server@v0", "0.2.0-rc.1"},
+		"stroppy/tpcc-postgres@v1":         {"stroppy/tpcc-postgres@v1", ""},
+		"stroppy/tpcc-postgres@1.2.3":      {"stroppy/tpcc-postgres@v1", "1.2.3"},
+		"stroppy/tpcc-postgres@0.2.0-rc.1": {"stroppy/tpcc-postgres@v0", "0.2.0-rc.1"},
 	} {
 		line, exact, err := ParseTest(address)
 		require.NoError(t, err, address)
 		require.Equal(t, want.line, line.String(), address)
 		require.Equal(t, want.exact, exact, address)
-		require.Equal(t, "stroppy/tpcc-server", TestName(address))
+		require.Equal(t, "stroppy/tpcc-postgres", TestName(address))
 	}
 
 	for _, address := range []string{"", "tpcc@v1", "stroppy/tpcc", "stroppy/tpcc@v01", "stroppy/tpcc@1.2", "stroppy/tpcc@v0/0.1.0/tpcc", "stroppy/tpcc@v1/tpcc"} {

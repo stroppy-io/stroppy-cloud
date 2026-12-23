@@ -9,7 +9,7 @@ load("stroppy/tpcds@v1", "benchmark", "maintenance_seconds", "one_pass", "pass_s
      tpcds_fields = "fields")
 
 def stand(i, env):
-    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 20, cls = "ssd", mount = "/data")])
+    db     = role("db", disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 10, cls = "ssd", mount = "/data")])
     runner = role("runner", generator = True)
 
     server  = orioledb(on = db, version = i.version, data = "data", clients = i.streams + 20, queries = i.streams if i.whole else 1)

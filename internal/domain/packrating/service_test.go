@@ -436,7 +436,7 @@ func TestPublicTests(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			repo := &fakeRepo{rated: []Rated{{Name: "tpcc-server", Runs: 3}, {Name: "tpcc-ydb", Runs: 1}}}
+			repo := &fakeRepo{rated: []Rated{{Name: "tpcc-postgres", Runs: 3}, {Name: "tpcc-ydb", Runs: 1}}}
 			rated, err := NewService(repo, &fakeReleases{}, func() time.Time { return clock }).PublicTests(context.Background(), tc.period)
 			if tc.err {
 				require.Error(t, err)

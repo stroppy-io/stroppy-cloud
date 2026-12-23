@@ -30,7 +30,7 @@ func latencyPick(t *testing.T, ctx context.Context) string {
 	t.Helper()
 
 	root := filepath.Join("..", "..", "..")
-	module, resolved, err := resolve.Dir(ctx, resolve.DirSource{Root: filepath.Join(root, "packs")}, filepath.Join(root, "tests", "tpcc-server"))
+	module, resolved, err := resolve.Dir(ctx, resolve.DirSource{Root: filepath.Join(root, "packs")}, filepath.Join(root, "tests", "tpcc-postgres"))
 	require.NoError(t, err)
 
 	evaluated, err := host.New(provider.Builtin(), host.DefaultLimits(), nil).Evaluate(ctx, resolved.Closure, module)

@@ -12,7 +12,7 @@ const emptyAddress = (): TestAddress => ({ owner: '', name: '', line: '' })
 
 describe('a test address', () => {
   it('is read and written back losslessly', () => {
-    for (const value of ['stroppy/tpcc-server@v1', 'acme/check@1.2.3', 'acme/check@0.4.0-rc.2']) {
+    for (const value of ['stroppy/tpcc-postgres@v1', 'acme/check@1.2.3', 'acme/check@0.4.0-rc.2']) {
       expect(testAddress(parseTestAddress(value) ?? emptyAddress())).toBe(value)
     }
   })

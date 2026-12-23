@@ -186,8 +186,8 @@ func TestE2EExamples(t *testing.T) {
 		require.Len(t, item.Inputs, len(want.Inputs))
 	}
 
-	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?test=stroppy/tpcb-server", nil, tok), http.StatusOK, &gallery)
-	require.Len(t, gallery.Data, 2)
+	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?test=stroppy/tpcb-mysql", nil, tok), http.StatusOK, &gallery)
+	require.Len(t, gallery.Data, 1)
 	require.Equal(t, "tpcb-mysql", gallery.Data[0].ID)
 
 	t.Run("an example becomes a preset of the tenant", func(t *testing.T) {
@@ -273,7 +273,7 @@ func TestE2EExamples(t *testing.T) {
 		}
 		e.want(e.req(http.MethodGet, base+"/runs/"+receipt.ID, nil, tok), http.StatusOK, &run)
 		require.Equal(t, receipt.ClosureSHA256, run.Pack.ClosureSHA256)
-		require.Regexp(t, `^stroppy/tpcc-server@\d+\.\d+\.\d+$`, run.Pack.Test)
+		require.Regexp(t, `^stroppy/tpcc-postgres@\d+\.\d+\.\d+$`, run.Pack.Test)
 
 		// The run carries what the example gave it.
 		var warehouses, duration, given string

@@ -55,6 +55,9 @@ type Machine struct {
 	// provider's default.
 	Platform string
 	Disks    map[string]float64
+	// Ordered are the disk sizes the launch itself names: they are created
+	// as named, and only a disk it leaves out is grown to the machine's ceiling.
+	Ordered map[string]float64
 	// Value is the machine as the code sees it in st.
 	Value *decl.Machine
 	// Brought is the stand's record this machine runs on (nil: created).
@@ -460,7 +463,7 @@ func bindRole(
 
 		if len(brought) == 0 {
 			bound.CPU, bound.RAMGB, bound.Platform = ordered.VCPU, ordered.RAMGB, ordered.Platform
-			bound.Disks = maps.Clone(disks)
+			bound.Disks, bound.Ordered = maps.Clone(disks), ordered.Disks
 		} else {
 			stand := &brought[index-1]
 			bound.Name, bound.Brought, bound.Disks = stand.Name, stand, maps.Clone(disks)
