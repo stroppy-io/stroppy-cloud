@@ -2,8 +2,8 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
-load("stroppy/etcd@v1", "etcd")
-load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION")
+load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
+load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION", haproxy_metrics = "metrics")
 load("stroppy/patroni@v1", "client", "patroni", "url", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_fields = "fields")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
@@ -46,7 +46,7 @@ tpcb_patroni = test(
     measures = [tps, qps, latency, errors], score = tps,
     system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},
     ranks = [rank("best", tps, aggregate = "best", compare_by = [tpcb_fields.branches, tpcb_fields.procedures], partition = [hw_class()])],
-    metrics = transaction_metrics + patroni_metrics,
+    metrics = transaction_metrics + patroni_metrics + etcd_metrics + haproxy_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(tps.series()), chart(latency.series()))),
 )

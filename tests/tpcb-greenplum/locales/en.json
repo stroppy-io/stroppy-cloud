@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on Greenplum",
+  "about": "The bank teller transaction. One coordinator and segment hosts.",
+  "inputs.hosts": "Segment hosts",
+  "hints.hosts": "The data is spread over all of them.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

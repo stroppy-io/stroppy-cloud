@@ -1,5 +1,8 @@
 {
   "title": "OrioleDB",
   "about": "PostgreSQL whose tables the OrioleDB engine keeps. One server.",
-  "inputs.version": "Version"
+  "inputs.version": "Version",
+  "metrics.orioledb_busy": "Pages of its pools in use, %",
+  "metrics.orioledb_dirty": "Pages of its pools not written yet, %",
+  "metrics.orioledb_undo": "Undo log, bytes"
 }

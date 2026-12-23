@@ -3,11 +3,11 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "minutes", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
-load("stroppy/etcd@v1", "etcd")
-load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION")
+load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
+load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION", haproxy_metrics = "metrics")
 load("stroppy/patroni@v1", "patroni", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_client = "client", postgres_fields = "fields",
      postgres_url = "url")
-load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT")
+load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT", pgbouncer_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
      stroppy_fields = "fields")
@@ -56,7 +56,7 @@ tpcc_patroni_pgbouncer = test(
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "PgBouncer": PGBOUNCER, "HAProxy": HAPROXY},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.procedures], partition = [hw_class()])],
-    metrics = transaction_metrics + patroni_metrics,
+    metrics = transaction_metrics + patroni_metrics + etcd_metrics + haproxy_metrics + pgbouncer_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )

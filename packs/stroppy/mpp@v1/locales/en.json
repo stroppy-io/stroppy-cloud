@@ -1,5 +1,14 @@
 {
   "title": "Greenplum family",
   "about": "Greenplum, Greengage, WarehousePG, OpenGPDB and Cloudberry: a coordinator and segments.",
-  "inputs.release": "Database"
+  "inputs.version": "Version",
+  "metrics.mpp_down": "Segments that are down",
+  "metrics.mpp_rows": "Rows read per second, by segment",
+  "metrics.mpp_commits": "Transactions per second, by segment",
+  "metrics.mpp_reads": "Blocks read from disk per second, by segment",
+  "metrics.mpp_spill": "Bytes spilled to disk per second, by segment",
+  "metrics.mpp_queue": "Statements in the queue: running and waiting",
+  "metrics.mpp_locks": "Locks in the cluster, by mode",
+  "metrics.mpp_interconnect": "Packets lost between segments per second, by machine",
+  "metrics.mpp_mirror_lag": "Mirror lag, bytes, by segment"
 }

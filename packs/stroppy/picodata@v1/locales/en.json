@@ -2,7 +2,13 @@
   "title": "Picodata",
   "about": "A Picodata cluster over the machines of a role.",
   "inputs.version": "Version",
-  "metrics.pico_conflicts": "Transaction conflicts per second",
   "metrics.pico_latency": "Query latency, 95th percentile, seconds",
-  "metrics.pico_queries": "Queries per second"
+  "metrics.pico_queries": "Queries per second",
+  "metrics.pico_errors": "Failed queries per second",
+  "metrics.pico_instances": "Queries per second, by instance",
+  "metrics.pico_cpu": "Cores in use, by instance",
+  "metrics.pico_loop": "One turn of the event loop, milliseconds",
+  "metrics.pico_memory": "Memory for tables in use, %",
+  "metrics.pico_lag": "Replica lag, seconds",
+  "metrics.pico_rpc": "Calls between instances, 99th percentile, seconds"
 }

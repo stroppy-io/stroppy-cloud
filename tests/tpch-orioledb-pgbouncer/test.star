@@ -3,7 +3,7 @@ load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/orioledb@v1", "DISK_FACTOR", "client", "orioledb", "url", orioledb_fields = "fields", orioledb_metrics = "metrics")
-load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT")
+load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT", pgbouncer_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
 load("stroppy/tpch@v1", "at_once", "pass_seconds", "power_seconds", "qphh", "throughput_seconds", "tpch", "values", tpch_fields = "fields",
@@ -41,7 +41,7 @@ tpch_orioledb_pgbouncer = test(
     measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds], score = qphh,
     system = lambda i: {"OrioleDB": i.version, "PgBouncer": PGBOUNCER},
     ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()])],
-    metrics = query_metrics + orioledb_metrics,
+    metrics = query_metrics + orioledb_metrics + pgbouncer_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(pass_seconds.value())), chart(queries_per_hour.series()))),
 )

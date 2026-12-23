@@ -183,8 +183,9 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 }
 
 // unmetered are the servers without a Prometheus endpoint or an exporter:
-// their containers' own metrics are what there is.
-var unmetered = map[string]bool{"pg_noop": true, "own_image": true}
+// their containers' own metrics are what there is.  A standby coordinator
+// takes no sessions: the acting one tells how far it is behind.
+var unmetered = map[string]bool{"pg_noop": true, "own_image": true, "mpp_standby": true}
 
 // outside is what watches a database that is not on the stand: there is
 // nothing on the drawing to link it to.

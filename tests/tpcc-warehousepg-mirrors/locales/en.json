@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on WarehousePG with mirrors",
+  "about": "Orders in warehouses. Two coordinators and segment hosts, a mirror of every segment on another host.",
+  "inputs.hosts": "Segment hosts",
+  "hints.hosts": "The data is spread over all of them.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

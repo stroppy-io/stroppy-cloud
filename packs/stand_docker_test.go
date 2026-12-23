@@ -66,8 +66,9 @@ func TestStandsComeUp(t *testing.T) {
 		{"tpcc-mariadb-galera-proxysql", nil},
 		{"tpcc-mariadb-galera-maxscale", nil},
 		{"tpcc-pgbouncer", nil},
-		{"tpch-mpp", nil},
-		{"tpch-mpp", map[string]any{"release": "greenplum-6.27.1"}},
+		{"tpch-greengage", nil},
+		{"tpcc-greengage-mirrors", nil},
+		{"tpch-greenplum", map[string]any{"version": "6.27.1"}},
 	} {
 		t.Run(fmt.Sprintf("%s%v", tc.test, tc.inputs), func(t *testing.T) {
 			t.Parallel()

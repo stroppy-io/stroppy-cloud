@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C на OpenGPDB",
+  "about": "Заказы на складах. Координатор и машины сегментов.",
+  "inputs.hosts": "Машины сегментов",
+  "hints.hosts": "Данные разложены по всем поровну.",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

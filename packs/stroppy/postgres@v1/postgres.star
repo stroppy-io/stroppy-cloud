@@ -41,6 +41,13 @@ metrics = [
          'label_replace(sum(rate(pg_stat_database_tup_fetched[1m])), "rows", "fetched", "", "")',
          'label_replace(sum(rate(pg_stat_database_tup_inserted[1m])) + sum(rate(pg_stat_database_tup_updated[1m])) + sum(rate(pg_stat_database_tup_deleted[1m])), "rows", "written", "", "")'])),
     pick("pg_lag", name = "pg_replication_lag_seconds", agg = "max"),
+    # What the busy sessions wait for: a lock, the disk, the log.
+    pick("pg_waits", expr = 'sum by (wait_event_type, wait_event) (pg_stat_activity_count{state="active"}) > 0'),
+    pick("pg_io", expr = " or ".join([
+         'label_replace(sum(rate(pg_stat_database_blk_read_time[1m])) / 1000, "blocks", "read", "", "")',
+         'label_replace(sum(rate(pg_stat_database_blk_write_time[1m])) / 1000, "blocks", "write", "", "")'])),
+    pick("pg_temp", expr = "sum(rate(pg_stat_database_temp_bytes[1m]))"),
+    pick("pg_oldest", expr = "max(pg_long_running_transactions_oldest_timestamp_seconds)"),
 ]
 
 # -- The configuration --

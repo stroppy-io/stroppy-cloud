@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on Greengage",
+  "about": "Orders in warehouses. One coordinator and segment hosts.",
+  "inputs.hosts": "Segment hosts",
+  "hints.hosts": "The data is spread over all of them.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

@@ -2,8 +2,13 @@
   "title": "CockroachDB",
   "about": "Один узел или кластер.",
   "inputs.version": "Версия",
-  "metrics.crdb_cpu": "Загрузка процессора, %",
+  "metrics.crdb_cpu": "Загрузка процессора, %, по узлам",
   "metrics.crdb_latency": "Задержка операторов, 95-й перцентиль, секунды",
   "metrics.crdb_statements": "Операторов в секунду по видам",
-  "metrics.crdb_transactions": "Транзакций в секунду по исходам"
+  "metrics.crdb_transactions": "Транзакций в секунду по исходам",
+  "metrics.crdb_restarts": "Перезапуски транзакций в секунду, по причинам",
+  "metrics.crdb_fsync": "Запись журнала на диск, 99-й перцентиль, секунды",
+  "metrics.crdb_commit": "Фиксация через Raft, 99-й перцентиль, секунды",
+  "metrics.crdb_sublevels": "Очередь на слияние файлов, уровней",
+  "metrics.crdb_leases": "Диапазоны, за которые отвечает узел"
 }

@@ -2,7 +2,13 @@
   "title": "Picodata",
   "about": "Кластер Picodata на машинах роли.",
   "inputs.version": "Версия",
-  "metrics.pico_conflicts": "Конфликтов транзакций в секунду",
   "metrics.pico_latency": "Задержка запросов, 95-й перцентиль, секунды",
-  "metrics.pico_queries": "Запросов в секунду"
+  "metrics.pico_queries": "Запросов в секунду",
+  "metrics.pico_errors": "Запросов с ошибкой в секунду",
+  "metrics.pico_instances": "Запросов в секунду, по экземплярам",
+  "metrics.pico_cpu": "Занято ядер, по экземплярам",
+  "metrics.pico_loop": "Один оборот цикла событий, миллисекунды",
+  "metrics.pico_memory": "Занято памяти под таблицы, %",
+  "metrics.pico_lag": "Отставание реплики, секунды",
+  "metrics.pico_rpc": "Вызовы между экземплярами, 99-й перцентиль, секунды"
 }

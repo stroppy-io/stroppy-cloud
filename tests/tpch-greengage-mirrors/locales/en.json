@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H on Greengage with mirrors",
+  "about": "Twenty-two analytic queries. Two coordinators and segment hosts, a mirror of every segment on another host.",
+  "inputs.hosts": "Segment hosts",
+  "hints.hosts": "The data is spread over all of them.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode",
+  "ranks.best": "Best result"
+}

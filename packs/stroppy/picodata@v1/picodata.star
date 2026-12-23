@@ -19,7 +19,13 @@ client = struct(driver = "picodata", pool = "postgres", options = {})
 metrics = [
     pick("pico_queries", expr = "sum(rate(pico_sql_query_duration_count[1m]))"),
     pick("pico_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(pico_sql_query_duration_bucket[1m])))"),
-    pick("pico_conflicts", expr = "sum(rate(tnt_memtx_mvcc_conflicts[1m]))"),
+    pick("pico_errors", expr = "sum(rate(pico_sql_query_errors_total[1m]))"),
+    pick("pico_instances", expr = "sum by (instance_name) (rate(pico_sql_query_total[1m]))"),
+    pick("pico_cpu", expr = "sum by (instance_name) (rate(tnt_cpu_user_time[1m]) + rate(tnt_cpu_system_time[1m]))"),
+    pick("pico_loop", expr = "max by (instance_name) (tnt_ev_loop_time)"),
+    pick("pico_memory", expr = "max by (instance_name) (tnt_slab_quota_used_ratio)"),
+    pick("pico_lag", expr = "max(tnt_replication_lag)"),
+    pick("pico_rpc", expr = "histogram_quantile(0.99, sum by (le, proc_name) (rate(pico_rpc_request_duration_bucket[1m])))"),
 ]
 
 def url(host, port = PORT):

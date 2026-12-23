@@ -6,7 +6,7 @@ load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/ceph@v1", "ceph", CEPH = "VERSION")
 load("stroppy/garage@v1", "garage", GARAGE = "VERSION")
-load("stroppy/haproxy@v1", "haproxy")
+load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
 load("stroppy/lakekeeper@v1", "catalog_url", "lakekeeper", LAKEKEEPER = "VERSION")
 load("stroppy/minio@v1", "minio", MINIO = "VERSION")
 load("stroppy/postgres@v1", "postgres")
@@ -79,7 +79,7 @@ tpcds_trino_s3 = test(
     measures = [write_seconds, loaded_bytes, power_seconds, throughput_seconds, maintenance_seconds, queries_per_hour], score = power_seconds,
     system = system,
     ranks = [rank("power", power_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()])],
-    metrics = query_metrics,
+    metrics = query_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(power_seconds.value()), stat(throughput_seconds.value()),
                                                     stat(maintenance_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),

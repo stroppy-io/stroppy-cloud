@@ -1,4 +1,8 @@
 {
   "title": "Patroni",
-  "about": "Кластер PostgreSQL: Patroni выбирает главный сервер через etcd."
+  "about": "Кластер PostgreSQL: Patroni выбирает главный сервер через etcd.",
+  "metrics.patroni_primary": "Какой сервер главный",
+  "metrics.patroni_behind": "Отставание реплики от главного, байт",
+  "metrics.patroni_streaming": "Сколько реплик получают журнал",
+  "metrics.patroni_etcd": "С последнего ответа etcd, секунды"
 }

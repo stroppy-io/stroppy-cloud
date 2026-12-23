@@ -1,5 +1,14 @@
 {
   "title": "Семейство Greenplum",
   "about": "Greenplum, Greengage, WarehousePG, OpenGPDB и Cloudberry: координатор и сегменты.",
-  "inputs.release": "База данных"
+  "inputs.version": "Версия",
+  "metrics.mpp_down": "Недоступные сегменты",
+  "metrics.mpp_rows": "Прочитано строк в секунду, по сегментам",
+  "metrics.mpp_commits": "Транзакций в секунду, по сегментам",
+  "metrics.mpp_reads": "Прочитано блоков с диска в секунду, по сегментам",
+  "metrics.mpp_spill": "Записано временных файлов на диск, байт/с, по сегментам",
+  "metrics.mpp_queue": "Запросы в очереди: выполняются и ждут",
+  "metrics.mpp_locks": "Блокировки в кластере, по видам",
+  "metrics.mpp_interconnect": "Потеряно пакетов между сегментами в секунду, по машинам",
+  "metrics.mpp_mirror_lag": "Отставание зеркал, байт, по сегментам"
 }

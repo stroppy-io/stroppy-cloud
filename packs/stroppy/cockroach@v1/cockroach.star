@@ -29,8 +29,15 @@ metrics = [
          'label_replace(rate(sql_insert_count[1m]), "statements", "insert", "", "")',
          'label_replace(rate(sql_update_count[1m]), "statements", "update", "", "")',
          'label_replace(rate(sql_delete_count[1m]), "statements", "delete", "", "")'])),
-    pick("crdb_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(exec_latency_bucket[1m])))"),
-    pick("crdb_cpu", name = "sys_cpu_combined_percent_normalized"),
+    pick("crdb_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(sql_service_latency_bucket[1m]))) / 1e9"),
+    pick("crdb_cpu", expr = "100 * avg by (node_id) (sys_cpu_combined_percent_normalized)"),
+    pick("crdb_restarts", expr = " or ".join([
+         'label_replace(sum(rate(txn_restarts_writetooold[1m])), "reason", "write too old", "", "")',
+         'label_replace(sum(rate(txn_restarts_serializable[1m])), "reason", "serializable", "", "")'])),
+    pick("crdb_fsync", expr = "histogram_quantile(0.99, sum by (le, node_id) (rate(storage_wal_fsync_latency_bucket[1m]))) / 1e9"),
+    pick("crdb_commit", expr = "histogram_quantile(0.99, sum by (le, node_id) (rate(raft_process_logcommit_latency_bucket[1m]))) / 1e9"),
+    pick("crdb_sublevels", expr = "max by (node_id) (storage_l0_sublevels)"),
+    pick("crdb_leases", expr = "sum by (node_id) (replicas_leaseholders)"),
 ]
 
 # Its allocator asks for huge pages by madvise: database_host(role, thp = kernel.thp).

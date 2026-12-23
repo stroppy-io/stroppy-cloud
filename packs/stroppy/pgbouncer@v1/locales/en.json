@@ -1,4 +1,7 @@
 {
   "title": "PgBouncer",
-  "about": "A pooler in front of PostgreSQL: many clients over a few server connections."
+  "about": "A pooler in front of PostgreSQL: many clients over a few server connections.",
+  "metrics.pgb_waiting": "Clients waiting for a connection",
+  "metrics.pgb_wait": "Mean wait for a connection, seconds",
+  "metrics.pgb_servers": "Connections to the server"
 }

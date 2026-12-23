@@ -2,8 +2,13 @@
   "title": "CockroachDB",
   "about": "One node or a cluster.",
   "inputs.version": "Version",
-  "metrics.crdb_cpu": "Processor load, %",
+  "metrics.crdb_cpu": "Processor load, %, by node",
   "metrics.crdb_latency": "Statement latency, 95th percentile, seconds",
   "metrics.crdb_statements": "Statements per second, by kind",
-  "metrics.crdb_transactions": "Transactions per second, by outcome"
+  "metrics.crdb_transactions": "Transactions per second, by outcome",
+  "metrics.crdb_restarts": "Transactions restarted per second, by reason",
+  "metrics.crdb_fsync": "Write of the log to disk, 99th percentile, seconds",
+  "metrics.crdb_commit": "Commit through Raft, 99th percentile, seconds",
+  "metrics.crdb_sublevels": "Files waiting for compaction, levels",
+  "metrics.crdb_leases": "Ranges a node answers for"
 }

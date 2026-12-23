@@ -1,4 +1,8 @@
 {
   "title": "Patroni",
-  "about": "A PostgreSQL cluster: Patroni elects the primary through etcd."
+  "about": "A PostgreSQL cluster: Patroni elects the primary through etcd.",
+  "metrics.patroni_primary": "Which server is the primary",
+  "metrics.patroni_behind": "How far a standby is behind the primary, bytes",
+  "metrics.patroni_streaming": "Standbys that receive the log",
+  "metrics.patroni_etcd": "Since the last answer of etcd, seconds"
 }

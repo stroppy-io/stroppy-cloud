@@ -5,5 +5,9 @@
   "metrics.pg_cache": "Cache hit ratio, %",
   "metrics.pg_lag": "Replication lag, seconds",
   "metrics.pg_rows": "Rows per second",
-  "metrics.pg_sessions": "Sessions by state"
+  "metrics.pg_sessions": "Sessions by state",
+  "metrics.pg_waits": "What the busy sessions wait for",
+  "metrics.pg_io": "Seconds spent on reading and writing blocks, per second",
+  "metrics.pg_temp": "Temporary files, bytes per second",
+  "metrics.pg_oldest": "Oldest transaction, seconds"
 }

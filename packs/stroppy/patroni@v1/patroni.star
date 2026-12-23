@@ -1,5 +1,6 @@
 # Patroni: PostgreSQL on every machine of a role, one of them the primary.
 load("@stand", "link", "process", "service")
+load("@test", "pick")
 load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "SHM_MB", "exporter_of", "hba_text", "known", "login", "pages_of", "queries_of", "replication", "settings_of",
      "text_of", postgres_client = "client", postgres_fields = "fields", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "product")
@@ -7,7 +8,13 @@ load("stroppy/std@v1", "product")
 VERSION = "4.1.5"
 _rest = 8008
 _patroni, _init = "/etc/stroppy/patroni.yml", "/etc/stroppy/init.sh"
-fields, client, url, metrics = postgres_fields, postgres_client, postgres_url, postgres_metrics
+fields, client, url = postgres_fields, postgres_client, postgres_url
+metrics = postgres_metrics + [
+    pick("patroni_primary", expr = "sum by (name) (patroni_primary)"),
+    pick("patroni_behind", expr = "scalar(max(patroni_xlog_location)) - max by (name) (patroni_xlog_replayed_location > 0)"),
+    pick("patroni_streaming", expr = "count(patroni_postgres_streaming == 1)"),
+    pick("patroni_etcd", expr = "time() - min by (name) (patroni_dcs_last_seen)"),
+]
 
 # Our Patroni 4.1.5 images by PostgreSQL major (deployments/README.md).
 _patroni_images = {

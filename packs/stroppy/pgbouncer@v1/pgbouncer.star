@@ -1,12 +1,22 @@
 # PgBouncer in front of PostgreSQL: many clients over a few server
 # connections, each lent for one transaction.
 load("@stand", "service")
+load("@test", "pick")
 load("stroppy/postgres@v1", "login")
 load("stroppy/std@v1", "product")
 
 VERSION = "1.24.1"
 PORT = 6432
 _exporter_port = 9127
+
+metrics = [
+    pick("pgb_waiting", expr = "sum(pgbouncer_pools_client_waiting_connections)"),
+    pick("pgb_wait", expr = "sum(rate(pgbouncer_stats_totals_client_wait_seconds_total[1m])) / sum(rate(pgbouncer_stats_totals_sql_transactions_pooled_total[1m]))"),
+    pick("pgb_servers", expr = " or ".join([
+         'label_replace(sum(pgbouncer_pools_server_active_connections), "connections", "active", "", "")',
+         'label_replace(sum(pgbouncer_pools_server_idle_connections), "connections", "idle", "", "")'])),
+]
+
 _conf, _users = "/etc/pgbouncer/pgbouncer.ini", "/etc/pgbouncer/userlist.txt"
 
 def _within(value, low, high):
