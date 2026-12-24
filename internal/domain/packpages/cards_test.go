@@ -68,8 +68,8 @@ func TestFaceCard(t *testing.T) {
 			Inputs: []abi.InputM{
 				{Key: "version", Facet: abi.FacetSystem},
 				{Key: "ha", Facet: abi.FacetOption, Default: "none"},
-				{Key: "pooler", Facet: abi.FacetOption, Default: false},
-				{Key: "sync", Kind: kindNumber, Facet: abi.FacetOption, Default: 1},
+				{Key: "pooler", Kind: kindSwitch, Facet: abi.FacetOption, Default: false},
+				{Key: "sync", Kind: "int", Facet: abi.FacetOption, Default: 1},
 				{Key: "replicas", Facet: abi.FacetTopology, Default: 0},
 				{Key: "tuning"},
 				{Key: "warehouses", Facet: abi.FacetScale},
@@ -94,9 +94,9 @@ func TestFaceCard(t *testing.T) {
 		system []CardChip
 	}{
 		{
-			"the system's name heads its version; usual options and counts are left out",
+			"the system's name heads its version; untouched switches and counts are left out",
 			map[string]string{"version": "17", "ha": "none", "pooler": "false", "replicas": "2"},
-			[]CardChip{{"version", "PostgreSQL", "17"}},
+			[]CardChip{{"version", "PostgreSQL", "17"}, {"ha", "High availability", "none"}},
 		},
 		{
 			"an option the launch turned on is a part of the configuration",
@@ -226,7 +226,7 @@ func TestListCardsFindsThePreviousComparableRun(t *testing.T) {
 func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	t.Parallel()
 
-	r, release := smoke(t, map[string]string{"engine": "pg", "copies": "group", "audit": "off"})
+	r, release := smoke(t, map[string]string{"engine": "pg", "copies": "group", "audit": "false"})
 	r.CreatedAt = time.Unix(1000, 0)
 	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
 	r.Snapshot.Pack.Topology = &bind.Plan{System: []decl.SystemPart{{Name: "Trino", Version: "484"}, {Name: "Ranger", Version: "2.9.0"}}}
@@ -234,13 +234,13 @@ func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	release.Test.Inputs = []abi.InputM{
 		{Key: "engine", Facet: abi.FacetSystem},
 		{Key: "copies", Facet: abi.FacetOption, Default: "none"},
-		{Key: "audit", Facet: abi.FacetOption, Default: "off"},
+		{Key: "audit", Kind: kindSwitch, Facet: abi.FacetOption, Default: false},
 	}
 
 	earlier := func(at int64, version string) ScoredRun {
 		return ScoredRun{
 			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Test: smokeName,
-			Inputs:   map[string]string{"engine": "pg", "copies": "group", "audit": "off"},
+			Inputs:   map[string]string{"engine": "pg", "copies": "group", "audit": "false"},
 			System:   []decl.SystemPart{{Name: "Trino", Version: version}, {Name: "Ranger", Version: "2.9.0"}},
 			Measures: map[string]run.PackMeasureResult{"rate": {Value: 3}},
 		}
@@ -256,7 +256,7 @@ func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	card := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID]
 	require.Equal(t, []CardChip{
 		{Label: "Trino", Value: "484"}, {Label: "Ranger", Value: "2.9.0"}, {Input: "copies", Label: "copies", Value: "group"},
-	}, card.System, "the parts, then the options the launch changed")
+	}, card.System, "the parts, then the options, without an untouched switch")
 	require.Equal(t, match.ID, card.Previous.RunID)
 }
 

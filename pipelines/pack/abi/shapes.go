@@ -114,8 +114,8 @@ type Input struct {
 const (
 	// FacetSystem names a part of the system under test; always shown.
 	FacetSystem = "system"
-	// FacetOption is a part the system may have: a number is always shown,
-	// anything else when the launch changed its default.
+	// FacetOption is a part the system may have: a number or a choice is
+	// always shown, a switch when the launch turned it.
 	FacetOption = "option"
 	// FacetTopology is how many of a part there are; the stand shows it.
 	FacetTopology = "topology"

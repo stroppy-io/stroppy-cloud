@@ -147,9 +147,9 @@ parts. An input says what it is with `facet`:
 - `"system"`: a part that identifies the system (its version, the storage,
   the catalog). Always shown; the first one heads the line, under the name
   `system` gives, and takes the accent colour;
-- `"option"`: a part the system may have (`ha`, `pgbouncer`,
-  `replication`). A number is always shown (synchronous standbys, copies);
-  a switch or a choice only when the launch changed its default;
+- `"option"`: a part the system may have (`procedures`,
+  `sync`). A number or a choice is always shown (synchronous standbys, copies,
+  nodes); a switch only when the launch turned it;
 - `"topology"`: how many of a part there are (`replicas`, `haproxy`,
   `nodes`). Never shown as an input: the stand line has the machines;
 - `"scale"`: the size of the data (`warehouses`, `scale_factor`);
