@@ -35,12 +35,13 @@ metrics = [
     pick("trino_s3_latency", expr = 'max by ("graphene.agent") (%sLatency_OneMinute_P99)' % _s3),
 ]
 
-def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 80, traces = True):
+def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 80, traces = False):
     """The first machine is the coordinator and works too. s3: the storage as
     every machine of `on` sees it, a product on each of them. beside_gb: the
     memory of a machine that other products on the first one take; every node
     leaves as much, for a query is spread evenly. traces: a span for every
-    query and its stages, sent to the machine's agent."""
+    query and its stages, sent to the machine's agent, and for
+    every read of the storage too: millions in minutes on large tables."""
     first = on.first()
 
     def files(m):

@@ -21,3 +21,7 @@ def test_loads_then_gathers_statistics_then_asks():
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, False])
     t.eq(["ANALYZE store_sales" in calls[-2], "--benchmark=true" in calls[-1], ":8080?" in calls[-1]], [True, True, True])
+
+def test_no_span_for_every_read():
+    st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
+    t.eq("tracing.enabled" in st.trino.files(st.engine.first())["/etc/trino/config.properties"], False)
