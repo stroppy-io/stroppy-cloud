@@ -20,6 +20,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -720,10 +721,39 @@ func addPackTopology(out *oas.RunOverview, source *run.Run) {
 	for _, name := range slices.Sorted(maps.Keys(containers)) {
 		state := containers[name]
 		item := oas.RunOverviewComponentsItem{
-			ID: name, Role: state.Role, Machine: state.Machine,
-			Status: oas.RunOverviewComponentsItemStatus(orDefault(state.Status, "pending")),
+			ID: strings.TrimPrefix(name, spec.ContainerName(source.GrapheneID(), "")), Role: state.Role,
+			Machine: state.Machine, Status: oas.RunOverviewComponentsItemStatus(orDefault(state.Status, "pending")),
 		}
+		describeComponent(&item, source, name)
 		out.Components = append(out.Components, item)
+	}
+}
+
+// describeComponent adds what the plan knows of a container: its image and
+// ports. A kept stand's containers carry the name of the run that made them,
+// so the service is found by the end of the name.
+func describeComponent(item *oas.RunOverviewComponentsItem, source *run.Run, container string) {
+	if source.Snapshot.Pack == nil || source.Snapshot.Pack.Topology == nil {
+		return
+	}
+
+	components := source.Snapshot.Pack.Topology.Components
+
+	index := slices.IndexFunc(components, func(plan bind.ComponentPlan) bool {
+		return slices.Contains(plan.Machines, item.Machine) && strings.HasSuffix(container, "-"+item.Machine+"-"+plan.Key)
+	})
+	if index < 0 {
+		return
+	}
+
+	component := components[index]
+	item.ID = item.Machine + "-" + component.Key
+	item.Image, item.Scrape = optString(component.Image), optString(component.Scrape)
+
+	address := optString(source.State.Machines[item.Machine].PrivateIP)
+	for _, port := range component.Ports {
+		item.Endpoints = append(item.Endpoints,
+			oas.RunOverviewComponentsItemEndpointsItem{Address: address, Port: oas.NewOptInt(port)})
 	}
 }
 

@@ -1,10 +1,14 @@
 package api
 
 import (
+	"cmp"
+	"slices"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 )
@@ -50,4 +54,33 @@ func TestPackTopologyOf(t *testing.T) {
 	require.Equal(t, []oas.PackRunTopologyLinksItem{
 		{From: "manager", To: "server", Protocol: oas.NewOptString("tcp"), Port: oas.NewOptInt(5432), Local: oas.NewOptBool(true)},
 	}, got.Links)
+}
+
+// A container is told by its service and its machine, whichever run created
+// it, with the image and the addresses the plan and the machine know.
+func TestOverviewTellsEveryContainerByItsService(t *testing.T) {
+	t.Parallel()
+
+	r := run.Run{ID: uuid.New()}
+	r.Snapshot.Pack = &run.PackSnapshot{Topology: &bind.Plan{Components: []bind.ComponentPlan{
+		{Key: "server", Machines: []string{"db-1"}, Image: "db:1", Ports: []int{5432, 8008}, Scrape: ":8008/metrics"},
+		{Key: "manager", Machines: []string{"db-1"}, Within: "server"},
+	}}}
+	r.State.Machines = map[string]run.MachineState{"db-1": {Role: "db", PrivateIP: "10.0.0.5"}}
+	r.State.Containers = map[string]run.ContainerState{
+		uuid.NewString() + "-db-1-server":        {Role: "db", Machine: "db-1", Status: "ready"},
+		r.ID.String() + "-db-1-unknown-exporter": {Role: "db", Machine: "db-1", Status: "ready"},
+	}
+
+	got := overviewOf(r, false).Components
+	slices.SortFunc(got, func(a, b oas.RunOverviewComponentsItem) int { return cmp.Compare(a.ID, b.ID) })
+
+	at := oas.NewOptString("10.0.0.5")
+	require.Equal(t, []oas.RunOverviewComponentsItem{
+		{
+			ID: "db-1-server", Role: "db", Machine: "db-1", Status: "ready", Image: oas.NewOptString("db:1"), Scrape: oas.NewOptString(":8008/metrics"),
+			Endpoints: []oas.RunOverviewComponentsItemEndpointsItem{{Address: at, Port: oas.NewOptInt(5432)}, {Address: at, Port: oas.NewOptInt(8008)}},
+		},
+		{ID: "db-1-unknown-exporter", Role: "db", Machine: "db-1", Status: "ready"},
+	}, got)
 }
