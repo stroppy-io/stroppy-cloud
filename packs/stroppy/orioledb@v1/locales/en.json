@@ -1,6 +1,6 @@
 {
   "title": "OrioleDB",
-  "about": "PostgreSQL whose tables the OrioleDB engine keeps. One server.",
+  "about": "PostgreSQL whose tables the OrioleDB engine keeps: one server, or a cluster under Patroni.",
   "inputs.version": "Version",
   "metrics.orioledb_busy": "Pages of its pools in use, %",
   "metrics.orioledb_dirty": "Pages of its pools not written yet, %",

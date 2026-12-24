@@ -1,4 +1,5 @@
-# Patroni: PostgreSQL on every machine of a role, one of them the primary.
+# Patroni: PostgreSQL, or a fork of it, on every machine of a role, one of
+# them the primary.
 load("@stand", "link", "process", "service")
 load("@test", "pick")
 load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "SHM_MB", "exporter_of", "hba_text", "known", "login", "pages_of", "queries_of", "replication", "settings_of",
@@ -24,7 +25,16 @@ _patroni_images = {
     "18": "sha256:8d0cb5df9499fd03035de30e60b41149e037c02fd3f4c8a6be9616089ef71fa2",
 }
 
-def _patroni_text(m, version, dcs, sync, members, settings):
+def _postgres(version, clients, data, settings, queries):
+    """The server Patroni runs when the test names no other."""
+    known(version, settings)
+    return struct(
+        settings = lambda m: settings_of(m, version, clients, data, settings, queries), locale = "C.UTF-8", init = "", flags = [], queries = queries_of(version),
+        huge_pages = pages_of(version, clients, data, settings), bin_dir = "/usr/lib/postgresql/%s/bin" % version, rewind = True,
+        image = "registry.stroppy.io/stroppy-io/patroni:pg%s-%s@%s" % (version, VERSION, _patroni_images[version]),
+    )
+
+def _patroni_text(m, engine, dcs, sync, members, settings):
     out = [
         "scope: stroppy", "name: " + m.name,
         "restapi:", "  listen: 0.0.0.0:%d" % _rest, "  connect_address: %s:%d" % (m.ip, _rest),
@@ -33,10 +43,10 @@ def _patroni_text(m, version, dcs, sync, members, settings):
     if [m.name] == members[:1]:
         # One node starts the cluster; the others find it and join.
         out += [
-            "bootstrap:", "  post_init: sh " + _init, "  initdb:", "  - data-checksums", "  - locale: C.UTF-8", "  - encoding: UTF8",
+            "bootstrap:", "  post_init: sh " + _init, "  initdb:", "  - data-checksums", "  - locale: " + engine.locale, "  - encoding: UTF8",
             "  dcs:", "    ttl: 30", "    loop_wait: 10", "    retry_timeout: 10", "    maximum_lag_on_failover: 1048576",
             "    synchronous_mode: %s" % ("on" if sync else "off"), "    synchronous_node_count: %d" % (sync or 1),
-            "    postgresql:", "      use_pg_rewind: true", "      use_slots: true", "      parameters:",
+            "    postgresql:", "      use_pg_rewind: %s" % ("true" if engine.rewind else "false"), "      use_slots: true", "      parameters:",
         ]
         # What every member must hold alike comes from the cluster.
         for name in ["max_connections", "max_worker_processes"]:
@@ -44,7 +54,7 @@ def _patroni_text(m, version, dcs, sync, members, settings):
         out += ['        max_wal_senders: "10"', '        max_replication_slots: "10"', '        max_locks_per_transaction: "64"', '        wal_keep_size: "2048MB"']
     out += [
         "postgresql:", "  listen: 0.0.0.0:%d" % PORT, "  connect_address: %s:%d" % (m.ip, PORT), "  data_dir: %s/pgdata" % DATA,
-        "  bin_dir: /usr/lib/postgresql/%s/bin" % version, "  custom_conf: " + CONF, "  parameters:", "    hba_file: " + HBA,
+        "  bin_dir: " + engine.bin_dir, "  custom_conf: " + CONF, "  parameters:", "    hba_file: " + HBA,
         "  authentication:",
         "    superuser:", "      username: " + login.user, '      password: "%s"' % login.password,
         "    replication:", "      username: " + replication.user, '      password: "%s"' % replication.password,
@@ -52,22 +62,24 @@ def _patroni_text(m, version, dcs, sync, members, settings):
     ]
     return "\n".join(out)
 
-def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, sync = 0, queries = 0):
+def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, sync = 0, queries = 0, engine = None):
     """PostgreSQL on every machine of the role `on`; Patroni elects the
     primary among them through `etcd`. sync: standbys a commit waits for.
-    queries: analytic ones at once, for a load that is not transactions."""
-    known(version, settings)
+    queries: analytic ones at once, for a load that is not transactions.
+    engine: a fork's server (orioledb's engine(...)), which has its own version,
+    settings, clients and queries."""
+    engine = engine or _postgres(version, clients, data, settings, queries)
     if sync >= on.count:
         fail("a commit cannot wait for %d standbys of %d machines" % (sync, on.count))
 
     def files(m):
-        own = settings_of(m, version, clients, data, settings, queries)
+        own = engine.settings(m)
         members = [p.machine.name for p in server.on(on).instances()]
-        return {CONF: text_of(own), HBA: hba_text, _patroni: _patroni_text(m, version, etcd, sync, members, own),
-                _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'\n"}
+        return {CONF: text_of(own), HBA: hba_text, _patroni: _patroni_text(m, engine, etcd, sync, members, own),
+                _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 <<'SQL'\nCREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n%sSQL\n" % engine.init}
 
     server = service(
-        key, on = on, image = "registry.stroppy.io/stroppy-io/patroni:pg%s-%s@%s" % (version, VERSION, _patroni_images[version]),
+        key, on = on, image = engine.image,
         ports = [PORT, _rest], scrape = ":%d/metrics" % _rest, restart = "always", shm_size_mb = SHM_MB, ulimits = {"nofile": 1048576},
         env = {"PGDATA": DATA + "/pgdata"}, mounts = {DATA: data + "/" + key} if data else {}, files = files, cmd = [_patroni],
         after = [etcd.service],
@@ -77,11 +89,11 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
     # etcd who leads, and answers a proxy that asks the same.
     manager = process("patroni", server, _rest)
     return product(
-        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1"), queries = queries_of(version)) + [
+        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1"), flags = engine.flags, queries = engine.queries) + [
             link(manager, server, protocol = "postgres", port = PORT, label = "starts and watches", local = True),
             link(manager, etcd.service, protocol = etcd.protocol, port = etcd.port, label = "who is the primary"),
         ], cluster = struct(port = PORT, label = "replication"),
         # Who is the primary changes: a proxy asks each node over HTTP.
         primary = struct(path = "/primary", port = _rest, by = manager), replica = struct(path = "/replica", port = _rest, by = manager),
-        huge_pages = pages_of(version, clients, data, settings),
+        huge_pages = engine.huge_pages,
     )

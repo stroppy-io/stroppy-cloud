@@ -176,7 +176,7 @@ def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = No
     server = service(
         key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = SHM_MB, ulimits = {"nofile": 1048576},
         env = {"POSTGRES_USER": login.user, "POSTGRES_PASSWORD": login.password, "PGDATA": DATA + "/pgdata",
-               "POSTGRES_INITDB_ARGS": "--data-checksums --locale=" + locale},
+               "POSTGRES_INITDB_ARGS": "--data-checksums --encoding=UTF8 --locale=" + locale},
         mounts = {DATA: data + "/" + key} if data else {},
         files = lambda m: {CONF: text_of(settings(m)), HBA: hba_text,
                            "/docker-entrypoint-initdb.d/00-stroppy.sql": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n" + init},

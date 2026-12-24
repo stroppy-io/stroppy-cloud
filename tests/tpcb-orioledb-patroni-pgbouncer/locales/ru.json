@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B на OrioleDB с Patroni за PgBouncer",
+  "about": "Транзакция банковского кассира. Три сервера под Patroni и пул соединений перед ними.",
+  "inputs.sync": "Синхронные реплики",
+  "hints.sync": "Сколько реплик ждёт фиксация транзакции.",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

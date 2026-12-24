@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H на OrioleDB с Patroni",
+  "about": "Двадцать два аналитических запроса. Три сервера под Patroni, нагрузка идёт на главный.",
+  "inputs.sync": "Синхронные реплики",
+  "hints.sync": "Сколько реплик ждёт фиксация транзакции.",
+  "steps.bench": "Загрузка и бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим",
+  "ranks.best": "Лучший результат"
+}

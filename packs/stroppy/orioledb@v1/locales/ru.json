@@ -1,6 +1,6 @@
 {
   "title": "OrioleDB",
-  "about": "PostgreSQL, таблицы которого хранит движок OrioleDB. Один сервер.",
+  "about": "PostgreSQL, таблицы которого хранит движок OrioleDB: один сервер или кластер под Patroni.",
   "inputs.version": "Версия",
   "metrics.orioledb_busy": "Занято страниц в его пулах, %",
   "metrics.orioledb_dirty": "Страниц его пулов ещё не записано, %",
