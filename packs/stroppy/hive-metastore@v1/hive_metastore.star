@@ -15,7 +15,7 @@ _rules = "/etc/stroppy/jmx.yml"
 metrics = [
     pick("hms_calls", expr = 'sum(rate({__name__=~"hms_api_.*_count"}[1m]))'),
     pick("hms_get_table", expr = "max(hms_api_get_table_99thpercentile)"),
-    pick("hms_heap", expr = "sum(hms_heap_used_value)"),
+    pick("hms_heap", expr = "sum(hms_memory_heap_used_value)"),
 ]
 
 def site(ip, bucket):
