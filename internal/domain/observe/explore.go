@@ -301,23 +301,22 @@ func observedMetricKind(name string, kinds map[string]MetricKind) MetricKind {
 	return KindOf(name)
 }
 
-// agentsPerRead is how many machines one read of the names covers: a host
-// alone gives more than a thousand names, and Graphene refuses an answer
-// over 8 MiB.
-const agentsPerRead = 4
+// namesReads is how many reads of one run's names go at once.
+const namesReads = 8
 
-// nameSelectors split the run's series into reads of a few machines each,
-// the last one for what belongs to no known machine.
+// nameSelectors split the run's series into one read per machine and one for
+// what belongs to none: a node of YDB alone has 14 thousand names, and
+// Graphene refuses an answer over 8 MiB.
 func nameSelectors(agents []string) []string {
 	const every = `__name__=~".+"`
 
-	if len(agents) <= agentsPerRead {
+	if len(agents) == 0 {
 		return []string{"{" + every + "}"}
 	}
 
-	out := make([]string, 0, len(agents))
-	for part := range slices.Chunk(agents, agentsPerRead) {
-		out = append(out, fmt.Sprintf("{%s,%q=~%q}", every, spec.AttrAgent, alternatives(part)))
+	out := make([]string, 0, len(agents)+1)
+	for _, agent := range agents {
+		out = append(out, fmt.Sprintf("{%s,%q=%q}", every, spec.AttrAgent, agent))
 	}
 
 	return append(out, fmt.Sprintf("{%s,%q!~%q}", every, spec.AttrAgent, alternatives(agents)))
@@ -333,20 +332,22 @@ func alternatives(values []string) string {
 	return strings.Join(quoted, "|")
 }
 
-// nameGroups counts the run's series by name and where they are.
-func (s *Service) nameGroups(
-	ctx context.Context, held *run.Run, window Window, ids identities, step time.Duration,
-) ([]promRow, error) {
+// nameGroups counts the run's series by name and where they are: one moment
+// at the window's end that looks back over the whole window, so a name seen
+// at any time of it is listed.
+func (s *Service) nameGroups(ctx context.Context, held *run.Run, window Window, ids identities) ([]promRow, error) {
+	span := max(window.End.Sub(window.Start), time.Minute)
 	selectors := nameSelectors(slices.Sorted(maps.Keys(ids.machineOf)))
 	parts := make([][]promRow, len(selectors))
 	reads, ctx := errgroup.WithContext(ctx)
+	reads.SetLimit(namesReads)
 
 	for i, selector := range selectors {
 		reads.Go(func() error {
-			query := fmt.Sprintf(`count by (__name__, %q, %q, %q, %q) (%s)`,
-				spec.AttrAgent, spec.AttrEntity, attrRole, "service.name", selector)
+			query := fmt.Sprintf(`count by (__name__, %q, %q, %q, %q) (last_over_time(%s[%ds]))`,
+				spec.AttrAgent, spec.AttrEntity, attrRole, "service.name", selector, int(span.Seconds()))
 
-			raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.Start, window.End, step)
+			raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.End.Add(-time.Second), window.End, span)
 			if err != nil {
 				return err
 			}
@@ -368,12 +369,9 @@ func (s *Service) nameGroups(
 }
 
 func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricName, Window, error) {
-	// A range query at a coarse step: every name present at some point of
-	// the window shows up (an instant query sees only one moment).
-	step := max(w.End.Sub(w.Start)/20, time.Minute)
 	ids := identitiesOf(r)
 
-	groups, err := s.nameGroups(ctx, &r, w, ids, step)
+	groups, err := s.nameGroups(ctx, &r, w, ids)
 	if err != nil {
 		return nil, w, err
 	}

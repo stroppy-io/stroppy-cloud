@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ func (f exploreRuns) Get(context.Context, auth.Actor, uuid.UUID, uuid.UUID) (run
 
 // exploreStore records the PromQL it is asked and answers canned matrices.
 type exploreStore struct {
+	mu      sync.Mutex
 	queries []string
 	answer  func(query string) string
 }
@@ -36,7 +38,11 @@ func (s *exploreStore) Raw(_ context.Context, _ Scope, query string, _, _ time.T
 	case strings.HasPrefix(query, "max by (__name__) (changes("):
 		return json.RawMessage(matrix(`{"metric":{"__name__":"pg_stat_database_xact_commit"},"values":[[1800000600,"30"]]}`, `{"metric":{"__name__":"pg_up"},"values":[[1800000600,"1"]]}`)), nil
 	}
+
+	s.mu.Lock()
 	s.queries = append(s.queries, query)
+	s.mu.Unlock()
+
 	return json.RawMessage(s.answer(query)), nil
 }
 
@@ -54,7 +60,11 @@ func matrix(rows ...string) string {
 }
 
 func TestMetricNamesGroupEveryStoredName(t *testing.T) {
-	store := &exploreStore{answer: func(string) string {
+	store := &exploreStore{answer: func(query string) string {
+		if !strings.Contains(query, `"graphene.agent"="fa7f5b0c-db-1"`) {
+			return matrix()
+		}
+
 		return matrix(
 			`{"metric":{"__name__":"node_cpu_seconds_total","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-node-exporter","graphene.role":"machine"},"values":[[1800000060,"8"],[1800000120,"16"]]}`,
 			`{"metric":{"__name__":"pg_up","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-postgres-exporter","graphene.role":"machine"},"values":[[1800000060,"1"]]}`,
@@ -320,16 +330,40 @@ func TestMetricSeriesOfAWideName(t *testing.T) {
 func TestNameSelectors(t *testing.T) {
 	t.Parallel()
 
-	if got := nameSelectors([]string{"a", "b"}); !slices.Equal(got, []string{`{__name__=~".+"}`}) {
-		t.Errorf("a small run: %v", got)
+	if got := nameSelectors(nil); !slices.Equal(got, []string{`{__name__=~".+"}`}) {
+		t.Errorf("a run without machines: %v", got)
 	}
 
 	want := []string{
-		`{__name__=~".+","graphene.agent"=~"a|b|c|d"}`,
-		`{__name__=~".+","graphene.agent"=~"e"}`,
-		`{__name__=~".+","graphene.agent"!~"a|b|c|d|e"}`,
+		`{__name__=~".+","graphene.agent"="a"}`,
+		`{__name__=~".+","graphene.agent"="b"}`,
+		`{__name__=~".+","graphene.agent"!~"a|b"}`,
 	}
-	if got := nameSelectors([]string{"a", "b", "c", "d", "e"}); !slices.Equal(got, want) {
-		t.Errorf("a wide run: %v, want %v", got, want)
+	if got := nameSelectors([]string{"a", "b"}); !slices.Equal(got, want) {
+		t.Errorf("two machines: %v, want %v", got, want)
+	}
+}
+
+// The names of a window are read as one moment that looks back over all of
+// it: a node of YDB has 14 thousand names, and every more point of each
+// brings the answer closer to Graphene's limit.
+func TestMetricNamesAreReadAsOneMoment(t *testing.T) {
+	t.Parallel()
+
+	store := &exploreStore{answer: func(string) string { return matrix() }}
+	held := exploreRun(t)
+
+	if _, _, err := NewService(exploreRuns{held}, nil, store).MetricNames(t.Context(), auth.Actor{}, uuid.New(), held.ID, "", time.Time{}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(store.queries) != 3 {
+		t.Fatalf("%d reads, want one per machine and one for the rest", len(store.queries))
+	}
+
+	for _, query := range store.queries {
+		if !strings.Contains(query, "(last_over_time({") || !strings.HasSuffix(query, "}[600s]))") {
+			t.Errorf("query %s", query)
+		}
 	}
 }
