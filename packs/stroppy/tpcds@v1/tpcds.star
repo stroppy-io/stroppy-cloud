@@ -34,13 +34,15 @@ def load_iceberg(ctx, on, warehouse, host, s3_url, access, scale, step, workers 
     """The 24 tables as Parquet into the storage, committed to the catalog of
     `warehouse` at `host`. A catalog that asks for a credential has to be at
     127.0.0.1: stroppy sends none over a network without TLS. file_rows: the rows of one file. stroppy's own 65536 make files of a few
-    megabytes, and an engine then waits for requests, not for data. Answers
-    struct(report, values)."""
+    megabytes, and an engine then waits for requests, not for data. stroppy's
+    `verify` is skipped: it reads every table back in one thread, an hour at
+    100 GB, to see that none is empty, and the statistics gathered next show
+    that too. Answers struct(report, values)."""
     rights = ["--catalog-credential", warehouse.credential] if warehouse.credential else []
     if warehouse.scope:
         rights += ["--catalog-scope", warehouse.scope]
     report = stroppy(ctx, on, "tpcds/s3", ["--catalog-uri", address(host, warehouse), "--warehouse", warehouse.location, "--catalog-warehouse", warehouse.name] + rights + [
-        "--s3-endpoint", s3_url, "--scale-factor", str(scale), "--load-workers", str(workers), "--file-rows", str(file_rows)], step, env = access.env)
+        "--s3-endpoint", s3_url, "--scale-factor", str(scale), "--load-workers", str(workers), "--file-rows", str(file_rows)], step, skip = ["verify"], env = access.env)
     data = part(report, "tpcds.s3_load")
     return struct(report = report, values = {write_seconds: data["write_seconds"], loaded_bytes: data["total_bytes"]} if data else {})
 

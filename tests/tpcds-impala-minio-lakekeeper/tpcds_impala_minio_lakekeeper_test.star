@@ -21,6 +21,7 @@ def test_loads_then_gathers_statistics_then_asks():
     t.run(tpcds_impala_minio_lakekeeper, ctx)
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3a://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, False])
+    t.eq("--no-steps" in calls[0] and "verify" in calls[0], True)
     t.eq(["COMPUTE STATS store_sales" in calls[-2], "--benchmark=true" in calls[-1], ":21050/" in calls[-1]], [True, True, True])
 
 def test_a_daemon_starts_over_the_storage():
