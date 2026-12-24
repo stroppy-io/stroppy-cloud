@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/impala",
-    version = "1.0.1",
+    version = "1.0.2",
     abi = 1,
     locales = "locales",
     deps = {

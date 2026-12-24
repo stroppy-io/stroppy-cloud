@@ -28,3 +28,7 @@ def test_a_daemon_starts_over_the_storage():
     st = t.stand(tpcds_impala_minio_lakekeeper, inputs = {})
     site = st.impala.files(st.engine.first())["/opt/impala/conf/core-site.xml"]
     t.eq("<name>fs.defaultFS</name><value>s3a://warehouse</value>" in site, True)
+
+def test_every_node_takes_queries():
+    st = t.stand(tpcds_impala_minio_lakekeeper, inputs = {})
+    t.eq([[f for f in st.impala.cmd(m) if f.startswith("-is_coordinator")] for m in st.engine.all()], [[], [], []])

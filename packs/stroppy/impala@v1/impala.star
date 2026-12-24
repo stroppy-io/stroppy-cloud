@@ -1,6 +1,7 @@
-# Impala: one cluster over every machine of a role. The first machine takes
-# the queries and also keeps the cluster's state and its catalogue; every
-# machine works. Its catalog, its storage and its metastore are handed to it.
+# Impala: one cluster over every machine of a role. Every machine takes queries
+# and works on them, Impala's own default; coordinators apart from the workers
+# are for clusters of dozens. The first one also keeps the cluster's state and
+# its catalogue. Its catalog, its storage and its metastore are handed to it.
 load("@stand", "service")
 load("@test", "pick")
 load("stroppy/hive-metastore@v1", "site")
@@ -78,7 +79,7 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
         # half of the threads, which is the machine's physical cores.
         return daemon("impalad", [
             "-hostname=" + m.ip, "-state_store_host=%s" % state.on(first).ip, "-catalog_service_host=%s" % names.on(first).ip,
-            "-is_coordinator=%s" % ("true" if m.ip == state.on(first).ip else "false"), "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
+            "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
             "-mem_limit=%dgb" % ((int(m.hardware.ram_gb) - beside_gb) * 9 // 10), "-scratch_dirs=/tmp:%dG" % scratch_gb, "-mt_dop_auto_fallback=true",
             "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % _least(32, int(m.hardware.cpu) // 2),
         ])
