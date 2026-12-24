@@ -30,7 +30,7 @@ def run(ctx, i, st):
 
     # The load is not the question: it goes past the pooler.
     load_data(ctx, runner, direct, client, i.warehouses, fill, procedures = i.procedures)
-    result = measure_rate(ctx, runner, url(st.front.first().ip, POOL), client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures)
+    result = measure_rate(ctx, runner, url(st.pooler.first().ip, POOL), client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))

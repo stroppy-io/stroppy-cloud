@@ -1,0 +1,11 @@
+{
+  "title": "TPC-DS on MySQL with semi-synchronous replicas",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. A primary and two replicas: a commit waits until a replica has the transaction.",
+  "inputs.acks": "Replicas a commit waits for",
+  "hints.acks": "The commit returns once this many replicas have the transaction.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphds": "the whole sequence",
+  "ranks.best": "Best result"
+}

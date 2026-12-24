@@ -1,0 +1,9 @@
+{
+  "title": "TPC-DS on MySQL with Group Replication",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. Three servers agree on every transaction, one of them takes writes.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphds": "the whole sequence",
+  "ranks.best": "Best result"
+}
