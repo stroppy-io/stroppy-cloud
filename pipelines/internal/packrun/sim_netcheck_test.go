@@ -1,7 +1,9 @@
 package packrun
 
 import (
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/graphene-ci/pipeline/pkg/id"
@@ -121,4 +123,33 @@ func softPath(t *testing.T, port int, container string) {
 	require.Equal(t, container, paths[0]["container"])
 	requireSnapshots(t, s, checked, "probe", "db-1", "runner-1")
 	require.EqualValues(t, 3, checked["total"], "the runner dials 5432, 8008 and 9187; nothing listens on the runner")
+}
+
+// A link that stays on its machine is dialed as its two ends talk, over
+// loopback too: an admin port listens nowhere else.
+func TestSimulatedNetcheckLocalLink(t *testing.T) {
+	t.Parallel()
+
+	stand := strings.Replace(netStand, "link(runner, svc)]", "link(runner, svc), link(exporter, svc, port = 8008, local = True)]", 1)
+	closure := mountClosure("0.1.0", mountModule(stand))
+	digest, err := closure.Digest()
+	require.NoError(t, err)
+
+	var (
+		guard  sync.Mutex
+		dialed = map[string]bool{}
+	)
+
+	s := newSim(t, closure, packruntest.Options{Probe: func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult {
+		guard.Lock()
+		defer guard.Unlock()
+
+		dialed[fmt.Sprintf("%s %d", string(agent)[strings.Index(string(agent), "-")+1:], target.Port)] = target.Local
+
+		return activities.NetPairResult{NetTarget: target, Outcome: activities.NetOK, LatencyMs: 1, Attempts: 1}
+	}})
+	_, werr := s.execute(t, simInput(digest, "0.1.0"), nil)
+	require.NoError(t, werr)
+
+	require.Equal(t, map[string]bool{"db-1 8008": true, "runner-1 5432": false, "runner-1 8008": false, "runner-1 9187": false}, dialed)
 }

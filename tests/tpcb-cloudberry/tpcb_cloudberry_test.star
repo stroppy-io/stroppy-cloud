@@ -21,3 +21,8 @@ def test_the_memory_of_a_host_is_shared_by_all_it_may_run():
     t.eq([config.count("/data/mpp/primary"), config.count("/data/mpp/mirror")], [4, 0])
     limit = int(gucs.partition("gp_vmem_protect_limit = ")[2].partition("\n")[0])
     t.eq(100 * 1024 / 2 < limit * 4 and limit * 4 < 128 * 1024, True)
+
+def test_the_exporter_skips_the_settings_it_cannot_read():
+    st = t.stand(tpcb_cloudberry, inputs = {})
+    for exporter in [st.mpp_exporter, st.mpp_segments_exporter]:
+        t.eq(["--disable-settings-metrics" in exporter.cmd, "pg_settings" in exporter.files["/etc/stroppy/queries.yaml"]], [True, True])

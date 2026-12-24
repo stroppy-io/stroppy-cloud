@@ -3,7 +3,7 @@
 # second coordinator (docs/tuning/mpp.md).
 load("@stand", "host", "link", "service")
 load("@test", "input", "pick", "seconds")
-load("mpp_queries.star", "queries_of")
+load("mpp_queries.star", "exporter_flags", "queries_of", "settings_of")
 load("mpp_scripts.star", "cluster_script", "init_script", "watcher")
 load("stroppy/postgres@v1", "PORT", "exporter_of", postgres_client = "client")
 load("stroppy/std@v1", "product")
@@ -187,10 +187,11 @@ def mpp(coordinator, segments, engine, version, standby = None, key = "mpp", dat
     return product(
         head, PORT, protocol = "postgres", on = coordinator, name = ENGINES[engine].name, version = version,
         items = [hosts, link(hosts, hosts, protocol = "udp", port = _port_base, label = "interconnect")] + mirrored + prepare + exporter_of(
-            key, coordinator, head, watched(PORT), collectors = collectors, queries = queries_of(chosen.legacy)) + exporter_of(
+            key, coordinator, head, watched(PORT), collectors = collectors, flags = exporter_flags(engine),
+            queries = queries_of(engine, chosen.legacy)) + exporter_of(
             # A segment answers a direct session in utility mode only; the first one speaks for its host.
             key + "_segments", segments, hosts, watched(_port_base) + "&options=-c%%20%s%%3Dutility" % ("gp_session_role" if chosen.legacy else "gp_role"),
-            port = _port_base, collectors = collectors),
+            port = _port_base, collectors = collectors, flags = exporter_flags(engine), queries = settings_of(engine)),
         talks = [struct(service = hosts, protocol = "postgres", port = _port_base, label = "query parts", local = False),
                  struct(service = hosts, protocol = "ssh", port = _ssh_port, label = "cluster tools", local = False)] + (
             [struct(service = second, protocol = "postgres", port = PORT, label = "standby", local = False)] if standby else []),

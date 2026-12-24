@@ -47,6 +47,9 @@ const (
 	probeMaxTargets = 512
 )
 
+// loopback is where a machine reaches its own services.
+const loopback = "127.0.0.1"
+
 // NetTarget is one address a machine dials.
 type NetTarget struct {
 	// Machine is the machine the address belongs to (or the endpoint's host
@@ -57,6 +60,9 @@ type NetTarget struct {
 	Container string `json:"container,omitempty"`
 	// Critical marks a target the workload or the database cluster needs.
 	Critical bool `json:"critical,omitempty"`
+	// Local marks a service of the dialing machine itself: its neighbors
+	// reach it over loopback too, and an admin port listens nowhere else.
+	Local bool `json:"local,omitempty"`
 	// Endpoint marks the workload's own endpoint: it must answer, not just
 	// be reachable.
 	Endpoint bool `json:"endpoint,omitempty"`
@@ -189,7 +195,12 @@ func probeTarget(ctx context.Context, target NetTarget, dial time.Duration, dead
 		probeBeat(ctx, "probing "+address)
 
 		start := time.Now()
+
 		conn, err := dialer.DialContext(ctx, "tcp", address)
+		if err != nil && target.Local {
+			conn, err = dialer.DialContext(ctx, "tcp", net.JoinHostPort(loopback, strconv.Itoa(target.Port)))
+		}
+
 		res.LatencyMs = float64(time.Since(start).Microseconds()) / 1000
 		res.Outcome = ClassifyDial(err)
 		if err == nil {

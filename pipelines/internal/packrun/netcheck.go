@@ -135,6 +135,7 @@ func (r *run) netPlan() map[string][]activities.NetTarget {
 		for i, known := range sources[from] {
 			if known.Machine == target.Machine && known.Port == target.Port {
 				sources[from][i].Critical = known.Critical || target.Critical
+				sources[from][i].Local = known.Local && target.Local
 
 				return
 			}
@@ -179,6 +180,7 @@ func (r *run) targetsFrom(link *abi.Link, from string) []activities.NetTarget {
 
 	for i := range targets {
 		targets[i].Port = cmp.Or(link.Port, targets[i].Port)
+		targets[i].Local = link.Local
 	}
 
 	return targets

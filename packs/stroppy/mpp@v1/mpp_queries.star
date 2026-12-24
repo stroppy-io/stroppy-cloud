@@ -45,8 +45,26 @@ _LEGACY = {
         """, ["datname", "state", "usename", "application_name", "waiting_reason"], [], ["count", "max_tx_duration"]),
 }
 
-def queries_of(legacy):
+# Cloudberry has settings without a description. The exporter reads one, fails
+# and drops every query of ours with it, so there its own reading is off and
+# this one takes its place.
+_SETTINGS = {
+    "gp_setting": _query("""
+        SELECT name, CASE setting WHEN 'on' THEN 1 WHEN 'off' THEN 0 ELSE setting::float8 END AS value
+        FROM pg_settings WHERE vartype IN ('bool', 'integer', 'real')
+        """, ["name"], [], ["value"]),
+}
+
+def exporter_flags(engine):
+    return ["--disable-settings-metrics"] if engine == "cloudberry" else []
+
+def settings_of(engine):
+    """Asked of every host's exporter, not of the coordinator's alone."""
+    return _SETTINGS if engine == "cloudberry" else {}
+
+def queries_of(engine, legacy):
     """legacy: the forks of Greenplum 6, on PostgreSQL 9.4."""
     out = dict(_COMMON)
     out.update(_LEGACY if legacy else _MODERN)
+    out.update(settings_of(engine))
     return out

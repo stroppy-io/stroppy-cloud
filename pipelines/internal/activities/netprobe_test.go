@@ -69,6 +69,44 @@ func TestNetProbeClassifiesOutcomes(t *testing.T) {
 	}
 }
 
+// A service that listens on loopback only is reached by its neighbors on
+// the machine, and by nobody else.
+func TestNetProbeReachesALocalServiceOnLoopback(t *testing.T) {
+	t.Parallel()
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = listener.Close() }()
+
+	address, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("listens on %v", listener.Addr())
+	}
+
+	// 127.0.0.2 stands for the machine's address: nothing listens there.
+	target := NetTarget{Machine: "front-1", Address: "127.0.0.2", Port: address.Port}
+	local := target
+	local.Local = true
+
+	result, err := NetProbe(t.Context(), NetProbeRequest{
+		Targets: []NetTarget{target, local}, DialTimeout: 300 * time.Millisecond, Window: 600 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if from := result.Pairs[0]; from.Outcome != NetRefused {
+		t.Errorf("another machine: %+v", from)
+	}
+
+	if beside := result.Pairs[1]; beside.Outcome != NetOK || beside.Attempts != 1 || beside.Error != "" {
+		t.Errorf("a neighbor: %+v", beside)
+	}
+}
+
 func TestNetProbeBoundsTheRequest(t *testing.T) {
 	if _, err := NetProbe(t.Context(), NetProbeRequest{Targets: make([]NetTarget, probeMaxTargets+1)}); err == nil {
 		t.Fatal("an unbounded request must be refused")
