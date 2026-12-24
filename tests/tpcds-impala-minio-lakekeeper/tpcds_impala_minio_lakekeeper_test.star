@@ -22,3 +22,8 @@ def test_loads_then_gathers_statistics_then_asks():
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3a://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, False])
     t.eq(["COMPUTE STATS store_sales" in calls[-2], "--benchmark=true" in calls[-1], ":21050/" in calls[-1]], [True, True, True])
+
+def test_a_daemon_starts_over_the_storage():
+    st = t.stand(tpcds_impala_minio_lakekeeper, inputs = {})
+    site = st.impala.files(st.engine.first())["/opt/impala/conf/core-site.xml"]
+    t.eq("<name>fs.defaultFS</name><value>s3a://warehouse</value>" in site, True)

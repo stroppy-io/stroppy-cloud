@@ -60,7 +60,8 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
             if value:
                 rest[name] = value
         return {
-            _conf + "core-site.xml": hadoop_xml(s3a_site(s3.port)),
+            # A daemon does not start over a local default file system.
+            _conf + "core-site.xml": hadoop_xml(dict(s3a_site(s3.port), **{"fs.defaultFS": "s3a://" + bucket})),
             _conf + "hive-site.xml": hadoop_xml(dict(site(metastore.service.on(metastore.on).ip, bucket),
                                                      **{"iceberg.catalog.%s.%s" % (_catalog, name): value for name, value in rest.items()})),
         }
