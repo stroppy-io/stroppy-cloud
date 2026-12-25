@@ -23,6 +23,9 @@ type Telemetry interface {
 	) (*managementv1.LogFacetsResponse, error)
 	// Metrics is a PromQL range answer.
 	Metrics(ctx context.Context, scope observe.Scope, req *managementv1.MetricsRequest) (json.RawMessage, error)
+	// MetricSeries lists the run's series from the index.
+	MetricSeries(ctx context.Context, scope observe.Scope, req *managementv1.MetricSeriesRequest,
+	) (*managementv1.MetricSeriesResponse, error)
 	// Traces is a Jaeger search answer.
 	Traces(ctx context.Context, scope observe.Scope, req *managementv1.TraceRequest) (json.RawMessage, error)
 }
@@ -132,6 +135,24 @@ func (d *Door) Metrics(ctx context.Context, scope observe.Scope, req *management
 	return snapshotOf(stream,
 		errs.New(errs.CodeUnavailable, "Graphene dropped metric records").Because("graphene_dropped_metric_records"),
 		errs.New(errs.CodeUnavailable, "Graphene returned no valid metric snapshot").Because("metrics_snapshot_invalid"))
+}
+
+// MetricSeries lists series from the index.
+func (d *Door) MetricSeries(ctx context.Context, scope observe.Scope, req *managementv1.MetricSeriesRequest,
+) (*managementv1.MetricSeriesResponse, error) {
+	if err := Scoped(scope); err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(WithNamespace(ctx, scope.Namespace), telemetryTimeout)
+	defer cancel()
+
+	res, err := d.c.Observe.MetricSeries(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, telemetryError(err)
+	}
+
+	return res.Msg, nil
 }
 
 // Traces reads one search answer.

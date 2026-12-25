@@ -21,6 +21,17 @@ type observeDoor struct {
 	managementv1connect.UnimplementedObserveAPIHandler
 	logs    func(context.Context, *connect.Request[managementv1.LogsRequest], *connect.ServerStream[managementv1.LogChunk]) error
 	metrics func(context.Context, *connect.Request[managementv1.MetricsRequest], *connect.ServerStream[managementv1.MetricsChunk]) error
+	series  func(*connect.Request[managementv1.MetricSeriesRequest]) (*managementv1.MetricSeriesResponse, error)
+}
+
+func (d observeDoor) MetricSeries(_ context.Context, r *connect.Request[managementv1.MetricSeriesRequest],
+) (*connect.Response[managementv1.MetricSeriesResponse], error) {
+	res, err := d.series(r)
+	if err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(res), nil
 }
 
 func (d observeDoor) Logs(ctx context.Context, r *connect.Request[managementv1.LogsRequest], s *connect.ServerStream[managementv1.LogChunk]) error {
@@ -131,6 +142,35 @@ func TestMetricsPassExpressionAndScopeToGraphene(t *testing.T) {
 	}
 	if _, err := NewMetrics(NewDoor(c)).Raw(context.Background(), observe.Scope{}, expr, time.Now(), time.Now(), 0); err == nil {
 		t.Fatal("global query permitted")
+	}
+}
+
+func TestMetricSeriesOfARun(t *testing.T) {
+	t.Parallel()
+
+	answer := &managementv1.MetricSeriesResponse{Groups: []*managementv1.MetricSeriesResponse_Group{
+		{Values: []string{"pg_up", ""}, Series: 3},
+	}}
+	door := NewMetrics(NewDoor(observeClient(t, observeDoor{series: func(r *connect.Request[managementv1.MetricSeriesRequest],
+	) (*managementv1.MetricSeriesResponse, error) {
+		if r.Msg.GetRef() != "run/run-a" || r.Msg.GetLimit() != 50_000 {
+			t.Errorf("wrong request: %v", r.Msg)
+		}
+
+		return answer, nil
+	}})))
+	scope := observe.Scope{Namespace: "tenant-a", Run: "run-a"}
+	query := &observe.IndexQuery{Start: time.Now().Add(-time.Hour), End: time.Now(), By: []string{"__name__", "graphene.agent"}}
+
+	groups, err := door.Series(t.Context(), scope, query)
+	if err != nil || len(groups) != 1 || groups[0].Series != 3 || groups[0].Labels["__name__"] != "pg_up" {
+		t.Fatalf("%v, %v", groups, err)
+	}
+
+	answer.Truncated = true
+
+	if _, err := door.Series(t.Context(), scope, query); err == nil {
+		t.Fatal("a list cut short passed for the whole")
 	}
 }
 

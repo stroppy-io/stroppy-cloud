@@ -103,6 +103,24 @@ func TestReaderScopesMetrics(t *testing.T) {
 	require.Contains(t, (*asked)["extra_filters[]"], `{"graphene.namespace"="t-acme","graphene.run"="r-1"}`)
 }
 
+func TestReaderListsSeries(t *testing.T) {
+	t.Parallel()
+
+	reader, asked := archived(t, http.StatusOK, `{"status":"success","data":[`+
+		`{"__name__":"pg_up","graphene.agent":"db-1","server":"a"},{"__name__":"pg_up","graphene.agent":"db-1","server":"b"}]}`)
+	start := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
+
+	list, err := reader.MetricSeries(t.Context(), scopeOfRun(), &managementv1.MetricSeriesRequest{
+		StartUnixNano: start.UnixNano(), EndUnixNano: start.Add(time.Hour).UnixNano(),
+		By: []string{"__name__", "graphene.agent"}, Labels: map[string]string{"graphene.agent": "db-1"},
+	})
+	require.NoError(t, err)
+	require.Len(t, list.GetGroups(), 1)
+	require.Equal(t, []string{"pg_up", "db-1"}, list.GetGroups()[0].GetValues())
+	require.EqualValues(t, 2, list.GetGroups()[0].GetSeries())
+	require.Contains(t, (*asked)["match[]"], `{"graphene.namespace"="t-acme","graphene.run"="r-1","graphene.agent"="db-1"}`)
+}
+
 func TestReaderSearchesTraces(t *testing.T) {
 	t.Parallel()
 
@@ -169,11 +187,16 @@ func (n named) Metrics(context.Context, observe.Scope, *managementv1.MetricsRequ
 	return json.RawMessage(n), nil
 }
 
+func (n named) MetricSeries(context.Context, observe.Scope, *managementv1.MetricSeriesRequest,
+) (*managementv1.MetricSeriesResponse, error) {
+	return &managementv1.MetricSeriesResponse{By: []string{string(n)}}, nil
+}
+
 func (n named) Traces(context.Context, observe.Scope, *managementv1.TraceRequest) (json.RawMessage, error) {
 	return json.RawMessage(n), nil
 }
 
-// answers are the four answers of a source.
+// answers are the five answers of a source.
 func answers(t *testing.T, from graphene.Telemetry, scope observe.Scope) []string {
 	t.Helper()
 
@@ -183,10 +206,12 @@ func answers(t *testing.T, from graphene.Telemetry, scope observe.Scope) []strin
 	require.NoError(t, err)
 	metrics, err := from.Metrics(t.Context(), scope, nil)
 	require.NoError(t, err)
+	series, err := from.MetricSeries(t.Context(), scope, nil)
+	require.NoError(t, err)
 	traces, err := from.Traces(t.Context(), scope, nil)
 	require.NoError(t, err)
 
-	return []string{logs.Records[0].GetBody(), facets.GetFacets()[0].GetField(), string(metrics), string(traces)}
+	return []string{logs.Records[0].GetBody(), facets.GetFacets()[0].GetField(), string(metrics), series.GetBy()[0], string(traces)}
 }
 
 func TestRouterReadsArchivedRunsFromTheArchive(t *testing.T) {
@@ -194,8 +219,8 @@ func TestRouterReadsArchivedRunsFromTheArchive(t *testing.T) {
 
 	router := telemetryarchive.NewRouter(index{run: "r-1"}, named("shared"), named("kept"))
 
-	require.Equal(t, []string{"kept", "kept", "kept", "kept"}, answers(t, router, scopeOfRun()))
-	require.Equal(t, []string{"shared", "shared", "shared", "shared"},
+	require.Equal(t, []string{"kept", "kept", "kept", "kept", "kept"}, answers(t, router, scopeOfRun()))
+	require.Equal(t, []string{"shared", "shared", "shared", "shared", "shared"},
 		answers(t, router, observe.Scope{Namespace: "t-acme", Run: "r-2"}))
 }
 
@@ -203,7 +228,7 @@ func TestRouterWithoutAnArchive(t *testing.T) {
 	t.Parallel()
 
 	router := telemetryarchive.NewRouter(telemetryarchive.NoRuns{}, named("shared"), named("kept"))
-	require.Equal(t, []string{"shared", "shared", "shared", "shared"}, answers(t, router, scopeOfRun()))
+	require.Equal(t, []string{"shared", "shared", "shared", "shared", "shared"}, answers(t, router, scopeOfRun()))
 }
 
 func TestRouterWithoutItsIndexReadsNothing(t *testing.T) {
@@ -216,6 +241,8 @@ func TestRouterWithoutItsIndexReadsNothing(t *testing.T) {
 	_, err = router.LogFacets(t.Context(), scopeOfRun(), nil)
 	require.ErrorIs(t, err, errIndex)
 	_, err = router.Metrics(t.Context(), scopeOfRun(), nil)
+	require.ErrorIs(t, err, errIndex)
+	_, err = router.MetricSeries(t.Context(), scopeOfRun(), nil)
 	require.ErrorIs(t, err, errIndex)
 	_, err = router.Traces(t.Context(), scopeOfRun(), nil)
 	require.ErrorIs(t, err, errIndex)

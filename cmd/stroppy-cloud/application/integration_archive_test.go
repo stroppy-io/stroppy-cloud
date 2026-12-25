@@ -62,7 +62,8 @@ func raiseArchive(t *testing.T) *archiveStand {
 		},
 		kept: telemetryarchive.Endpoints{
 			MetricsURL: raise("victoriametrics/victoria-metrics:v1.151.0", "8428/tcp", "-retentionPeriod=100y",
-				"-dedup.minScrapeInterval=1ms", "-disablePerDayIndex", "-search.latencyOffset=0s", "-search.disableCache"),
+				"-dedup.minScrapeInterval=1ms", "-disablePerDayIndex", "-search.maxSeries=200000",
+				"-search.latencyOffset=0s", "-search.disableCache"),
 			LogsURL: raise("victoriametrics/victoria-logs:v1.52.0", "9428/tcp", "-retentionPeriod=100y",
 				"-delete.enable", "-insert.maxLineSizeBytes=8MiB"),
 			TracesURL: raise("victoriametrics/victoria-traces:v0.13.0", "10428/tcp", "-retentionPeriod=100y",
@@ -222,7 +223,7 @@ func telemetryOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) 
 }
 
 // answersOf is what the readers of a run's page get from a set of stores.
-func answersOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) [4]string {
+func answersOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) [5]string {
 	t.Helper()
 
 	from := telemetryarchive.NewReader(at, time.Minute)
@@ -246,6 +247,12 @@ func answersOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) [4
 	require.NoError(t, err)
 	require.Contains(t, string(metrics), `"instance":"db"`)
 
+	series, err := from.MetricSeries(t.Context(), scope, &management.MetricSeriesRequest{
+		StartUnixNano: run.Start.UnixNano(), EndUnixNano: run.End.UnixNano(), By: []string{"__name__", "instance"},
+	})
+	require.NoError(t, err)
+	require.Len(t, series.GetGroups(), 3)
+
 	traces, err := from.Traces(t.Context(), scope, &management.TraceRequest{Limit: 10, Query: url.Values{
 		"start": {strconv.FormatInt(run.Start.UnixMicro(), 10)}, "end": {strconv.FormatInt(run.End.UnixMicro(), 10)},
 	}.Encode()})
@@ -254,16 +261,18 @@ func answersOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) [4
 
 	records, err := json.Marshal(logs)
 	require.NoError(t, err)
+	groups, err := json.Marshal(series.GetGroups())
+	require.NoError(t, err)
 	values, err := json.Marshal(facets.GetFacets())
 	require.NoError(t, err)
 
 	// How long a query took is the store's own.
-	var series struct {
+	var samples struct {
 		Data json.RawMessage `json:"data"`
 	}
-	require.NoError(t, json.Unmarshal(metrics, &series))
+	require.NoError(t, json.Unmarshal(metrics, &samples))
 
-	return [4]string{string(records), string(values), string(series.Data), string(traces)}
+	return [5]string{string(records), string(values), string(samples.Data), string(groups), string(traces)}
 }
 
 // The archive holds a run exactly as the shared stores did: every sample,

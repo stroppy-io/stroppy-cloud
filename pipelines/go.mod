@@ -23,7 +23,7 @@ require (
 	github.com/gopherex/xlog v1.2.1
 	github.com/graphene-ci/library/docker v0.3.13
 	github.com/graphene-ci/library/k8s v0.4.5
-	github.com/graphene-ci/pipeline v0.2.33
+	github.com/graphene-ci/pipeline v0.2.34
 	github.com/graphene-ci/temporal-entity v0.1.1
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/stretchr/testify v1.12.1
@@ -206,7 +206,6 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc v1.45.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.46.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.46.0 // indirect
-	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.46.0 // indirect
 	go.opentelemetry.io/otel/log v0.21.0 // indirect
 	go.opentelemetry.io/otel/metric v1.46.0 // indirect
 	go.opentelemetry.io/otel/sdk/log v0.21.0 // indirect

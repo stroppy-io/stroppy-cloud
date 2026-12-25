@@ -149,6 +149,34 @@ func (r *Reader) Metrics(ctx context.Context, scope observe.Scope, req *manageme
 	return answer, nil
 }
 
+// MetricSeries lists series from the index.
+func (r *Reader) MetricSeries(ctx context.Context, scope observe.Scope, req *managementv1.MetricSeriesRequest,
+) (*managementv1.MetricSeriesResponse, error) {
+	ctx, cancel, run, err := r.bounded(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+
+	list, err := r.metrics.MetricSeries(ctx, run, telemetry.SeriesQuery{
+		Start: unixTime(req.GetStartUnixNano()), End: unixTime(req.GetEndUnixNano()),
+		By: req.GetBy(), Labels: req.GetLabels(), Limit: int(req.GetLimit()),
+	}.WithWindow(time.Now()))
+	if err != nil {
+		return nil, refusal(err)
+	}
+
+	out := &managementv1.MetricSeriesResponse{
+		By: list.By, Truncated: list.Truncated,
+		Groups: make([]*managementv1.MetricSeriesResponse_Group, 0, len(list.Groups)),
+	}
+	for _, group := range list.Groups {
+		out.Groups = append(out.Groups, &managementv1.MetricSeriesResponse_Group{Values: group.Values, Series: group.Series})
+	}
+
+	return out, nil
+}
+
 // Traces reads one search answer.
 func (r *Reader) Traces(ctx context.Context, scope observe.Scope, req *managementv1.TraceRequest,
 ) (json.RawMessage, error) {

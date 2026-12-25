@@ -85,6 +85,25 @@ type Logs interface {
 // Metrics is the metric store port.
 type Metrics interface {
 	Raw(ctx context.Context, scope Scope, query string, start, end time.Time, step time.Duration) (json.RawMessage, error)
+	// Series lists the run's series from the store's index, grouped.
+	Series(ctx context.Context, scope Scope, query *IndexQuery) ([]SeriesGroup, error)
+}
+
+// IndexQuery asks which series a run has in a window; the store may round
+// the window to whole days.
+type IndexQuery struct {
+	Start, End time.Time
+	// By are the labels that tell the groups apart.
+	By []string
+	// Labels narrow the list to series whose label equals the value; an
+	// empty value takes the series without the label.
+	Labels map[string]string
+}
+
+// SeriesGroup is the series that share the values of the asked labels.
+type SeriesGroup struct {
+	Labels map[string]string
+	Series int
 }
 
 // Runs resolves runs with access.

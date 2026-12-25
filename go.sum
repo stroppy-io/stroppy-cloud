@@ -299,6 +299,8 @@ github.com/graphene-ci/graphene v0.2.30 h1:h/8Rfx7CrVCSd7vvn/9nzK24s6VfWkJhMLcQN
 github.com/graphene-ci/graphene v0.2.30/go.mod h1:X9Msggg7bc6M0v9f3Rt8L/5bsZJpMUegOEVQ/pzw1dc=
 github.com/graphene-ci/graphene v0.2.66 h1:+Qdmp6rJfqwl5yuDnmecxGFWAiefvKOGZzQ85+puJj4=
 github.com/graphene-ci/graphene v0.2.66/go.mod h1:H8wR0yT7ZJ7/CloGFbZ/6jbm9azrglN3oGguSBVrowU=
+github.com/graphene-ci/graphene v0.2.69 h1:CnDbOPZeKOZXe4q8pUTXHTEsg4PKEKzd2m4sslXAkbo=
+github.com/graphene-ci/graphene v0.2.69/go.mod h1:jlbWcNFFwSa5fTbIX6mb5V+Hs39mSQsOgT8DEfoUT9w=
 github.com/graphene-ci/library/docker v0.3.11 h1:BkAVLdFcoFnI1spgR6y1m5aJRJ56XfcvLvvjbBZiMc0=
 github.com/graphene-ci/library/docker v0.3.11/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
 github.com/graphene-ci/library/docker v0.3.12 h1:I1wJiEByAPNQeUysNN1aBTXP4+o1APTcvuqsfP59bCU=
@@ -309,6 +311,8 @@ github.com/graphene-ci/library/k8s v0.4.5 h1:vfdpwZNft4G6V8sX7ru3vjGetv002cz08ju
 github.com/graphene-ci/library/k8s v0.4.5/go.mod h1:KTTIQKZUvEt9crZyDZvqpF/bFsptmi+QHqA2Up6Wff4=
 github.com/graphene-ci/pipeline v0.2.33 h1:kfPFfpNuryIHBpbK1Ayy2bDbYgh1BklTBGZdzohjDlI=
 github.com/graphene-ci/pipeline v0.2.33/go.mod h1:GwgBBGjI9A7sxilE6r8TZli0r5wbCT/okKtkFG8gcLE=
+github.com/graphene-ci/pipeline v0.2.34 h1:nzJC6wpGDBFAGkL/DcEQHkpzA9yZRkVf7ifspMNRCNg=
+github.com/graphene-ci/pipeline v0.2.34/go.mod h1:GwgBBGjI9A7sxilE6r8TZli0r5wbCT/okKtkFG8gcLE=
 github.com/graphene-ci/temporal-entity v0.1.1 h1:6adZ9koQxvdH8D29+b8PqeGxQbX5dasdJ/m+qqVpUwk=
 github.com/graphene-ci/temporal-entity v0.1.1/go.mod h1:/dueP9d/i14iEJHNIjQVOYvbiRHZVXMmWUQYIYnBUd8=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 h1:B+8ClL/kCQkRiU82d9xajRPKYMrB7E0MbtzWVi1K4ns=

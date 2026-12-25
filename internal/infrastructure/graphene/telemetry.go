@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
+	"github.com/graphene-ci/graphene/pkg/telemetry"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
@@ -389,6 +390,37 @@ func (m *Metrics) Raw(ctx context.Context, scope observe.Scope, query string, st
 		Ref: "run/" + scope.Run, Query: query,
 		StartUnixNano: start.UnixNano(), EndUnixNano: end.UnixNano(), StepSeconds: int32(seconds),
 	})
+}
+
+// Series lists the run's series from the index. A list cut short is refused:
+// a reader would take the missing names for metrics nobody collects.
+func (m *Metrics) Series(ctx context.Context, scope observe.Scope, query *observe.IndexQuery,
+) ([]observe.SeriesGroup, error) {
+	res, err := m.from.MetricSeries(ctx, scope, &managementv1.MetricSeriesRequest{
+		Ref: "run/" + scope.Run, StartUnixNano: query.Start.UnixNano(), EndUnixNano: query.End.UnixNano(),
+		By: query.By, Labels: query.Labels, Limit: telemetry.MaxSeriesLimit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if res.GetTruncated() {
+		return nil, errs.New(errs.CodeUnavailable, "the run has more metric series than one list takes").
+			Because("telemetry_unavailable")
+	}
+
+	out := make([]observe.SeriesGroup, 0, len(res.GetGroups()))
+
+	for _, group := range res.GetGroups() {
+		labels := make(map[string]string, len(query.By))
+		for i, value := range group.GetValues() {
+			labels[query.By[i]] = value
+		}
+
+		out = append(out, observe.SeriesGroup{Labels: labels, Series: int(group.GetSeries())})
+	}
+
+	return out, nil
 }
 
 func telemetryError(err error) error {

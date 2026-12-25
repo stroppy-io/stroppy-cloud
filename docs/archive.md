@@ -65,13 +65,16 @@ authentication, and two of them delete on request.
 
 | Store | Image | Flags | Disk |
 |---|---|---|---|
-| metrics | `victoriametrics/victoria-metrics:v1.151.0` | `-retentionPeriod=100y -dedup.minScrapeInterval=1ms -disablePerDayIndex` | 80 GiB |
+| metrics | `victoriametrics/victoria-metrics:v1.151.0` | `-retentionPeriod=100y -dedup.minScrapeInterval=1ms -disablePerDayIndex -search.maxSeries=200000` | 80 GiB |
 | logs | `victoriametrics/victoria-logs:v1.52.0` | `-retentionPeriod=100y -delete.enable -insert.maxLineSizeBytes=8MiB` | 5 GiB |
 | traces | `victoriametrics/victoria-traces:v0.13.0` | `-retentionPeriod=100y -delete.enable -search.streamFieldsLookbehind=87600h` | 15 GiB |
 
 - `-dedup.minScrapeInterval=1ms` makes a sample written twice count once.
 - `-disablePerDayIndex` drops the index by day: a run lives for hours and is
   always asked about by its own id.
+- `-search.maxSeries` lets a machine with many series list them: the Metrics
+  tab asks the index machine by machine, and the default of 30,000 refuses
+  the largest ones. The shared store needs the same.
 - `-insert.maxLineSizeBytes` is above the largest row the store keeps
   (2 MiB); the default would drop long lines silently.
 - `-search.streamFieldsLookbehind` is how far back the traces' store looks for

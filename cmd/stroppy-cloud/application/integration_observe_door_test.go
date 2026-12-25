@@ -18,7 +18,9 @@ import (
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/telemetryarchive"
 )
 
 // Only the fake Graphene installation knows the test stores' addresses.
@@ -164,6 +166,22 @@ func (f *fakeGraphene) LogFacets(ctx context.Context, req *connect.Request[manag
 		out.Facets = append(out.Facets, facet)
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (f *fakeGraphene) MetricSeries(ctx context.Context, req *connect.Request[managementv1.MetricSeriesRequest],
+) (*connect.Response[managementv1.MetricSeriesResponse], error) {
+	ns, id, err := observeScope(req.Header(), req.Msg.GetRef())
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := telemetryarchive.NewReader(telemetryarchive.Endpoints{MetricsURL: victoriaMetricsURL}, time.Minute).
+		MetricSeries(ctx, observe.Scope{Namespace: ns, Run: id}, req.Msg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+
+	return connect.NewResponse(list), nil
 }
 
 func (f *fakeGraphene) Metrics(ctx context.Context, req *connect.Request[managementv1.MetricsRequest], stream *connect.ServerStream[managementv1.MetricsChunk]) error {

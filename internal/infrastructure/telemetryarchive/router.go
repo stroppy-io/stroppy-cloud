@@ -98,6 +98,22 @@ func (r *Router) Metrics(ctx context.Context, scope observe.Scope, req *manageme
 	return answer, err
 }
 
+// MetricSeries lists series from the index.
+func (r *Router) MetricSeries(ctx context.Context, scope observe.Scope, req *managementv1.MetricSeriesRequest,
+) (*managementv1.MetricSeriesResponse, error) {
+	var answer *managementv1.MetricSeriesResponse
+
+	err := r.from(ctx, scope, func(stores graphene.Telemetry) error {
+		var err error
+
+		answer, err = stores.MetricSeries(ctx, scope, req)
+
+		return err
+	})
+
+	return answer, err
+}
+
 // Traces reads one search answer.
 func (r *Router) Traces(ctx context.Context, scope observe.Scope, req *managementv1.TraceRequest,
 ) (json.RawMessage, error) {

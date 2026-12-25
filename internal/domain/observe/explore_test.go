@@ -28,6 +28,17 @@ type exploreStore struct {
 	mu      sync.Mutex
 	queries []string
 	answer  func(query string) string
+	series  map[string][]SeriesGroup // by agent
+	asked   []*IndexQuery
+}
+
+func (s *exploreStore) Series(_ context.Context, _ Scope, query *IndexQuery) ([]SeriesGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.asked = append(s.asked, query)
+
+	return s.series[query.Labels["graphene.agent"]], nil
 }
 
 func (s *exploreStore) Raw(_ context.Context, _ Scope, query string, _, _ time.Time, _ time.Duration) (json.RawMessage, error) {
@@ -60,18 +71,24 @@ func matrix(rows ...string) string {
 }
 
 func TestMetricNamesGroupEveryStoredName(t *testing.T) {
-	store := &exploreStore{answer: func(query string) string {
-		if !strings.Contains(query, `"graphene.agent"="fa7f5b0c-db-1"`) {
-			return matrix()
-		}
+	const (
+		node     = "docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-node-exporter"
+		postgres = "docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-postgres-exporter"
+	)
 
-		return matrix(
-			`{"metric":{"__name__":"node_cpu_seconds_total","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-node-exporter","graphene.role":"machine"},"values":[[1800000060,"8"],[1800000120,"16"]]}`,
-			`{"metric":{"__name__":"pg_up","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-postgres-exporter","graphene.role":"machine"},"values":[[1800000060,"1"]]}`,
-			`{"metric":{"__name__":"stroppy_iterations_total","graphene.agent":"fa7f5b0c-runner-1","graphene.role":"workload","service.name":"stroppy"},"values":[[1800000060,"1"]]}`,
-			`{"metric":{"__name__":"pg_stat_database_xact_commit","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-postgres-exporter","graphene.role":"machine"},"values":[[1800000060,"3"]]}`,
-			`{"metric":{"__name__":"docker.container.cpu.percent","graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-node-exporter"},"values":[[1800000060,"2"]]}`,
-		)
+	group := func(series int, name, agent, entity, role, service string) SeriesGroup {
+		return SeriesGroup{Series: series, Labels: map[string]string{
+			"__name__": name, "graphene.agent": agent, "graphene.entity": entity, "graphene.role": role, "service.name": service,
+		}}
+	}
+	store := &exploreStore{answer: func(string) string { return matrix() }, series: map[string][]SeriesGroup{
+		"fa7f5b0c-db-1": {
+			group(16, "node_cpu_seconds_total", "fa7f5b0c-db-1", node, "machine", ""),
+			group(1, "pg_up", "fa7f5b0c-db-1", postgres, "machine", ""),
+			group(3, "pg_stat_database_xact_commit", "fa7f5b0c-db-1", postgres, "machine", ""),
+			group(2, "docker.container.cpu.percent", "fa7f5b0c-db-1", node, "", ""),
+		},
+		"fa7f5b0c-runner-1": {group(1, "stroppy_iterations_total", "fa7f5b0c-runner-1", "", "workload", "stroppy")},
 	}}
 	r := exploreRun(t)
 	svc := NewService(exploreRuns{r}, nil, store)
@@ -327,43 +344,39 @@ func TestMetricSeriesOfAWideName(t *testing.T) {
 	}
 }
 
-func TestNameSelectors(t *testing.T) {
-	t.Parallel()
-
-	if got := nameSelectors(nil); !slices.Equal(got, []string{`{__name__=~".+"}`}) {
-		t.Errorf("a run without machines: %v", got)
-	}
-
-	want := []string{
-		`{__name__=~".+","graphene.agent"="a"}`,
-		`{__name__=~".+","graphene.agent"="b"}`,
-		`{__name__=~".+","graphene.agent"!~"a|b"}`,
-	}
-	if got := nameSelectors([]string{"a", "b"}); !slices.Equal(got, want) {
-		t.Errorf("two machines: %v, want %v", got, want)
-	}
-}
-
-// The names of a window are read as one moment that looks back over all of
-// it: a node of YDB has 14 thousand names, and every more point of each
-// brings the answer closer to Graphene's limit.
-func TestMetricNamesAreReadAsOneMoment(t *testing.T) {
+// The names are read from the index machine by machine, and once more for the
+// series that belong to no machine.
+func TestMetricNamesAreReadByMachine(t *testing.T) {
 	t.Parallel()
 
 	store := &exploreStore{answer: func(string) string { return matrix() }}
 	held := exploreRun(t)
+	service := NewService(exploreRuns{held}, nil, store)
 
-	if _, _, err := NewService(exploreRuns{held}, nil, store).MetricNames(t.Context(), auth.Actor{}, uuid.New(), held.ID, "", time.Time{}, time.Time{}); err != nil {
+	if _, _, err := service.MetricNames(t.Context(), auth.Actor{}, uuid.New(), held.ID, "", time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(store.queries) != 3 {
-		t.Fatalf("%d reads, want one per machine and one for the rest", len(store.queries))
+	if len(store.queries) != 0 {
+		t.Errorf("samples read for the names: %v", store.queries)
 	}
 
-	for _, query := range store.queries {
-		if !strings.Contains(query, "(last_over_time({") || !strings.HasSuffix(query, "}[600s]))") {
-			t.Errorf("query %s", query)
+	agents := make([]string, 0, len(store.asked))
+	for _, query := range store.asked {
+		agents = append(agents, query.Labels["graphene.agent"])
+
+		if !query.Start.Equal(*held.StartedAt) || query.End.Before(*held.FinishedAt) {
+			t.Errorf("window %s to %s", query.Start, query.End)
 		}
+	}
+
+	slices.Sort(agents)
+
+	if want := []string{"", "fa7f5b0c-db-1", "fa7f5b0c-runner-1"}; !slices.Equal(agents, want) {
+		t.Errorf("reads %q, want %q", agents, want)
+	}
+
+	if reads := nameReads(nil); len(reads) != 1 || reads[0] != nil {
+		t.Errorf("a run without machines: %v", reads)
 	}
 }

@@ -301,63 +301,45 @@ func observedMetricKind(name string, kinds map[string]MetricKind) MetricKind {
 	return KindOf(name)
 }
 
+// nameLabel is the label that holds a metric's name.
+const nameLabel = "__name__"
+
 // namesReads is how many reads of one run's names go at once.
 const namesReads = 8
 
-// nameSelectors split the run's series into one read per machine and one for
-// what belongs to none: a node of YDB alone has 14 thousand names, and
-// Graphene refuses an answer over 8 MiB.
-func nameSelectors(agents []string) []string {
-	const every = `__name__=~".+"`
-
+// nameReads split the run's series into one read per machine and one for
+// what belongs to none: a node of YDB alone has 14 thousand names, and the
+// store refuses a list over too many series.
+func nameReads(agents []string) []map[string]string {
 	if len(agents) == 0 {
-		return []string{"{" + every + "}"}
+		return []map[string]string{nil}
 	}
 
-	out := make([]string, 0, len(agents)+1)
+	out := make([]map[string]string, 0, len(agents)+1)
 	for _, agent := range agents {
-		out = append(out, fmt.Sprintf("{%s,%q=%q}", every, spec.AttrAgent, agent))
+		out = append(out, map[string]string{spec.AttrAgent: agent})
 	}
 
-	return append(out, fmt.Sprintf("{%s,%q!~%q}", every, spec.AttrAgent, alternatives(agents)))
+	return append(out, map[string]string{spec.AttrAgent: ""})
 }
 
-// alternatives is a pattern that matches exactly one of the values.
-func alternatives(values []string) string {
-	quoted := make([]string, len(values))
-	for i, value := range values {
-		quoted[i] = regexp.QuoteMeta(value)
-	}
-
-	return strings.Join(quoted, "|")
-}
-
-// nameGroups counts the run's series by name and where they are: one moment
-// at the window's end that looks back over the whole window, so a name seen
-// at any time of it is listed.
-func (s *Service) nameGroups(ctx context.Context, held *run.Run, window Window, ids identities) ([]promRow, error) {
-	span := max(window.End.Sub(window.Start), time.Minute)
-	selectors := nameSelectors(slices.Sorted(maps.Keys(ids.machineOf)))
-	parts := make([][]promRow, len(selectors))
+// nameGroups counts the run's series by name and where they are, from the
+// store's index: no sample is read, however long the run.
+func (s *Service) nameGroups(ctx context.Context, held *run.Run, window Window, ids identities) ([]SeriesGroup, error) {
+	wanted := nameReads(slices.Sorted(maps.Keys(ids.machineOf)))
+	parts := make([][]SeriesGroup, len(wanted))
 	reads, ctx := errgroup.WithContext(ctx)
 	reads.SetLimit(namesReads)
 
-	for i, selector := range selectors {
+	for i, labels := range wanted {
 		reads.Go(func() error {
-			query := fmt.Sprintf(`count by (__name__, %q, %q, %q, %q) (last_over_time(%s[%ds]))`,
-				spec.AttrAgent, spec.AttrEntity, attrRole, "service.name", selector, int(span.Seconds()))
+			groups, err := s.metrics.Series(ctx, ScopeOf(*held), &IndexQuery{
+				Start: window.Start, End: window.End, Labels: labels,
+				By: []string{nameLabel, spec.AttrAgent, spec.AttrEntity, attrRole, "service.name"},
+			})
+			parts[i] = groups
 
-			raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.End.Add(-time.Second), window.End, span)
-			if err != nil {
-				return err
-			}
-
-			parts[i], err = promMatrix(raw)
-			if err != nil {
-				return errs.Wrap(errs.CodeUnavailable, "metric names", err).Because("metrics_snapshot_invalid")
-			}
-
-			return nil
+			return err
 		})
 	}
 
@@ -382,32 +364,29 @@ func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricNam
 	}
 	byName := map[string]*acc{}
 	for _, g := range groups {
-		name := g.labels["__name__"]
+		name := g.Labels[nameLabel]
 		if name == "" {
 			continue
 		}
 		a, ok := byName[name]
 		if !ok {
 			a = &acc{
-				MetricName: MetricName{Name: name, Kind: observedMetricKind(name, kinds), Origin: originOf(name, g.labels)},
+				MetricName: MetricName{Name: name, Kind: observedMetricKind(name, kinds), Origin: originOf(name, g.Labels)},
 				machines:   map[string]bool{}, roles: map[string]bool{}, containers: map[string]bool{},
 			}
 			byName[name] = a
 		}
 		// A name the agent shares with an exporter (go_*, process_*) reads as
 		// the run's own: a name is pipeline only when every group is.
-		if o := originOf(name, g.labels); a.Origin == OriginPipeline && o != OriginPipeline {
+		if o := originOf(name, g.Labels); a.Origin == OriginPipeline && o != OriginPipeline {
 			a.Origin = o
 		}
-		count := 0
-		for _, p := range g.points {
-			count = max(count, int(p[1]))
-		}
-		a.Series += count
 
-		machine := ids.machineOf[g.labels[spec.AttrAgent]]
+		a.Series += g.Series
 
-		if c, known := ids.containerOf[g.labels[spec.AttrEntity]]; known {
+		machine := ids.machineOf[g.Labels[spec.AttrAgent]]
+
+		if c, known := ids.containerOf[g.Labels[spec.AttrEntity]]; known {
 			a.containers[c] = true
 			if machine == "" {
 				machine = ids.hostOf[c]
