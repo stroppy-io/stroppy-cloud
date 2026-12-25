@@ -13,14 +13,18 @@ Victoria stores of their own that never expire.
 - A run's telemetry leaves the archive only when the run is deleted. Losing
   its place in the rating or its link changes nothing.
 - Metrics and logs are copied whole. Traces of one run are kept up to
-  `run_traces_mb`; past that the oldest hours stay and the number of dropped
-  spans is recorded.
+  `run_traces_mb`; past that the oldest spans stay and the number of dropped
+  ones is recorded.
 - Each store has its share of the disk. Past `warn_percent` of any of them the
   platform status page shows a warning; past `stop_percent` no new run is
   copied until someone enlarges the disk. The server never deletes anything to
   make room.
 - A failed copy is retried after five minutes, then with a doubled pause up to
   six hours. Every retry first removes what the failed attempt left.
+
+Metrics are read an hour of the run at a time, log lines and spans a minute at
+a time: VictoriaLogs and VictoriaTraces cut an answer after 30 seconds
+(`-search.maxQueryDuration`), and a database can log 50,000 lines a minute.
 
 The loop runs on the leader (`internal/domain/archive`), the stores are
 reached over their public HTTP (`internal/infrastructure/telemetryarchive`),

@@ -4,8 +4,8 @@
 //
 // Everything goes through the stores' public HTTP: metrics in their native
 // blocks, log lines as JSON lines in the streams they came from, spans as
-// OTLP. A copy is read an hour at a time, so neither side ever holds a long
-// run whole.
+// OTLP. A copy is read piece by piece, so neither side ever holds a long run
+// whole.
 package telemetryarchive
 
 import (
@@ -48,9 +48,9 @@ type Config struct {
 	// Limits is the disk each archive store may use.
 	Limits Bytes
 	// RunTraceBytes bounds the spans kept of one run, counted as the
-	// stores' JSON; the oldest hours win. Metrics and logs have no bound.
+	// stores' JSON; the oldest spans win. Metrics and logs have no bound.
 	RunTraceBytes int64
-	// RequestTimeout bounds one request, an hour of a run at most.
+	// RequestTimeout bounds one request.
 	RequestTimeout time.Duration
 	// DeletePoll is how often a running deletion is asked about.
 	DeletePoll time.Duration
@@ -74,8 +74,12 @@ var (
 )
 
 const (
-	// chunk is how much of a run one request carries.
-	chunk = time.Hour
+	// blockChunk is how much of a run one request for metrics carries.
+	blockChunk = time.Hour
+	// rowChunk is the same for log lines and spans. Their stores cut an
+	// answer after 30 seconds (-search.maxQueryDuration) and a database can
+	// log tens of thousands of lines a minute, so a request asks for little.
+	rowChunk = time.Minute
 	// maxRow bounds one JSON line: VictoriaLogs stores rows up to 2 MiB.
 	maxRow = 8 << 20
 	// flushBytes is the size of one write into the archive.
@@ -196,11 +200,10 @@ func (s *Stores) gauge(ctx context.Context, base, name string) (int64, error) {
 	return int64(sum), nil
 }
 
-// window is one hour of a run, or what is left of it: start included, end
-// not.
+// window is one piece of a run: start included, end not.
 type window struct{ start, end time.Time }
 
-func windowsOf(run *archive.Run) []window {
+func windowsOf(run *archive.Run, chunk time.Duration) []window {
 	var out []window
 
 	for start := run.Start; start.Before(run.End); start = start.Add(chunk) {

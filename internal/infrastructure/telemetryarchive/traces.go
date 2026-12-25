@@ -37,7 +37,7 @@ func spansOf(run *archive.Run) string {
 // spanCount is what a copy of the spans kept and left out.
 type spanCount struct{ kept, dropped int64 }
 
-// copyTraces copies the run's spans, the oldest hours first, up to the bound
+// copyTraces copies the run's spans, the oldest first, up to the bound
 // of one run.
 func (s *Stores) copyTraces(ctx context.Context, run *archive.Run) (spanCount, error) {
 	var (
@@ -54,7 +54,7 @@ func (s *Stores) copyTraces(ctx context.Context, run *archive.Run) (spanCount, e
 		return s.insertSpans(ctx, spans)
 	}
 
-	for _, part := range windowsOf(run) {
+	for _, part := range windowsOf(run, rowChunk) {
 		if size >= s.cfg.RunTraceBytes {
 			left, err := s.countSpans(ctx, run, part)
 			if err != nil {

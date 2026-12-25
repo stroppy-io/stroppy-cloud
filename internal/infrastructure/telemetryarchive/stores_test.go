@@ -197,7 +197,10 @@ func TestCopyKeepsEverySignal(t *testing.T) {
 	require.JSONEq(t, `{"_time":"2026-12-25T10:00:01.000000001Z","_msg":"two","graphene.run":"run-1"}`,
 		store.written["odd name"])
 	require.Contains(t, store.queries["logs"][0], `"graphene.namespace":="t-one" AND `)
-	require.Contains(t, store.queries["logs"][0], `_time:[2026-12-25T10:00:00Z, 2026-12-25T11:00:00Z)`)
+	require.Contains(t, store.queries["logs"][0], `_time:[2026-12-25T10:00:00Z, 2026-12-25T10:01:00Z)`)
+	require.Len(t, store.queries["logs"], 90, "a store cuts a long answer, so rows are read by the minute")
+	require.Contains(t, store.queries["logs"][89], `_time:[2026-12-25T11:29:00Z, 2026-12-25T11:30:00Z)`)
+	require.Len(t, store.queries["traces"], 90)
 
 	require.Len(t, store.stored, 1)
 }
@@ -238,13 +241,13 @@ func TestOnlySpansAreCut(t *testing.T) {
 		every: true, counted: `{"spans":"40"}`,
 	}
 
-	// Room for two spans of the first hour; the second hour is only counted.
-	copied, err := raise(t, store, int64(len(storedSpan)+10)).Copy(t.Context(), runOf(2*time.Hour))
+	// Room for two spans of the first minute; the second is only counted.
+	copied, err := raise(t, store, int64(len(storedSpan)+10)).Copy(t.Context(), runOf(2*time.Minute))
 	require.NoError(t, err)
 	require.Equal(t, int64(41), copied.SpansDropped)
 	require.Len(t, store.stored, 2)
 	require.Equal(t, 2, strings.Count(store.written["a"], "\n"))
-	require.Equal(t, 2, strings.Count(store.imported, "blocks"))
+	require.Equal(t, exportHeader+"blocks", store.imported)
 }
 
 func TestCopyRefuses(t *testing.T) {

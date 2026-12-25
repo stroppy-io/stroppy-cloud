@@ -42,7 +42,7 @@ func (s *Stores) copyLogs(ctx context.Context, run *archive.Run) (int64, error) 
 		return s.insertLines(ctx, fields, lines)
 	}
 
-	for _, part := range windowsOf(run) {
+	for _, part := range windowsOf(run, rowChunk) {
 		query := logsOf(run) + " AND " + between(part.start, part.end)
 
 		err := s.selectRows(ctx, s.cfg.Shared.LogsURL, query, func(body io.Reader) error {

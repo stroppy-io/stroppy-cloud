@@ -46,7 +46,7 @@ func seriesOf(run *archive.Run) []string {
 func (s *Stores) copyMetrics(ctx context.Context, run *archive.Run) (int64, error) {
 	var copied int64
 
-	for _, part := range windowsOf(run) {
+	for _, part := range windowsOf(run, blockChunk) {
 		// The store's bounds are both inclusive.
 		form := url.Values{
 			"match[]": seriesOf(run),
