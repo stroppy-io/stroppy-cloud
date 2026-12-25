@@ -72,7 +72,7 @@ func TestLogsPageAndTailPreserveEqualTimestamps(t *testing.T) {
 		}
 		return s.Send(&managementv1.LogChunk{Chunk: &managementv1.LogChunk_Page{Page: page}})
 	}})
-	l := NewLogs(c)
+	l := NewLogs(NewDoor(c))
 	for _, direction := range []string{"older", "newer"} {
 		q := observe.LogQuery{Scope: scope, Start: at.Add(-time.Minute), End: at.Add(time.Minute), Limit: 3, Direction: direction}
 		var got []string
@@ -125,11 +125,11 @@ func TestMetricsPassExpressionAndScopeToGraphene(t *testing.T) {
 		}
 		return s.Send(&managementv1.MetricsChunk{Chunk: &managementv1.MetricsChunk_Snapshot{Snapshot: []byte(`{"status":"success","data":{"resultType":"matrix","result":[]}}`)}})
 	}})
-	_, err := NewMetrics(c).Raw(context.Background(), observe.Scope{Namespace: "tenant-a", Run: "run-a"}, expr, time.Now().Add(-time.Minute), time.Now(), 5*time.Second)
+	_, err := NewMetrics(NewDoor(c)).Raw(context.Background(), observe.Scope{Namespace: "tenant-a", Run: "run-a"}, expr, time.Now().Add(-time.Minute), time.Now(), 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewMetrics(c).Raw(context.Background(), observe.Scope{}, expr, time.Now(), time.Now(), 0); err == nil {
+	if _, err := NewMetrics(NewDoor(c)).Raw(context.Background(), observe.Scope{}, expr, time.Now(), time.Now(), 0); err == nil {
 		t.Fatal("global query permitted")
 	}
 }
@@ -138,7 +138,7 @@ func TestLogsPropagateStreamFailure(t *testing.T) {
 	c := observeClient(t, observeDoor{logs: func(context.Context, *connect.Request[managementv1.LogsRequest], *connect.ServerStream[managementv1.LogChunk]) error {
 		return connect.NewError(connect.CodeUnavailable, errors.New("history unavailable"))
 	}})
-	_, err := NewLogs(c).Query(context.Background(), observe.LogQuery{Scope: observe.Scope{Namespace: "n", Run: "r"}, Start: time.Now().Add(-time.Minute), End: time.Now()})
+	_, err := NewLogs(NewDoor(c)).Query(context.Background(), observe.LogQuery{Scope: observe.Scope{Namespace: "n", Run: "r"}, Start: time.Now().Add(-time.Minute), End: time.Now()})
 	if err == nil {
 		t.Fatal("failed history became an empty success")
 	}

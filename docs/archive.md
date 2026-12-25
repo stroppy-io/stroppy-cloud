@@ -26,6 +26,15 @@ The loop runs on the leader (`internal/domain/archive`), the stores are
 reached over their public HTTP (`internal/infrastructure/telemetryarchive`),
 and `run_archives` keeps which runs are archived.
 
+## Reading
+
+Every page of an archived run reads the archive, any other run reads the
+shared stores through Graphene; the switch happens once the copy is complete.
+Both sides run the same drivers (`graphene/pkg/telemetry`), so queries, limits,
+page tokens and refusals are the same. An archive that does not answer is an
+error of the page: the server never falls back to the shared stores, which may
+hold only part of the run.
+
 ## Settings
 
 Nothing set: no archive. Half of it set: the server does not start.
@@ -43,6 +52,7 @@ Nothing set: no archive. Half of it set: the server does not start.
 | `STROPPY_INFRA_ARCHIVE_STOP_PERCENT` | `90` | share at which copying stops |
 | `STROPPY_INFRA_ARCHIVE_RUN_TRACES_MB` | `100` | traces kept of one run, MiB |
 | `STROPPY_INFRA_ARCHIVE_INTERVAL` | `5m` | how often runs are looked for |
+| `STROPPY_INFRA_ARCHIVE_READ_TIMEOUT` | `30s` | deadline of one read of an archived run |
 
 The shared metrics and logs are the addresses the server already has,
 `STROPPY_INFRA_PACKS_RUN_METRICS_URL` and
@@ -57,13 +67,16 @@ authentication, and two of them delete on request.
 |---|---|---|---|
 | metrics | `victoriametrics/victoria-metrics:v1.151.0` | `-retentionPeriod=100y -dedup.minScrapeInterval=1ms -disablePerDayIndex` | 80 GiB |
 | logs | `victoriametrics/victoria-logs:v1.52.0` | `-retentionPeriod=100y -delete.enable -insert.maxLineSizeBytes=8MiB` | 5 GiB |
-| traces | `victoriametrics/victoria-traces:v0.13.0` | `-retentionPeriod=100y -delete.enable` | 15 GiB |
+| traces | `victoriametrics/victoria-traces:v0.13.0` | `-retentionPeriod=100y -delete.enable -search.streamFieldsLookbehind=87600h` | 15 GiB |
 
 - `-dedup.minScrapeInterval=1ms` makes a sample written twice count once.
 - `-disablePerDayIndex` drops the index by day: a run lives for hours and is
   always asked about by its own id.
 - `-insert.maxLineSizeBytes` is above the largest row the store keeps
   (2 MiB); the default would drop long lines silently.
+- `-search.streamFieldsLookbehind` is how far back the traces' store looks for
+  service names, which a reader asks for first; by default runs older than
+  three days would show no traces.
 - Do not set a limit of disk usage in the logs' or the traces' store
   (`-retention.maxDiskSpaceUsageBytes`): it deletes the oldest runs.
 

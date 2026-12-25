@@ -28,14 +28,15 @@ const (
 	packFileBytes    = 4 << 20
 )
 
-// PackSources reads only the authorized run through the Graphene door.
+// PackSources reads only the authorized run: its telemetry and its saved
+// files.
 type PackSources struct {
 	client  *Client
-	metrics *Metrics
-	logs    *Logs
+	metrics observe.Metrics
+	logs    observe.Logs
 }
 
-func NewPackSources(c *Client, metrics *Metrics, logs *Logs) *PackSources {
+func NewPackSources(c *Client, metrics observe.Metrics, logs observe.Logs) *PackSources {
 	return &PackSources{client: c, metrics: metrics, logs: logs}
 }
 

@@ -21,16 +21,17 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// Logs and Metrics use the same authenticated Graphene door as run control.
-// Every request carries both the tenant namespace and the run ref. Graphene
-// authorizes and scopes the expression; this client never issues global reads.
-type Logs struct{ c *Client }
+// Logs reads a run's log pages.
+type Logs struct{ from Telemetry }
 
-// Metrics reads metric snapshots through Graphene.
-type Metrics struct{ c *Client }
+// Metrics reads metric snapshots.
+type Metrics struct{ from Telemetry }
 
-func NewLogs(c *Client) *Logs       { return &Logs{c: c} }
-func NewMetrics(c *Client) *Metrics { return &Metrics{c: c} }
+// NewLogs builds the log reader.
+func NewLogs(from Telemetry) *Logs { return &Logs{from: from} }
+
+// NewMetrics builds the metric reader.
+func NewMetrics(from Telemetry) *Metrics { return &Metrics{from: from} }
 
 // logCursor keeps Graphene's page token opaque. An exhausted forward page
 // is replayed on the next poll, skipping the records already delivered. This
@@ -315,35 +316,22 @@ func (l *Logs) assignSeqs(ctx context.Context, q observe.LogQuery, req *manageme
 }
 
 func (l *Logs) read(ctx context.Context, scope observe.Scope, req *managementv1.LogsRequest) (observe.LogPage, string, error) {
-	if scope.Namespace == "" || scope.Run == "" {
-		return observe.LogPage{}, "", errs.Invalid("telemetry requires a run scope").Because("telemetry_requires_a_run_scope")
-	}
-	ctx, cancel := context.WithTimeout(WithNamespace(ctx, scope.Namespace), 30*time.Second)
-	defer cancel()
-	stream, err := l.c.Observe.Logs(ctx, connect.NewRequest(req))
+	records, err := l.from.Logs(ctx, scope, req)
 	if err != nil {
-		return observe.LogPage{}, "", telemetryError(err)
+		return observe.LogPage{}, "", err
 	}
-	defer stream.Close()
-	page := observe.LogPage{Lines: []observe.LogLine{}}
-	var next string
-	for stream.Receive() {
-		chunk := stream.Msg()
-		if rec := chunk.GetRecord(); rec != nil {
-			fields := rec.GetAttributes()
-			page.Lines = append(page.Lines, observe.LogLine{Time: time.Unix(0, rec.GetTimeUnixNano()).UTC(), Message: rec.GetBody(), Level: logLevel(rec.GetSeverity()), Stream: fields["stream"], Fields: fields})
-		}
-		if p := chunk.GetPage(); p != nil {
-			page.Truncated, next = p.GetTruncated(), p.GetNextPageToken()
-		}
-		if chunk.GetDropped() > 0 {
-			return observe.LogPage{}, "", errs.New(errs.CodeUnavailable, "Graphene dropped log records").Because("graphene_dropped_log_records")
-		}
+
+	page := observe.LogPage{Lines: make([]observe.LogLine, 0, len(records.Records)), Truncated: records.End.GetTruncated()}
+
+	for _, record := range records.Records {
+		fields := record.GetAttributes()
+		page.Lines = append(page.Lines, observe.LogLine{
+			Time: time.Unix(0, record.GetTimeUnixNano()).UTC(), Message: record.GetBody(),
+			Level: logLevel(record.GetSeverity()), Stream: fields["stream"], Fields: fields,
+		})
 	}
-	if err := stream.Err(); err != nil {
-		return observe.LogPage{}, "", telemetryError(err)
-	}
-	return page, next, nil
+
+	return page, records.End.GetNextPageToken(), nil
 }
 
 func (l *Logs) Raw(ctx context.Context, scope observe.Scope, query string, start, end time.Time, limit int) (observe.LogPage, error) {
@@ -352,27 +340,24 @@ func (l *Logs) Raw(ctx context.Context, scope observe.Scope, query string, start
 }
 
 func (l *Logs) Facets(ctx context.Context, scope observe.Scope, start, end time.Time) ([]run.Facet, error) {
-	if scope.Namespace == "" || scope.Run == "" {
-		return nil, errs.Invalid("telemetry requires a run scope").Because("telemetry_requires_a_run_scope")
-	}
-	ctx, cancel := context.WithTimeout(WithNamespace(ctx, scope.Namespace), 30*time.Second)
-	defer cancel()
-	res, err := l.c.Observe.LogFacets(ctx, connect.NewRequest(&managementv1.LogFacetsRequest{
+	res, err := l.from.LogFacets(ctx, scope, &managementv1.LogFacetsRequest{
 		Selection: &managementv1.LogsRequest{Ref: "run/" + scope.Run, SinceUnixNano: start.UnixNano(), UntilUnixNano: end.UnixNano()},
 		Fields:    []string{spec.AttrAgent, spec.AttrEntity, spec.AttrJob, "stream", "severity_text"}, Limit: logFacetValues,
-	}))
+	})
 	if err != nil {
-		return nil, telemetryError(err)
+		return nil, err
 	}
 	out := []run.Facet{}
-	for _, f := range res.Msg.GetFacets() {
-		field := f.GetField()
+
+	for _, counted := range res.GetFacets() {
+		field := counted.GetField()
 		if field == "severity_text" || field == "severity" {
 			field = "level"
 		}
 		facet := run.Facet{Field: field, Values: []run.FacetValue{}}
-		for _, v := range f.GetValues() {
-			value := v.GetValue()
+
+		for _, hit := range counted.GetValues() {
+			value := hit.GetValue()
 			if field == "level" {
 				if value = logLevel(value); value == "" {
 					continue
@@ -380,9 +365,9 @@ func (l *Logs) Facets(ctx context.Context, scope observe.Scope, start, end time.
 			}
 			index := slices.IndexFunc(facet.Values, func(x run.FacetValue) bool { return x.Value == value })
 			if index >= 0 {
-				facet.Values[index].Count += int(v.GetHits())
+				facet.Values[index].Count += int(hit.GetHits())
 			} else {
-				facet.Values = append(facet.Values, run.FacetValue{Value: value, Count: int(v.GetHits())})
+				facet.Values = append(facet.Values, run.FacetValue{Value: value, Count: int(hit.GetHits())})
 			}
 		}
 		out = append(out, facet)
@@ -395,36 +380,15 @@ func (l *Logs) Facets(ctx context.Context, scope observe.Scope, start, end time.
 func logLevel(severity string) string { return observe.LogLevel(severity) }
 
 func (m *Metrics) Raw(ctx context.Context, scope observe.Scope, query string, start, end time.Time, step time.Duration) (json.RawMessage, error) {
-	if scope.Namespace == "" || scope.Run == "" {
-		return nil, errs.Invalid("telemetry requires a run scope").Because("telemetry_requires_a_run_scope")
-	}
 	seconds := math.Ceil(step.Seconds())
 	if seconds < 0 || seconds > math.MaxInt32 {
 		return nil, errs.Invalid("invalid metric step").Because("invalid_metric_step")
 	}
-	ctx, cancel := context.WithTimeout(WithNamespace(ctx, scope.Namespace), 30*time.Second)
-	defer cancel()
-	stream, err := m.c.Observe.Metrics(ctx, connect.NewRequest(&managementv1.MetricsRequest{Ref: "run/" + scope.Run, Query: query, StartUnixNano: start.UnixNano(), EndUnixNano: end.UnixNano(), StepSeconds: int32(seconds)}))
-	if err != nil {
-		return nil, telemetryError(err)
-	}
-	defer stream.Close()
-	var snapshot json.RawMessage
-	for stream.Receive() {
-		if s := stream.Msg().GetSnapshot(); s != nil {
-			snapshot = slices.Clone(s)
-		}
-		if stream.Msg().GetDropped() > 0 {
-			return nil, errs.New(errs.CodeUnavailable, "Graphene dropped metric records").Because("graphene_dropped_metric_records")
-		}
-	}
-	if err := stream.Err(); err != nil {
-		return nil, telemetryError(err)
-	}
-	if !json.Valid(snapshot) {
-		return nil, errs.New(errs.CodeUnavailable, "Graphene returned no valid metric snapshot").Because("metrics_snapshot_invalid")
-	}
-	return snapshot, nil
+
+	return m.from.Metrics(ctx, scope, &managementv1.MetricsRequest{
+		Ref: "run/" + scope.Run, Query: query,
+		StartUnixNano: start.UnixNano(), EndUnixNano: end.UnixNano(), StepSeconds: int32(seconds),
+	})
 }
 
 func telemetryError(err error) error {

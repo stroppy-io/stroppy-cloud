@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	management "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/stretchr/testify/require"
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	common "go.opentelemetry.io/proto/otlp/common/v1"
@@ -24,6 +26,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/repositories"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/telemetryarchive"
 )
@@ -63,7 +66,7 @@ func raiseArchive(t *testing.T) *archiveStand {
 			LogsURL: raise("victoriametrics/victoria-logs:v1.52.0", "9428/tcp", "-retentionPeriod=100y",
 				"-delete.enable", "-insert.maxLineSizeBytes=8MiB"),
 			TracesURL: raise("victoriametrics/victoria-traces:v0.13.0", "10428/tcp", "-retentionPeriod=100y",
-				"-delete.enable"),
+				"-delete.enable", "-search.streamFieldsLookbehind=87600h"),
 		},
 	}
 
@@ -217,6 +220,51 @@ func telemetryOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) 
 	}
 }
 
+// answersOf is what the readers of a run's page get from a set of stores.
+func answersOf(t *testing.T, at telemetryarchive.Endpoints, run *archive.Run) [4]string {
+	t.Helper()
+
+	from := telemetryarchive.NewReader(at, time.Minute)
+	scope := observe.Scope{Namespace: run.Namespace, Run: run.Graphene}
+	limits := &management.LogsRequest{SinceUnixNano: run.Start.UnixNano() - 1, UntilUnixNano: run.End.UnixNano(), Limit: 25}
+
+	logs, err := from.Logs(t.Context(), scope, limits)
+	require.NoError(t, err)
+	require.Len(t, logs.Records, 25)
+	require.True(t, logs.End.GetTruncated())
+
+	facets, err := from.LogFacets(t.Context(), scope, &management.LogFacetsRequest{
+		Selection: limits, Fields: []string{"service.name", "severity_text"},
+	})
+	require.NoError(t, err)
+
+	metrics, err := from.Metrics(t.Context(), scope, &management.MetricsRequest{
+		Query: "sum by (instance) (rate(pg_up[5m]))", StepSeconds: 60,
+		StartUnixNano: run.Start.UnixNano(), EndUnixNano: run.End.UnixNano(),
+	})
+	require.NoError(t, err)
+	require.Contains(t, string(metrics), `"instance":"db"`)
+
+	traces, err := from.Traces(t.Context(), scope, &management.TraceRequest{Limit: 10, Query: url.Values{
+		"start": {strconv.FormatInt(run.Start.UnixMicro(), 10)}, "end": {strconv.FormatInt(run.End.UnixMicro(), 10)},
+	}.Encode()})
+	require.NoError(t, err)
+	require.Contains(t, string(traces), `"operationName":"step"`)
+
+	records, err := json.Marshal(logs)
+	require.NoError(t, err)
+	values, err := json.Marshal(facets.GetFacets())
+	require.NoError(t, err)
+
+	// How long a query took is the store's own.
+	var series struct {
+		Data json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(metrics, &series))
+
+	return [4]string{string(records), string(values), string(series.Data), string(traces)}
+}
+
 // The archive holds a run exactly as the shared stores did: every sample,
 // every line in its stream, every span with its events and links. Copying it
 // again adds nothing, and removing it leaves the other runs alone.
@@ -255,6 +303,8 @@ func TestIntegrationArchiveKeepsARunAsItWas(t *testing.T) {
 		require.Equal(t, want[0], kept[0], "metrics")
 		require.Equal(t, want[1], kept[1], "logs, with the identity of their streams")
 		require.Equal(t, want[2], kept[2], "traces")
+		require.Equal(t, answersOf(t, stand.shared, run), answersOf(t, stand.kept, run),
+			"a reader cannot tell the archive from the shared stores")
 	}
 
 	// An interrupted copy is cleared and made again.

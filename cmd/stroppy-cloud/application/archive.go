@@ -8,6 +8,7 @@ import (
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/telemetryarchive"
 )
 
@@ -38,6 +39,8 @@ type ArchiveConfig struct {
 	Interval time.Duration `json:"interval" schemapb:"default=5m;gte=1s"`
 	// RequestTimeout bounds one request: an hour of one run at most.
 	RequestTimeout time.Duration `json:"request_timeout" schemapb:"default=10m;gte=1s"`
+	// ReadTimeout bounds one read of an archived run.
+	ReadTimeout time.Duration `json:"read_timeout" schemapb:"default=30s;gte=1s"`
 	// DeletePoll is how often a running deletion is asked about.
 	DeletePoll time.Duration `json:"delete_poll" schemapb:"default=2s;gte=1ms"`
 }
@@ -97,6 +100,20 @@ func newArchive(cfg *ArchiveConfig, packs *PacksConfig, repo archive.Repository)
 	})
 
 	return archive.New(repo, stores, archive.Limits{WarnPercent: cfg.WarnPercent, StopPercent: cfg.StopPercent}, time.Now)
+}
+
+// telemetrySource is where the runs' telemetry is read: archived runs from
+// the archive, the others through Graphene.
+func telemetrySource(
+	cfg *ArchiveConfig, door *graphene.Door, archived telemetryarchive.Index,
+) *telemetryarchive.Router {
+	if !cfg.enabled() {
+		archived = telemetryarchive.NoRuns{}
+	}
+
+	return telemetryarchive.NewRouter(archived, door, telemetryarchive.NewReader(telemetryarchive.Endpoints{
+		MetricsURL: cfg.MetricsURL, LogsURL: cfg.LogsURL, TracesURL: cfg.TracesURL,
+	}, cfg.ReadTimeout))
 }
 
 // keepTelemetry archives the runs that wait for it and removes deleted ones.

@@ -154,14 +154,17 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	projector.OnFinish(runs.Nudge)
 	adminSvc.WithPipelines(pusherStates{pusher})
 
-	kept := newArchive(&cfg.Infra.Archive, &cfg.Infra.Packs, repositories.NewArchiveRepo(db))
+	archived := repositories.NewArchiveRepo(db)
+
+	kept := newArchive(&cfg.Infra.Archive, &cfg.Infra.Packs, archived)
 	if cfg.Infra.Archive.enabled() {
 		adminSvc.WithArchive(kept)
 	}
 
 	tokens := token.NewService(tokenRepo, tenants, auditSvc, adminSvc)
-	logs, metrics := graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene)
-	observeSvc := observe.NewService(runs, logs, metrics).WithTraces(graphene.NewTraces(infra.Graphene))
+	stored := telemetrySource(&cfg.Infra.Archive, graphene.NewDoor(infra.Graphene), archived)
+	logs, metrics := graphene.NewLogs(stored), graphene.NewMetrics(stored)
+	observeSvc := observe.NewService(runs, logs, metrics).WithTraces(graphene.NewTraces(stored))
 
 	// One VictoriaLogs for every LogsQL question: the workers' publication
 	// checks and the editor's live checks.

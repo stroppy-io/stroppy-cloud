@@ -84,7 +84,7 @@ func TestLogsSeqCursorAnchorsTheLine(t *testing.T) {
 	}
 
 	scope := observe.Scope{Namespace: "tenant-a", Run: "run-a"}
-	l := NewLogs(observeClient(t, storeDoor(records)))
+	l := NewLogs(NewDoor(observeClient(t, storeDoor(records))))
 	window := func() observe.LogQuery {
 		return observe.LogQuery{Scope: scope, Origin: origin, Start: created, End: base.Add(time.Hour), Limit: 4}
 	}
