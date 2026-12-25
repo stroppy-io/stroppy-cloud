@@ -296,6 +296,8 @@ github.com/graphene-ci/graphene v0.2.30 h1:h/8Rfx7CrVCSd7vvn/9nzK24s6VfWkJhMLcQN
 github.com/graphene-ci/graphene v0.2.30/go.mod h1:X9Msggg7bc6M0v9f3Rt8L/5bsZJpMUegOEVQ/pzw1dc=
 github.com/graphene-ci/library/docker v0.3.11 h1:BkAVLdFcoFnI1spgR6y1m5aJRJ56XfcvLvvjbBZiMc0=
 github.com/graphene-ci/library/docker v0.3.11/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
+github.com/graphene-ci/library/docker v0.3.12 h1:I1wJiEByAPNQeUysNN1aBTXP4+o1APTcvuqsfP59bCU=
+github.com/graphene-ci/library/docker v0.3.12/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
 github.com/graphene-ci/library/k8s v0.4.5 h1:vfdpwZNft4G6V8sX7ru3vjGetv002cz08juPY+J4acI=
 github.com/graphene-ci/library/k8s v0.4.5/go.mod h1:KTTIQKZUvEt9crZyDZvqpF/bFsptmi+QHqA2Up6Wff4=
 github.com/graphene-ci/pipeline v0.2.33 h1:kfPFfpNuryIHBpbK1Ayy2bDbYgh1BklTBGZdzohjDlI=

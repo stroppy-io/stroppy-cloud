@@ -227,8 +227,8 @@ github.com/gopherex/schemapb/go v1.13.6 h1:4qJbzb/3k78AHaeZJLQKwi2tAYShMYwZM264J
 github.com/gopherex/schemapb/go v1.13.6/go.mod h1:BwQdhiN79lmQ/jEPuoLW7HC7dltWVWb3wAR9/WAzMo8=
 github.com/gopherex/xlog v1.2.1 h1:0vH+msXzXF/isFXVNlKNq58QBkQxEmzNsQkR+R9hLeY=
 github.com/gopherex/xlog v1.2.1/go.mod h1:gEMTFKZe5HRXeQHsg1+P6Zsdd5P5b0lWDPdCqmlpjG4=
-github.com/graphene-ci/library/docker v0.3.11 h1:BkAVLdFcoFnI1spgR6y1m5aJRJ56XfcvLvvjbBZiMc0=
-github.com/graphene-ci/library/docker v0.3.11/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
+github.com/graphene-ci/library/docker v0.3.12 h1:I1wJiEByAPNQeUysNN1aBTXP4+o1APTcvuqsfP59bCU=
+github.com/graphene-ci/library/docker v0.3.12/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
 github.com/graphene-ci/library/k8s v0.4.5 h1:vfdpwZNft4G6V8sX7ru3vjGetv002cz08juPY+J4acI=
 github.com/graphene-ci/library/k8s v0.4.5/go.mod h1:KTTIQKZUvEt9crZyDZvqpF/bFsptmi+QHqA2Up6Wff4=
 github.com/graphene-ci/pipeline v0.2.33 h1:kfPFfpNuryIHBpbK1Ayy2bDbYgh1BklTBGZdzohjDlI=
