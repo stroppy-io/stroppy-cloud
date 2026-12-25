@@ -301,6 +301,8 @@ github.com/graphene-ci/graphene v0.2.66 h1:+Qdmp6rJfqwl5yuDnmecxGFWAiefvKOGZzQ85
 github.com/graphene-ci/graphene v0.2.66/go.mod h1:H8wR0yT7ZJ7/CloGFbZ/6jbm9azrglN3oGguSBVrowU=
 github.com/graphene-ci/graphene v0.2.69 h1:CnDbOPZeKOZXe4q8pUTXHTEsg4PKEKzd2m4sslXAkbo=
 github.com/graphene-ci/graphene v0.2.69/go.mod h1:jlbWcNFFwSa5fTbIX6mb5V+Hs39mSQsOgT8DEfoUT9w=
+github.com/graphene-ci/graphene v0.2.70 h1:2i/NZPsP+7EC545T1zlK3+MkJf24U/v3HOxvQwFuRpA=
+github.com/graphene-ci/graphene v0.2.70/go.mod h1:akamZEiUmHXVgy73zqNWBvzPjwwDaJhHNB3xk66rdLs=
 github.com/graphene-ci/library/docker v0.3.11 h1:BkAVLdFcoFnI1spgR6y1m5aJRJ56XfcvLvvjbBZiMc0=
 github.com/graphene-ci/library/docker v0.3.11/go.mod h1:sR/xhGuoXqP5YlxF/nZ/icQPHzZwwu6SCcUjilctNgg=
 github.com/graphene-ci/library/docker v0.3.12 h1:I1wJiEByAPNQeUysNN1aBTXP4+o1APTcvuqsfP59bCU=
@@ -313,8 +315,12 @@ github.com/graphene-ci/pipeline v0.2.33 h1:kfPFfpNuryIHBpbK1Ayy2bDbYgh1BklTBGZdz
 github.com/graphene-ci/pipeline v0.2.33/go.mod h1:GwgBBGjI9A7sxilE6r8TZli0r5wbCT/okKtkFG8gcLE=
 github.com/graphene-ci/pipeline v0.2.34 h1:nzJC6wpGDBFAGkL/DcEQHkpzA9yZRkVf7ifspMNRCNg=
 github.com/graphene-ci/pipeline v0.2.34/go.mod h1:GwgBBGjI9A7sxilE6r8TZli0r5wbCT/okKtkFG8gcLE=
+github.com/graphene-ci/pipeline v0.2.35 h1:UKpHMIK39sLKI6cV9iVfpvIXHKq22Mv9me6+1UCpdoU=
+github.com/graphene-ci/pipeline v0.2.35/go.mod h1:N4GtuMevYeIJeHAVB78cA9R3ncLn4TgxpjN+fmnk2d4=
 github.com/graphene-ci/temporal-entity v0.1.1 h1:6adZ9koQxvdH8D29+b8PqeGxQbX5dasdJ/m+qqVpUwk=
 github.com/graphene-ci/temporal-entity v0.1.1/go.mod h1:/dueP9d/i14iEJHNIjQVOYvbiRHZVXMmWUQYIYnBUd8=
+github.com/graphene-ci/temporal-entity v0.1.2 h1:IHqlzCTJCygdutxUitTJ+Dxu7iRJHRwrNCFPvSqD2N4=
+github.com/graphene-ci/temporal-entity v0.1.2/go.mod h1:/dueP9d/i14iEJHNIjQVOYvbiRHZVXMmWUQYIYnBUd8=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 h1:B+8ClL/kCQkRiU82d9xajRPKYMrB7E0MbtzWVi1K4ns=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3/go.mod h1:NbCUVmiS4foBGBHOYlCT25+YmGpJ32dZPi75pGEUpj4=
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 h1:/Tnpcb2E0Pz/tN9s3bfEY2Q8ePCEX9iuS+cneUwncnw=
