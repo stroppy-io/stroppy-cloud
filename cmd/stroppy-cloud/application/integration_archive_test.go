@@ -143,9 +143,9 @@ func (s *archiveStand) writeRun(t *testing.T, run *archive.Run) {
 				TraceId: trace[:], SpanId: trace[:8], Name: "step", Kind: tracepb.Span_SPAN_KIND_CLIENT,
 				StartTimeUnixNano: started, EndTimeUnixNano: started + 1500,
 				Attributes: []*common.KeyValue{text("k", "v"), text("graphene.entity", "run/"+run.Graphene)},
-				Status: &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR, Message: "boom"},
-				Events: []*tracepb.Span_Event{{TimeUnixNano: started + 5, Name: "exception", Attributes: []*common.KeyValue{text("type", "E")}}},
-				Links:  []*tracepb.Span_Link{{TraceId: trace[:], SpanId: trace[8:], Attributes: []*common.KeyValue{text("l", "m")}}},
+				Status:     &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR, Message: "boom"},
+				Events:     []*tracepb.Span_Event{{TimeUnixNano: started + 5, Name: "exception", Attributes: []*common.KeyValue{text("type", "E")}}},
+				Links:      []*tracepb.Span_Link{{TraceId: trace[:], SpanId: trace[8:], Attributes: []*common.KeyValue{text("l", "m")}}},
 			}},
 		}},
 	}}})
