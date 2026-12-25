@@ -11,8 +11,8 @@ VERSIONS = {"26.3": "v26.3.1", "26.2": "v26.2.6", "25.4": "v25.4.16", "25.2": "v
 
 fields = struct(version = input.choice("version", VERSIONS.keys(), default = "25.4", facet = "system"))
 
-# How stroppy speaks to it. Its COPY streams a worker's share in one
-# transaction and passes the commit deadline under load (stroppy#303).
+# How stroppy speaks to it, for the workloads that leave the way to load open:
+# TPC-C and TPC-B always load with COPY, which url() makes safe.
 client = struct(driver = "crdb", pool = "postgres", options = {"defaultInsertMethod": "plain_bulk"})
 
 # What the Metrics tab of a run watches on a CockroachDB cluster: transactions
@@ -44,7 +44,12 @@ metrics = [
 kernel = struct(thp = "madvise")
 
 def url(host, port = PORT):
-    return "postgresql://root@%s:%d/defaultdb?sslmode=disable" % (host, port)
+    """The address stroppy takes. A COPY streams a worker's whole share; as one
+    transaction it outlives its heartbeats when the disks are busy and the
+    server aborts it (stroppy#303). Not atomic, it commits in batches and
+    repeats a batch by itself. In the address, not a role default: those do
+    not apply to root."""
+    return "postgresql://root@%s:%d/defaultdb?sslmode=disable&copy_from_atomic_enabled=off" % (host, port)
 
 def cockroach(on, key = "cockroach", version = "25.4", data = None, settings = {}, cache_percent = 35, sql_memory_percent = 20, gc_seconds = 600):
     """on: a role of an odd number of machines. data: the disk of its store.
