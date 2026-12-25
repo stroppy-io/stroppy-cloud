@@ -29,10 +29,10 @@ require (
 	github.com/gopherex/xprobe v1.2.0
 	github.com/gopherex/xshutdown v1.1.0
 	github.com/gopherex/xtrace/contrib/sdk v1.1.3
-	github.com/graphene-ci/graphene v0.2.70
+	github.com/graphene-ci/graphene v0.2.71
 	github.com/graphene-ci/library/docker v0.3.13
 	github.com/graphene-ci/library/k8s v0.4.5
-	github.com/graphene-ci/pipeline v0.2.35
+	github.com/graphene-ci/pipeline v0.2.36
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/lestrrat-go/jwx/v3 v3.1.1
 	github.com/ogen-go/ogen v1.20.3
@@ -158,7 +158,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/gopherex/xconf/contrib/sources/file v1.4.1 // indirect
 	github.com/grafana/regexp v0.0.0-20250905093917-f7b3be9d1853 // indirect
-	github.com/graphene-ci/temporal-entity v0.1.2 // indirect
+	github.com/graphene-ci/temporal-entity v0.1.3 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
