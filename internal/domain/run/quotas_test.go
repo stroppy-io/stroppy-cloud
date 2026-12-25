@@ -2,8 +2,13 @@ package run
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -162,5 +167,74 @@ func TestNetworkQuotaNeeds(t *testing.T) {
 	// Ten networks used out of ten no longer hold a Yandex run.
 	if sf, _ := quotaShortfall([]provider.Quota{{Name: "vpc.networks.count", Limit: 10, Used: 10}}, nil, public); sf != nil {
 		t.Fatalf("a full network quota held a run on the profile network: %+v", sf)
+	}
+}
+
+// probedProfiles answers a probe with the quotas the cloud has now.
+type probedProfiles struct {
+	Profiles
+	now    []provider.Quota
+	err    error
+	probes int
+}
+
+func (p *probedProfiles) FreshQuotas(context.Context, provider.Profile) ([]provider.Quota, error) {
+	p.probes++
+
+	return p.now, p.err
+}
+
+// A launch only asks whether the run can ever fit, which the recorded limits
+// answer; the queue reads the usage anew before it starts the run.
+func TestLaunchChecksTheRecordedLimits(t *testing.T) {
+	t.Parallel()
+
+	demand := pipelinespec.Run{
+		Provider: pipelinespec.Provider{Kind: pipelinespec.ProviderYandex},
+		Machines: []pipelinespec.Machine{{CPU: 8, MemoryGB: 32}},
+	}
+	cores := func(limit float64) []provider.Quota {
+		return []provider.Quota{{Name: "compute.instanceCores.count", Limit: limit}}
+	}
+	seen := time.Now().Add(-time.Hour)
+	down := errors.New("no room for the probe")
+
+	for _, tc := range []struct {
+		name     string
+		recorded []provider.Quota
+		seen     *time.Time
+		now      []provider.Quota
+		err      error
+		probes   int
+		reason   string
+	}{
+		{"fits the recorded limits", cores(8), &seen, nil, down, 0, ""},
+		{"limit raised since", cores(4), &seen, cores(8), nil, 1, ""},
+		{"limit still too low", cores(4), &seen, cores(4), nil, 1, "provider_quota_exceeded"},
+		{"too low and no probe", cores(4), &seen, nil, down, 1, "provider_quota_check_unavailable"},
+		{"never read", nil, nil, cores(8), nil, 1, ""},
+		{"never read and no probe", nil, nil, nil, down, 1, "provider_quota_check_unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			profiles := &probedProfiles{now: tc.now, err: tc.err}
+			svc := &Service{profiles: profiles}
+
+			_, err := svc.quotaSnapshot(t.Context(),
+				&provider.Profile{Quotas: tc.recorded, QuotasObservedAt: tc.seen}, &demand)
+			require.Equal(t, tc.probes, profiles.probes)
+
+			if tc.reason == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			var coded *errs.Error
+
+			require.ErrorAs(t, err, &coded)
+			require.Equal(t, tc.reason, coded.Reason)
+		})
 	}
 }

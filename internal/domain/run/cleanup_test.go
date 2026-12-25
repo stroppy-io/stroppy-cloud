@@ -243,7 +243,9 @@ func TestProjectorAsksAgainWhenGrapheneRefuses(t *testing.T) {
 	p, m := sweeper(t, g, run, &now)
 
 	p.Tick(t.Context())
-	require.Eventually(t, func() bool { return len(g.asked()) == 1 }, time.Second, 5*time.Millisecond)
+	p.wg.Wait()
+	require.Len(t, g.asked(), 1)
+
 	done, waiting := m.confirmed()
 	require.Empty(t, done)
 	require.Equal(t, 1, waiting)
@@ -252,7 +254,7 @@ func TestProjectorAsksAgainWhenGrapheneRefuses(t *testing.T) {
 		p.Tick(t.Context())
 	}
 
-	time.Sleep(20 * time.Millisecond)
+	p.wg.Wait()
 	require.Len(t, g.asked(), 1, "inside the pause the refusal is not asked again")
 
 	g.refuseWith(nil)

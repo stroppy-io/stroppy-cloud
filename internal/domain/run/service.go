@@ -163,10 +163,20 @@ func (s *Service) tenantScope(ctx context.Context, actor auth.Actor, tenantID uu
 	return slug, ns, err
 }
 
-func (s *Service) quotaSnapshot(ctx context.Context, p *provider.Profile, res *pipelinespec.Run) (
+// quotaSnapshot refuses a run that is more than a quota's whole limit. The
+// recorded limits answer that: they change by hand, and what is used now is
+// the queue's to read. A refusal is checked against the cloud first, the limit
+// may have been raised since.
+func (s *Service) quotaSnapshot(ctx context.Context, profile *provider.Profile, res *pipelinespec.Run) (
 	[]provider.Quota, error,
 ) {
-	quotas, err := s.profiles.FreshQuotas(ctx, *p)
+	if profile.QuotasObservedAt != nil {
+		if _, never := quotaShortfall(profile.Quotas, nil, *res); !never {
+			return profile.Quotas, nil
+		}
+	}
+
+	quotas, err := s.profiles.FreshQuotas(ctx, *profile)
 	if err != nil {
 		return nil, errs.Wrap(errs.CodeUnavailable, "provider quotas", err).Because("provider_quota_check_unavailable")
 	}

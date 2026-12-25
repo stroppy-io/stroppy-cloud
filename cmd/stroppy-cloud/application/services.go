@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -414,9 +416,30 @@ func (p probePipelines) Verify(ctx context.Context, runID string, params provide
 }
 
 func (p probePipelines) Quotas(ctx context.Context, runID string, params provider.QuotasParams) (provider.QuotasResult, error) {
+	err := p.c.StartRun(ctx, runID, graphene.PipelineQuotas, params, map[string]string{"stroppy.io/kind": "quotas"})
+	if err != nil && !errors.Is(err, run.ErrStartConflict) {
+		return provider.QuotasResult{}, err
+	}
+
+	raw, failure, err := p.c.RunClose(ctx, runID)
+	if graphene.IsNotFound(err) {
+		return provider.QuotasResult{}, errors.Join(provider.ErrProbeEnded, err)
+	}
+
+	if err != nil {
+		return provider.QuotasResult{}, err
+	}
+
+	if failure != "" {
+		return provider.QuotasResult{}, fmt.Errorf("%w: %s", provider.ErrProbeEnded, failure)
+	}
+
 	var out provider.QuotasResult
-	err := p.c.RunOnce(ctx, runID, graphene.PipelineQuotas, params, &out, map[string]string{"stroppy.io/kind": "quotas"})
-	return out, err
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return provider.QuotasResult{}, errors.Join(provider.ErrProbeEnded, err)
+	}
+
+	return out, nil
 }
 
 // probeComponents adapts the dependency probes to the admin status page.

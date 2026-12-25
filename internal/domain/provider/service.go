@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,7 @@ type Service struct {
 	background func(func(ctx context.Context))
 	mu         sync.Mutex
 	inflight   map[uuid.UUID]bool
+	probes     *quotaProbes
 	// ready reports a namespace whose pipelines are this server's revision
 	// (nil = always); an upgrade must not run an older provider-config.
 	ready func(ctx context.Context, namespace string) bool
@@ -53,7 +55,10 @@ func (s *Service) WithPipelineReadiness(ready func(ctx context.Context, namespac
 // NewService builds the service. background runs detached work with a
 // process-scoped context (the application's shutdown manager).
 func NewService(repo Repository, secrets Secrets, pipelines Pipelines, validate Validator, access Access, scope Scoper, auditSvc *audit.Service, background func(func(ctx context.Context))) *Service {
-	return &Service{repo: repo, secrets: secrets, pipelines: pipelines, validate: validate, access: access, scope: scope, audit: auditSvc, background: background, inflight: map[uuid.UUID]bool{}}
+	return &Service{
+		repo: repo, secrets: secrets, pipelines: pipelines, validate: validate, access: access, scope: scope,
+		audit: auditSvc, background: background, inflight: map[uuid.UUID]bool{}, probes: newQuotaProbes(),
+	}
 }
 
 // Create is the request.
@@ -439,21 +444,36 @@ func (s *Service) RefreshQuotas(ctx context.Context, actor auth.Actor, tenantID,
 // FreshQuotas is the launch path: cache when young enough, else a probe.
 // Permission-denied snapshots have no quotas; YC enforces limits at creation.
 func (s *Service) FreshQuotas(ctx context.Context, p Profile) ([]Quota, error) {
-	if p.QuotasObservedAt != nil && time.Since(*p.QuotasObservedAt) <= QuotaFreshness {
+	if p.quotasFresh() {
 		return p.Quotas, nil
 	}
+
 	ns, err := s.access.NamespaceOf(ctx, p.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.refreshQuotas(ctx, ns, p); err != nil {
-		return nil, err
-	}
-	fresh, err := s.repo.ByID(ctx, p.ID)
+
+	fresh, err := s.probedProfile(ctx, ns, &p)
 	if err != nil {
 		return nil, err
 	}
+
+	// A probe nobody waited for to the end may have read the cloud long ago.
+	if !fresh.quotasFresh() {
+		if fresh, err = s.probedProfile(ctx, ns, &fresh); err != nil {
+			return nil, err
+		}
+	}
+
 	return fresh.Quotas, nil
+}
+
+func (s *Service) probedProfile(ctx context.Context, ns string, profile *Profile) (Profile, error) {
+	if err := s.refreshQuotas(ctx, ns, *profile); err != nil {
+		return Profile{}, err
+	}
+
+	return s.repo.ByID(ctx, profile.ID)
 }
 
 // RefreshAllReady is the periodic sweep over every ready profile.
@@ -473,12 +493,20 @@ func (s *Service) RefreshAllReady(ctx context.Context) error {
 }
 
 func (s *Service) refreshQuotas(ctx context.Context, ns string, p Profile) error {
-	res, err := s.pipelines.Quotas(s.scope(ctx, ns), uuid.NewString(), QuotasParams{
-		Provider: p.Kind, Settings: p.Settings, CredentialsSecret: ActiveCredentials(p),
+	return s.probes.do(&p, func(runID string) error {
+		// Whoever asked first may leave; the others still wait for the answer.
+		return s.probeQuotas(s.scope(context.WithoutCancel(ctx), ns), runID, &p)
+	})
+}
+
+func (s *Service) probeQuotas(ctx context.Context, runID string, profile *Profile) error {
+	res, err := s.pipelines.Quotas(ctx, runID, QuotasParams{
+		Provider: profile.Kind, Settings: profile.Settings, CredentialsSecret: ActiveCredentials(*profile),
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("probe %s: %w", runID, err)
 	}
+
 	observed := res.ObservedAt
 	if observed.IsZero() {
 		observed = time.Now().UTC()
@@ -487,5 +515,6 @@ func (s *Service) refreshQuotas(ctx context.Context, ns string, p Profile) error
 	if res.UnavailableReason != "" {
 		res.Quotas = []Quota{}
 	}
-	return s.repo.SetQuotas(ctx, p.ID, res)
+
+	return s.repo.SetQuotas(ctx, profile.ID, res)
 }

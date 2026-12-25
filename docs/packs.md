@@ -1256,7 +1256,11 @@ and safe display parameters in the problem response.
 
 The run queue counts
 only machines the run creates. A run above the entire provider quota is
-refused; one that fits when capacity frees up waits in the queue. A run
+refused; one that fits when capacity frees up waits in the queue. A launch
+checks the recorded limits and asks the cloud only before it refuses; the
+queue starts runs by quotas read within the last minute. A profile has one
+quota probe at a time: a probe that takes longer than its reader waits is
+waited for again, not started anew. A run
 bound to named stands takes all of their leases at admission or waits.
 Admission stores the chosen Yandex subnet blocks and the published
 interpreter image with the same transaction that marks the run admitted.

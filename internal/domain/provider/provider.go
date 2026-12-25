@@ -7,6 +7,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -83,6 +84,10 @@ func (p Profile) Configured() bool {
 	return p.Kind != KindYandex || p.ConfigRevision >= ConfigRevision
 }
 
+func (p *Profile) quotasFresh() bool {
+	return p.QuotasObservedAt != nil && time.Since(*p.QuotasObservedAt) <= QuotaFreshness
+}
+
 // CredentialsSecret is the Graphene secret name of a profile.
 func CredentialsSecret(id uuid.UUID) string { return "provider-" + id.String() }
 
@@ -146,6 +151,11 @@ type QuotasResult struct {
 	Machines            []spec.CloudMachine `json:"machines,omitempty"`
 	MachinesUnavailable string              `json:"machines_unavailable,omitempty"`
 }
+
+// ErrProbeEnded marks a probe run that is over and left no result. Without it
+// an error of Pipelines.Quotas means the run may still be going, and the same
+// run id waits for it again.
+var ErrProbeEnded = errors.New("the probe ended without a result")
 
 // Pipelines runs the two probe pipelines in the tenant namespace and
 // waits for their results.
