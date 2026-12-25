@@ -83,6 +83,7 @@ func (s *AdminArchive) SetStores(val []AdminArchiveStoresItem) {
 
 type AdminArchiveStoresItem struct {
 	Signal     ArchiveSignal `json:"signal"`
+	Level      ArchiveLevel  `json:"level"`
 	UsedBytes  int64         `json:"used_bytes"`
 	LimitBytes int64         `json:"limit_bytes"`
 }
@@ -90,6 +91,11 @@ type AdminArchiveStoresItem struct {
 // GetSignal returns the value of Signal.
 func (s *AdminArchiveStoresItem) GetSignal() ArchiveSignal {
 	return s.Signal
+}
+
+// GetLevel returns the value of Level.
+func (s *AdminArchiveStoresItem) GetLevel() ArchiveLevel {
+	return s.Level
 }
 
 // GetUsedBytes returns the value of UsedBytes.
@@ -105,6 +111,11 @@ func (s *AdminArchiveStoresItem) GetLimitBytes() int64 {
 // SetSignal sets the value of Signal.
 func (s *AdminArchiveStoresItem) SetSignal(val ArchiveSignal) {
 	s.Signal = val
+}
+
+// SetLevel sets the value of Level.
+func (s *AdminArchiveStoresItem) SetLevel(val ArchiveLevel) {
+	s.Level = val
 }
 
 // SetUsedBytes sets the value of UsedBytes.

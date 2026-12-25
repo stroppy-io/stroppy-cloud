@@ -200,6 +200,10 @@ func (s *AdminArchiveStoresItem) encodeFields(e *jx.Encoder) {
 		s.Signal.Encode(e)
 	}
 	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
 		e.FieldStart("used_bytes")
 		e.Int64(s.UsedBytes)
 	}
@@ -209,10 +213,11 @@ func (s *AdminArchiveStoresItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminArchiveStoresItem = [3]string{
+var jsonFieldsNameOfAdminArchiveStoresItem = [4]string{
 	0: "signal",
-	1: "used_bytes",
-	2: "limit_bytes",
+	1: "level",
+	2: "used_bytes",
+	3: "limit_bytes",
 }
 
 // Decode decodes AdminArchiveStoresItem from json.
@@ -234,8 +239,18 @@ func (s *AdminArchiveStoresItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"signal\"")
 			}
-		case "used_bytes":
+		case "level":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "used_bytes":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int64()
 				s.UsedBytes = int64(v)
@@ -247,7 +262,7 @@ func (s *AdminArchiveStoresItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"used_bytes\"")
 			}
 		case "limit_bytes":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.LimitBytes = int64(v)
@@ -268,7 +283,7 @@ func (s *AdminArchiveStoresItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

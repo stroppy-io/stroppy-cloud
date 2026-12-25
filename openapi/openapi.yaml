@@ -11082,11 +11082,14 @@ components:
             type: object
             required:
             - signal
+            - level
             - used_bytes
             - limit_bytes
             properties:
               signal:
                 $ref: '#/components/schemas/ArchiveSignal'
+              level:
+                $ref: '#/components/schemas/ArchiveLevel'
               used_bytes:
                 type: integer
                 format: int64

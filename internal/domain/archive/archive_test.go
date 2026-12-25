@@ -226,7 +226,10 @@ func TestStatusNamesTheFullestStore(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tc.want, status.Level)
 			require.Equal(t, repo.counts, status.Counts)
-			require.Len(t, status.Stores, 2)
+			require.Equal(t, []archive.Store{
+				{Fill: archive.Fill{Signal: archive.SignalMetrics, Used: tc.used, Limit: 100}, Level: tc.want},
+				{Fill: archive.Fill{Signal: archive.SignalLogs, Used: 1, Limit: 100}, Level: archive.LevelOK},
+			}, status.Stores, "one store short of room leaves the others alone")
 		})
 	}
 }

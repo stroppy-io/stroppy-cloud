@@ -12,6 +12,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   root: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1.5) }),
   note: css({ display: 'flex', gap: theme.spacing(1), alignItems: 'flex-start' }),
   stores: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
+  store: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(0.5) }),
   head: css({
     display: 'flex',
     justifyContent: 'space-between',
@@ -66,7 +67,7 @@ export function ArchivePanel({ archive }: { archive: Archive }) {
         {archive.stores.map((store) => {
           const percent = Math.round((store.used_bytes / store.limit_bytes) * 100)
           return (
-            <div key={store.signal}>
+            <div key={store.signal} className={styles.store}>
               <div className={styles.head}>
                 <Text variant="bodySmall">{t(`admin.status.archive.signal.${store.signal}`)}</Text>
                 <Text color="secondary" variant="bodySmall">
@@ -78,7 +79,10 @@ export function ArchivePanel({ archive }: { archive: Archive }) {
                 </Text>
               </div>
               <div className={styles.bar}>
-                <div className={styles[level]} style={{ width: `${Math.min(100, percent)}%` }} />
+                <div
+                  className={styles[store.level]}
+                  style={{ width: `${Math.min(100, percent)}%` }}
+                />
               </div>
             </div>
           )

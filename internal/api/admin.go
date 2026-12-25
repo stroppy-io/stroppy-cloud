@@ -429,7 +429,8 @@ func archiveOf(kept *archive.Status) oas.AdminArchive {
 
 	for _, store := range kept.Stores {
 		out.Stores = append(out.Stores, oas.AdminArchiveStoresItem{
-			Signal: oas.ArchiveSignal(store.Signal), UsedBytes: store.Used, LimitBytes: store.Limit,
+			Signal: oas.ArchiveSignal(store.Signal), Level: oas.ArchiveLevel(store.Level),
+			UsedBytes: store.Used, LimitBytes: store.Limit,
 		})
 	}
 

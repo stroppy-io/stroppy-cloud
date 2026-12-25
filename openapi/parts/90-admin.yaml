@@ -374,9 +374,10 @@ components:
           type: array
           items:
             type: object
-            required: [signal, used_bytes, limit_bytes]
+            required: [signal, level, used_bytes, limit_bytes]
             properties:
               signal: { $ref: '#/components/schemas/ArchiveSignal' }
+              level: { $ref: '#/components/schemas/ArchiveLevel' }
               used_bytes: { type: integer, format: int64 }
               limit_bytes: { type: integer, format: int64 }
     AdminTenant:

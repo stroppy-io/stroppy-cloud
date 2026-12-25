@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -94,11 +95,19 @@ type Fill struct {
 	Limit  int64
 }
 
-// Status is the archive as the platform administrators see it.
+// Store is one store on the status page.
+type Store struct {
+	Fill
+
+	Level Level
+}
+
+// Status is the archive as the platform administrators see it. Level is the
+// worst of its stores.
 type Status struct {
 	Level  Level
 	Counts Counts
-	Stores []Fill
+	Stores []Store
 }
 
 // Repository keeps which runs are archived.
@@ -274,19 +283,25 @@ func pause(attempts int) time.Duration {
 	return wait
 }
 
-func (s *Service) level(fill []Fill) Level {
-	level := LevelOK
+func (s *Service) storeLevel(store *Fill) Level {
+	switch {
+	case store.Used*100 >= store.Limit*int64(s.limits.StopPercent):
+		return LevelFull
+	case store.Used*100 >= store.Limit*int64(s.limits.WarnPercent):
+		return LevelWarning
+	default:
+		return LevelOK
+	}
+}
 
-	for _, store := range fill {
-		switch {
-		case store.Used*100 >= store.Limit*int64(s.limits.StopPercent):
-			return LevelFull
-		case store.Used*100 >= store.Limit*int64(s.limits.WarnPercent):
-			level = LevelWarning
-		}
+// level is the worst level of the stores.
+func (s *Service) level(fill []Fill) Level {
+	order, worst := Levels(), 0
+	for i := range fill {
+		worst = max(worst, slices.Index(order, s.storeLevel(&fill[i])))
 	}
 
-	return level
+	return order[worst]
 }
 
 // Status is how full the archive is and how many runs it holds.
@@ -303,5 +318,10 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return Status{}, fmt.Errorf("archive: fill: %w", err)
 	}
 
-	return Status{Level: s.level(fill), Counts: counts, Stores: fill}, nil
+	stores := make([]Store, 0, len(fill))
+	for i := range fill {
+		stores = append(stores, Store{Fill: fill[i], Level: s.storeLevel(&fill[i])})
+	}
+
+	return Status{Level: s.level(fill), Counts: counts, Stores: stores}, nil
 }

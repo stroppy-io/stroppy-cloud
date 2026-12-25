@@ -5167,6 +5167,7 @@ export interface components {
             failed: number;
             stores: {
                 signal: components["schemas"]["ArchiveSignal"];
+                level: components["schemas"]["ArchiveLevel"];
                 /** Format: int64 */
                 used_bytes: number;
                 /** Format: int64 */
