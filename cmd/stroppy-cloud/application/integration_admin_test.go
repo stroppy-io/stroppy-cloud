@@ -5,6 +5,7 @@ package application
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
@@ -197,7 +198,8 @@ func TestE2EAdmin(t *testing.T) {
 
 	t.Run("status, resync and the global audit", func(t *testing.T) {
 		var st struct {
-			Version    string `json:"version"`
+			Version    string    `json:"version"`
+			StartedAt  time.Time `json:"started_at"`
 			Components map[string]struct {
 				Status string `json:"status"`
 			} `json:"components"`
@@ -209,7 +211,8 @@ func TestE2EAdmin(t *testing.T) {
 			} `json:"tenants"`
 		}
 		e.want(e.req(http.MethodGet, "/api/v1/admin/status", nil, rtok), http.StatusOK, &st)
-		if st.Components["postgres"].Status != "ok" || st.Components["graphene"].Status != "ok" || len(st.Pipelines.Namespaces) < 3 || st.Tenants.Active < 3 {
+		if st.Components["postgres"].Status != "ok" || st.Components["graphene"].Status != "ok" || len(st.Pipelines.Namespaces) < 3 || st.Tenants.Active < 3 ||
+			time.Since(st.StartedAt) > time.Hour {
 			t.Fatalf("status %+v", st)
 		}
 		var re struct {

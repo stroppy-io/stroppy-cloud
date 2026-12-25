@@ -239,6 +239,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		},
 		Probes:    a.infra.Probes(),
 		Pipelines: pipelineReadiness{p: a.services.Pipelines, enabled: a.cfg.Infra.Pipelines.Dir != ""},
+		StartedAt: time.Now().UTC(),
 		Log:       a.log,
 	})
 	apiServer, err := oas.NewServer(handler, api.NewSecurity(verifier),

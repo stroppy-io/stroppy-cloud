@@ -6,6 +6,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -79,6 +80,8 @@ type Deps struct {
 	Public    PublicConfig
 	Probes    Probes
 	Pipelines PipelineStatus
+	// StartedAt is when this server started, for the status page.
+	StartedAt time.Time
 	Log       *xlog.Logger
 }
 
