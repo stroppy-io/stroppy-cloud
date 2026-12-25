@@ -21,3 +21,9 @@ def test_the_memory_of_a_host_is_shared_by_all_it_may_run():
     t.eq([config.count("/data/mpp/primary"), config.count("/data/mpp/mirror")], [4, 4])
     limit = int(gucs.partition("gp_vmem_protect_limit = ")[2].partition("\n")[0])
     t.eq(100 * 1024 / 2 < limit * 8 and limit * 8 < 128 * 1024, True)
+
+def test_the_standby_is_made_by_its_own_command():
+    st = t.stand(tpcb_cloudberry_mirrors, inputs = {})
+    script = st.mpp.files(st.head.first())["/etc/stroppy/mpp-cluster.sh"]
+    init = [line for line in script.splitlines() if line.startswith("gpinitsystem ")][0]
+    t.eq(["STANDBY" in init, 'gpinitstandby -a -s "$STANDBY"' in script], [False, True])

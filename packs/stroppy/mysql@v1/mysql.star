@@ -14,6 +14,10 @@ _init, _start = "/docker-entrypoint-initdb.d/10-stroppy.sql", "/usr/local/bin/st
 VERSIONS = ["8.4", "8.0"]
 # The group's name is any UUID; the stand is private to its run.
 _group = "5374726f-7070-4953-8461-6e6400000001"
+# Private networks, the ones a server lets in by itself. A stand's other machines
+# try the port too, and 8.0.46 aborts when it writes down an address it refuses
+# (https://github.com/mysql/mysql-server/issues/696).
+_private = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 
 # A stand is throwaway and private to its run: nothing here is a secret.
 login = struct(user = "root", password = "stroppy_mysql", database = "stroppy")
@@ -128,7 +132,7 @@ def _replicated(m, maria, replication, first, acks, peers, disk):
     if replication == "group":
         own = {"group_name": _group, "start_on_boot": "OFF", "bootstrap_group": "OFF", "single_primary_mode": "ON", "consistency": "BEFORE",
                "local_address": "%s:%d" % (m.ip, _group_port), "group_seeds": ",".join(["%s:%d" % (ip, _group_port) for ip in peers]),
-               "communication_stack": "XCOM", "ssl_mode": "REQUIRED", "recovery_use_ssl": "ON", "ip_allowlist": ",".join(peers), "exit_state_action": "READ_ONLY"}
+               "communication_stack": "XCOM", "ssl_mode": "REQUIRED", "recovery_use_ssl": "ON", "ip_allowlist": ",".join(peers + _private), "exit_state_action": "READ_ONLY"}
         return dict({"loose-group_replication_" + name: own[name] for name in own}, plugin_load_add = "group_replication.so", sql_generate_invisible_primary_key = "ON")
     if replication == "galera":
         cache = _within(int(m.disk(disk).gb) * 1024 // 20, 128, 2048) if disk != None else 128

@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/mysql",
-    version = "1.0.0",
+    version = "1.0.1",
     abi = 1,
     locales = "locales",
     deps = {

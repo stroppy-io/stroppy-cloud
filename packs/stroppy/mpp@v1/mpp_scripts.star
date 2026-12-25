@@ -69,8 +69,11 @@ printf '%s\n' ${SEGMENTS} >"$HOME/hostfile_segments"
 # config file, so it gets a writable copy.
 cp /etc/stroppy/gpinitsystem_config "$HOME/gpinitsystem_config"
 rc=0
-gpinitsystem -a -c "$HOME/gpinitsystem_config" -h "$HOME/hostfile_segments" ${STANDBY:+-s "$STANDBY"} || rc=$?
+gpinitsystem -a -c "$HOME/gpinitsystem_config" -h "$HOME/hostfile_segments" || rc=$?
 if [ "$rc" -gt 1 ]; then exit "$rc"; fi
+# Not by gpinitsystem -s: Cloudberry's passes an empty list of hosts on, makes
+# no standby and calls that a warning.
+if [ -n "$STANDBY" ]; then gpinitstandby -a -s "$STANDBY"; fi
 
 # 3. Set each segment GUC cluster-wide and in the file's order. A differing
 # coordinator value goes in the same call: gpconfig checks max_connections.
