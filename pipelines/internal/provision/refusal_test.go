@@ -27,6 +27,8 @@ func TestCloudRefusalOnlyForGood(t *testing.T) {
 		{"yandex request rate", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: apply failed: Error while waiting operation to create instance: operation (id=fv41q0ho4ppq3e58dctu) poll fail: rpc error: code = ResourceExhausted desc = Request quota exceeded: "), false},
 		{"aws request rate", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "api error RequestLimitExceeded: Request limit exceeded."), false},
 		{"aws throttling", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "api error Throttling: Rate exceeded"), false},
+		// A quota on how often something is created is a quota: its room comes back in hours, not between two retries.
+		{"yandex creation rate quota", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: apply failed: Error while requesting API to create instance: rpc error: code = ResourceExhausted desc = Quota vpc.externalAddressesCreation.rate exceeded: "), true},
 		{"synced", synced(corev1.ConditionTrue, xpv1.ReasonReconcileSuccess, ""), false},
 	} {
 		if got := cloudRefusal(tc.c) != nil; got != tc.fail {
@@ -62,6 +64,11 @@ func TestQuotaRefused(t *testing.T) {
 		{
 			name: "a quota the cloud does not name", refused: true,
 			err: errors.New("Disk/x: failed: rpc error: code = ResourceExhausted desc = quota exceeded"),
+		},
+		{
+			name: "yandex creation rate", refused: true, quota: "vpc.externalAddressesCreation.rate",
+			err: errors.New("Instance/x: did not become ready within 20m0s; last observed: Synced=False (ReconcileError: create failed: " +
+				"apply failed: rpc error: code = ResourceExhausted desc = Quota vpc.externalAddressesCreation.rate exceeded: )"),
 		},
 		{
 			name: "yandex rights", refused: false,

@@ -41,3 +41,47 @@ func TestRunRecoveryErrorMeaning(t *testing.T) {
 		})
 	}
 }
+
+type secretResources struct {
+	managementv1connect.ResourcesAPIClient
+	phase string
+	err   error
+}
+
+func (r secretResources) Get(context.Context, *connect.Request[managementv1.GetRequest]) (
+	*connect.Response[managementv1.GetResponse], error,
+) {
+	if r.err != nil {
+		return nil, r.err
+	}
+
+	return connect.NewResponse(&managementv1.GetResponse{Resource: &managementv1.Resource{Phase: r.phase}}), nil
+}
+
+// Graphene keeps answering for a deleted record: a run back from the queue
+// must not take its forgotten registry token for a live one.
+func TestHasRunSecretReadsTheRecordsPhase(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		record secretResources
+		has    bool
+		fails  bool
+	}{
+		{name: "live", record: secretResources{phase: "ready"}, has: true},
+		{name: "never written", record: secretResources{err: connect.NewError(connect.CodeNotFound, errors.New("no record"))}},
+		{name: "deleted", record: secretResources{phase: "deleted"}},
+		{name: "being deleted", record: secretResources{phase: "deleting"}, fails: true},
+		{name: "unavailable", record: secretResources{err: connect.NewError(connect.CodeUnavailable, errors.New("down"))}, fails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			has, err := (&Client{Resources: tc.record}).HasRunSecret(t.Context(), "token")
+			if has != tc.has || (err != nil) != tc.fails {
+				t.Errorf("HasRunSecret = (%v, %v), want (%v, failure %v)", has, err, tc.has, tc.fails)
+			}
+		})
+	}
+}

@@ -260,8 +260,16 @@ var (
 	throttled     = regexp.MustCompile(throttledRequest)
 	// An exhausted quota is named by Yandex Cloud and is the code of the
 	// error on AWS.
-	namedQuota = regexp.MustCompile(`Quota limit ([A-Za-z0-9._-]+) exceeded|api error ([A-Za-z]+)`)
+	yandexQuota = regexp.MustCompile(`Quota (?:limit )?([A-Za-z0-9_-]+\.[A-Za-z0-9._-]+) exceeded`)
+	awsQuota    = regexp.MustCompile(`api error ([A-Za-z]+)`)
 )
+
+// passing says whether the controller's own retries get past the refusal. A
+// quota Yandex Cloud names never is, even one on a rate of creation
+// (vpc.externalAddressesCreation.rate): its room comes back in hours.
+func passing(message string) bool {
+	return throttled.MatchString(message) && !yandexQuota.MatchString(message)
+}
 
 // cloudRefusal is the controller's sync failure when the cloud refused the
 // object for good, nil otherwise.
@@ -270,7 +278,7 @@ func cloudRefusal(synced xpv1.Condition) error {
 		return nil
 	}
 
-	if throttled.MatchString(synced.Message) || !permanentPattern.MatchString(synced.Message) {
+	if passing(synced.Message) || !permanentPattern.MatchString(synced.Message) {
 		return nil
 	}
 	return errors.New(synced.Message)
@@ -286,12 +294,14 @@ func QuotaRefused(err error) (string, bool) {
 	}
 
 	message := err.Error()
-	if throttled.MatchString(message) || !quotaPattern.MatchString(message) || rightsPattern.MatchString(message) {
+	if passing(message) || !quotaPattern.MatchString(message) || rightsPattern.MatchString(message) {
 		return "", false
 	}
 
-	if named := namedQuota.FindStringSubmatch(message); named != nil {
-		return named[1] + named[2], true
+	for _, pattern := range []*regexp.Regexp{yandexQuota, awsQuota} {
+		if named := pattern.FindStringSubmatch(message); named != nil {
+			return named[1], true
+		}
 	}
 
 	return "", true

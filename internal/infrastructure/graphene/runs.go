@@ -73,9 +73,14 @@ func (c *Client) PackPipelineImage(ctx context.Context) (string, error) {
 	return state.Image, nil
 }
 
-// HasRunSecret reads only the presence of the name, never its value.
+// errDeleting is a record on its way out: neither there nor gone.
+var errDeleting = errors.New("the record is still being deleted")
+
+// HasRunSecret reads only the presence of the name, never its value. The
+// record outlives its value: a deleted one is still answered for, and a new
+// value written while the old one is being deleted would go with it.
 func (c *Client) HasRunSecret(ctx context.Context, name string) (bool, error) {
-	_, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: "secret/" + name}))
+	res, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: "secret/" + name}))
 	if IsNotFound(err) {
 		return false, nil
 	}
@@ -84,7 +89,14 @@ func (c *Client) HasRunSecret(ctx context.Context, name string) (bool, error) {
 		return false, fmt.Errorf("graphene: check run secret: %w", err)
 	}
 
-	return true, nil
+	switch phase := res.Msg.GetResource().GetPhase(); phase {
+	case "deleted":
+		return false, nil
+	case "deleting":
+		return false, fmt.Errorf("graphene: run secret %s: %w", name, errDeleting)
+	default:
+		return true, nil
+	}
 }
 
 // RunClose is how a run ended: the result it left and, when it did not
