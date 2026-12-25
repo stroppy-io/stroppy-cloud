@@ -10,7 +10,7 @@ import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { RelativeTime } from '@components/RelativeTime'
 import { UserAvatar } from '@components/UserAvatar'
-import { Badge, Button, Stack } from '@grafana/ui'
+import { Badge } from '@grafana/ui'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
 import { useMe } from '@hooks/useMe'
@@ -214,21 +214,7 @@ export function AdminUsersPage({
         filtered={!!search.search || !!search.admins}
         onClearFilters={clearAll}
         empty={{ message: t('admin.users.empty') }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
     </PageFill>
   )

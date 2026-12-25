@@ -16,6 +16,7 @@ import { packWindowLabel } from '@helpers/step-window'
 import { parseTestAddress, testName } from '@helpers/test-address'
 import { calendarDays, formatClock, formatDateTime } from '@helpers/time'
 import { useMeasure } from '@hooks/useMeasure'
+import { useNow } from '@hooks/useNow'
 import { useRunTitle } from '@hooks/useRunTitle'
 import { Link } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
@@ -242,7 +243,8 @@ function startText(iso: string, now: number): string {
 const live = (run: Run) => run.status === 'running' || run.status === 'cancelling'
 
 // The run: its status and name, when and by whom, how far it is, why it ended.
-export function RunCell({ run, slug, now }: { run: Run; slug: string; now: number }) {
+export function RunCell({ run, slug }: { run: Run; slug: string }) {
+  const now = useNow(1000, live(run))
   const s = useStyles2(getStyles)
   const { t } = useTranslation()
   const runTitle = useRunTitle()

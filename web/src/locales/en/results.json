@@ -8,7 +8,6 @@
     "value": "Result",
     "select": "Select a test",
     "empty": "No results for this test and filters",
-    "more": "Load more",
     "aggregate": {
       "best": "Best",
       "median": "Median",

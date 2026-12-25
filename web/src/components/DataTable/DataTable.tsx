@@ -1,4 +1,5 @@
 import { ErrorState } from '@app/ErrorState'
+import { ListEdge, LoadMoreButton, type MoreQuery } from '@components/LoadMore'
 import { SkeletonLine } from '@components/Skeleton'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -6,6 +7,7 @@ import { Button, Checkbox, EmptyState, Icon, Text, useStyles2 } from '@grafana/u
 import { useRouter } from '@tanstack/react-router'
 import {
   type ColumnDef,
+  type ColumnDefTemplate,
   createSortedRowModel,
   flexRender,
   type RowData,
@@ -129,6 +131,9 @@ export interface DataTableProps<T extends RowData> {
   rowHeight?: number
   // Legacy alias of `density="compact"`.
   dense?: boolean
+  // The infinite query behind `data`: the next page loads when the lower edge
+  // is reached, the footer has the button for it.
+  more?: MoreQuery
   footer?: ReactNode
   // True while a filter popover or a row menu is open — pages pause auto-refresh on it.
   onOverlayChange?: (open: boolean) => void
@@ -246,6 +251,13 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
 })
 
+// A cell's function is called, not mounted as a component (`flexRender` does
+// that): columns are made anew on every filter or refresh, and a new component
+// would throw away what the cell shows, its measured charts first of all.
+function cellContent<C extends object>(cell: ColumnDefTemplate<C> | undefined, context: C) {
+  return typeof cell === 'function' ? cell(context) : cell
+}
+
 function colWidth(c: { width?: number | string; minWidth?: number }): number {
   return typeof c.width === 'number' ? c.width : (c.minWidth ?? 220)
 }
@@ -275,7 +287,8 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
     virtual,
     fill,
     height,
-    footer,
+    more,
+    footer: ownFooter,
     onOverlayChange,
   } = props
   const density: Density = props.density ?? (props.dense ? 'compact' : 'default')
@@ -284,6 +297,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
   const router = useRouter()
   const { t } = useTranslation()
   const selectable = !!onSelectedChange
+  const footer = more?.hasNextPage ? <LoadMoreButton query={more} count={data.length} /> : ownFooter
 
   // Open filter popover (one at a time) + every open row menu, keyed by id. Lifted here so a
   // refetch / re-render of the page never closes them.
@@ -566,7 +580,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
                         <RowActionsMenu {...def.rowMenu(row.original)} />
                       </div>
                     ) : (
-                      flexRender(cell.column.columnDef.cell, cell.getContext())
+                      cellContent(cell.column.columnDef.cell, cell.getContext())
                     )}
                   </td>
                 )
@@ -712,6 +726,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
               </thead>
               <tbody>{body}</tbody>
             </table>
+            {more && rows.length > 0 && <ListEdge query={more} />}
           </div>
           {state && <div className={styles.state}>{state}</div>}
           {footer && <div className={styles.footer}>{footer}</div>}

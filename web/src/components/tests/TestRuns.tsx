@@ -5,7 +5,6 @@ import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { ResultsCell, RunCell, SetupCell } from '@components/runs/list/RunListCells'
 import { runListSearchSchema, toRunListQuery } from '@components/runs/run-list-search'
-import { useNow } from '@hooks/useNow'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,10 +21,6 @@ export function TestRuns({ slug, test }: { slug: string; test: string }) {
   )
   const list = useInfiniteQuery({ ...runQueries.list(slug, query), refetchInterval: REFRESH_MS })
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.data) ?? [], [list.data])
-  const now = useNow(
-    1000,
-    rows.some((run) => run.status === 'running' || run.status === 'cancelling')
-  )
   const columns = useMemo<DataTableColumn<Run>[]>(
     () => [
       col.custom<Run>({
@@ -33,7 +28,7 @@ export function TestRuns({ slug, test }: { slug: string; test: string }) {
         header: t('runs.columns.name'),
         width: '28%',
         minWidth: 340,
-        cell: (run) => <RunCell run={run} slug={slug} now={now} />,
+        cell: (run) => <RunCell run={run} slug={slug} />,
       }),
       col.custom<Run>({
         id: 'setup',
@@ -50,7 +45,7 @@ export function TestRuns({ slug, test }: { slug: string; test: string }) {
         cell: (run) => <ResultsCell run={run} slug={slug} />,
       }),
     ],
-    [t, slug, now]
+    [t, slug]
   )
   return (
     <DataTable<Run>

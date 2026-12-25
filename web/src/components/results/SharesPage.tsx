@@ -18,7 +18,7 @@ import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Button, ConfirmModal, Stack, useStyles2 } from '@grafana/ui'
+import { ConfirmModal, useStyles2 } from '@grafana/ui'
 import { useCopy } from '@hooks/useCopy'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
@@ -452,21 +452,7 @@ export function SharesPage({
         filtered={filtered}
         onClearFilters={clearAll}
         empty={{ message: t('results.shares.empty.title') }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
       {editing && (
         <ShareEditDrawer slug={slug} share={editing} onClose={() => setEditing(undefined)} />

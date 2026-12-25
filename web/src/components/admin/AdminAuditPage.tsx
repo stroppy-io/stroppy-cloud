@@ -39,9 +39,7 @@ export function AdminAuditPage({
       loading={list.isPending}
       error={list.isError ? list.error : undefined}
       onRetry={() => void list.refetch()}
-      hasMore={!!list.hasNextPage}
-      fetchingMore={list.isFetchingNextPage}
-      onLoadMore={() => void list.fetchNextPage()}
+      more={list}
       search={search}
       onSearchChange={(next: Partial<AuditSearch>) => onSearchChange(next)}
       showTenant

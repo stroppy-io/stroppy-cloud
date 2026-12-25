@@ -303,21 +303,7 @@ export function AdminTenantsPage({
         filtered={pills.length > 0 || !!search.search}
         onClearFilters={clearAll}
         empty={{ message: t('admin.tenants.empty') }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
 
       {dialog?.kind === 'detail' && (

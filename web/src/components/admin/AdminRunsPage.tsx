@@ -19,7 +19,7 @@ import { RunTimeCell } from '@components/runs/list/RunCells'
 import { TriggerMark } from '@components/TriggerMark'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
+import { Badge, ConfirmModal, Text, useStyles2 } from '@grafana/ui'
 import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { runStageProgress } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
@@ -352,21 +352,7 @@ export function AdminRunsPage({
         filtered={pills.length > 0}
         onClearFilters={clearAll}
         empty={{ message: t('admin.runs.empty') }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
       <ConfirmModal
         isOpen={!!cancelling}

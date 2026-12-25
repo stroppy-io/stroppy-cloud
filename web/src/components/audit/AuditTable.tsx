@@ -6,9 +6,10 @@ import { useTablePrefs } from '@components/DataTable/prefs'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
+import type { MoreQuery } from '@components/LoadMore'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Button, Modal, Stack, useStyles2 } from '@grafana/ui'
+import { Modal, useStyles2 } from '@grafana/ui'
 import { formatDateTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
 import { useStableCallback } from '@hooks/useStableCallback'
@@ -93,9 +94,7 @@ export function AuditTable({
   loading,
   error,
   onRetry,
-  hasMore,
-  fetchingMore,
-  onLoadMore,
+  more,
   search,
   onSearchChange,
   showTenant,
@@ -108,9 +107,7 @@ export function AuditTable({
   loading: boolean
   error?: unknown
   onRetry?: () => void
-  hasMore: boolean
-  fetchingMore: boolean
-  onLoadMore: () => void
+  more: MoreQuery
   search: AuditSearch
   onSearchChange: (next: Partial<AuditSearch>) => void
   // Admin view: extra tenant column + filter.
@@ -343,16 +340,7 @@ export function AuditTable({
         filtered={pills.length > 0}
         onClearFilters={clearAll}
         empty={{ message: t('settings.audit.empty') }}
-        footer={
-          hasMore ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button size="sm" variant="secondary" onClick={onLoadMore} disabled={fetchingMore}>
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={more}
       />
       <Modal
         isOpen={!!details}

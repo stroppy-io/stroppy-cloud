@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 
 export interface Measured {
   width: number
@@ -7,13 +7,14 @@ export interface Measured {
 
 // Content-box size of a DOM element, updated through ResizeObserver. Grafana viz components
 // (`TimeSeries`, `BigValue`) need explicit pixel sizes, so panels measure their container.
+// Measured before the first paint: a chart never shows its empty box first.
 export function useMeasure<T extends HTMLElement = HTMLDivElement>(): [
   RefObject<T | null>,
   Measured,
 ] {
   const ref = useRef<T | null>(null)
   const [size, setSize] = useState<Measured>({ width: 0, height: 0 })
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const update = () => {

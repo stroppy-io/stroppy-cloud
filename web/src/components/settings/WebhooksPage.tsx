@@ -575,21 +575,7 @@ function DeliveriesDrawer({ webhook, onClose }: { webhook: Webhook; onClose: () 
           error={list.isError ? list.error : undefined}
           onRetry={() => void list.refetch()}
           empty={{ message: t('settings.webhooks.noDeliveries') }}
-          footer={
-            list.hasNextPage ? (
-              <Stack justifyContent="space-between" alignItems="center">
-                <span>{t('common.misc.showing', { count: rows.length })}</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void list.fetchNextPage()}
-                  disabled={list.isFetchingNextPage}
-                >
-                  {t('common.actions.loadMore')}
-                </Button>
-              </Stack>
-            ) : undefined
-          }
+          more={list}
         />
       </Stack>
     </Drawer>

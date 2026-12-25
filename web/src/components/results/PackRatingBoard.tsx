@@ -4,6 +4,7 @@ import { readTenantTestRating, type TenantTestRatingQuery } from '@api/queries/r
 import { testQueries } from '@api/queries/tests'
 import { ErrorState } from '@app/ErrorState'
 import { Combobox } from '@components/Combobox'
+import { LoadMore } from '@components/LoadMore'
 import { Button, Field, LoadingPlaceholder, RadioButtonGroup, Stack, Text } from '@grafana/ui'
 import { wordIn } from '@helpers/pack-texts'
 import { testName } from '@helpers/test-address'
@@ -151,15 +152,7 @@ export function PackRatingBoard({
           slug={global ? undefined : slug}
         />
       ))}
-      {rating.hasNextPage ? (
-        <Button
-          variant="secondary"
-          disabled={rating.isFetchingNextPage}
-          onClick={() => void rating.fetchNextPage()}
-        >
-          {t('results.packRating.more')}
-        </Button>
-      ) : null}
+      <LoadMore query={rating} />
     </Stack>
   )
 }

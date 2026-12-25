@@ -17,7 +17,7 @@ import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
+import { Button, ConfirmModal, Icon, Tooltip, useStyles2 } from '@grafana/ui'
 import { describeCron } from '@helpers/cron'
 import { zoneOffsetLabel } from '@helpers/timezones'
 import { useCopy } from '@hooks/useCopy'
@@ -515,21 +515,7 @@ export function ScheduleListPage({
           message: t('schedules.empty.title'),
           hint: t('onboarding.empty.schedules'),
         }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
       <ConfirmModal
         isOpen={!!deleting}

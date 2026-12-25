@@ -6,6 +6,7 @@ import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { LoadMore } from '@components/LoadMore'
 import { ShareModal } from '@components/ShareModal'
 import { PageSkeleton } from '@components/Skeleton'
 import {
@@ -221,15 +222,7 @@ export function MatrixRunPage({
         {runs.isError && (
           <ErrorState error={runs.error} onRetry={() => void runs.refetch()} compact />
         )}
-        {runs.hasNextPage && (
-          <Button
-            variant="secondary"
-            disabled={runs.isFetchingNextPage}
-            onClick={() => void runs.fetchNextPage()}
-          >
-            {t('matrices.run.more')}
-          </Button>
-        )}
+        <LoadMore query={runs} />
         {confirmation && (
           <ConfirmModal
             isOpen

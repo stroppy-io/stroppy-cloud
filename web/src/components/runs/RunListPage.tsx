@@ -20,12 +20,11 @@ import { ResultsCell, RunCell, SetupCell } from '@components/runs/list/RunListCe
 import { type RunListSearch, toRunListQuery } from '@components/runs/run-list-search'
 import { ShareModal } from '@components/ShareModal'
 import { UserLabel } from '@components/UserAvatar'
-import { Badge, Button, ConfirmModal, Stack } from '@grafana/ui'
+import { Badge, Button, ConfirmModal } from '@grafana/ui'
 import { providerView } from '@helpers/run-provider'
 import { isTerminal, keepActionBlocker } from '@helpers/run-status'
 import { parseTestAddress } from '@helpers/test-address'
 import { useCopy } from '@hooks/useCopy'
-import { useNow } from '@hooks/useNow'
 import { useRunTitle } from '@hooks/useRunTitle'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
@@ -352,11 +351,6 @@ export function RunListPage({
     ]
   })
 
-  // Running rows count their workload progress from the server's anchors: one tick for the page.
-  const now = useNow(
-    1000,
-    rows.some((r) => r.status === 'running' || r.status === 'cancelling')
-  )
   const columns = useMemo<DataTableColumn<Run>[]>(
     () => [
       col.custom<Run>({
@@ -386,7 +380,7 @@ export function RunListPage({
           value: search.status,
           onChange: (v) => onSearchChange({ status: v as RunListSearch['status'] }),
         },
-        cell: (r) => <RunCell run={r} slug={slug} now={now} />,
+        cell: (r) => <RunCell run={r} slug={slug} />,
       }),
       col.custom<Run>({
         id: 'setup',
@@ -458,7 +452,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: runTitle, actions: rowActions }),
     ],
-    [t, slug, search, onSearchChange, now, rowActions, facet, runTitle]
+    [t, slug, search, onSearchChange, rowActions, facet, runTitle]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -639,21 +633,7 @@ export function RunListPage({
           // «Run a test» stands in the header of the page.
           hint: t('onboarding.empty.runs'),
         }}
-        footer={
-          list.hasNextPage ? (
-            <Stack justifyContent="space-between" alignItems="center">
-              <span>{t('common.misc.showing', { count: rows.length })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t('common.actions.loadMore')}
-              </Button>
-            </Stack>
-          ) : undefined
-        }
+        more={list}
       />
 
       {dialog.kind === 'clone' && (

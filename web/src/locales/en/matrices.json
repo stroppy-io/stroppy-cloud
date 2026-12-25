@@ -21,7 +21,6 @@
     "refused": "Refused",
     "missing": "No run recorded",
     "unread": "Status unavailable",
-    "more": "Load more statuses",
     "confirm": "This starts new runs for failed, cancelled and refused combinations, and any without a recorded run.",
     "stopTitle": "Stop this launch?",
     "stopBody_one": "{{count}} run in progress will be cancelled. Finished runs keep their results.",

@@ -2,6 +2,7 @@ import { isApiError } from '@api/errors'
 import { ratingQueries } from '@api/queries/results'
 import { ErrorState } from '@app/ErrorState'
 import { Combobox } from '@components/Combobox'
+import { LoadMore } from '@components/LoadMore'
 import { PackRatingTable } from '@components/results/PackRatingTable'
 import { packRatingTables } from '@components/results/pack-rating-model'
 import { usePublicPackTexts } from '@components/results/usePublicPackTexts'
@@ -164,17 +165,7 @@ export function PackLeaderboard({
           ))}
         </div>
       )}
-      {entries.hasNextPage && (
-        <Stack justifyContent="center">
-          <Button
-            variant="secondary"
-            onClick={() => void entries.fetchNextPage()}
-            disabled={entries.isFetchingNextPage}
-          >
-            {t('common.actions.loadMore')}
-          </Button>
-        </Stack>
-      )}
+      <LoadMore query={entries} />
       {embedded && <EmbedFooter name={name} period={search.period} />}
     </Stack>
   )
