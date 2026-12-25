@@ -32,7 +32,7 @@ require (
 	github.com/graphene-ci/graphene v0.2.71
 	github.com/graphene-ci/library/docker v0.3.13
 	github.com/graphene-ci/library/k8s v0.4.5
-	github.com/graphene-ci/pipeline v0.2.36
+	github.com/graphene-ci/pipeline v0.2.37
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/lestrrat-go/jwx/v3 v3.1.1
 	github.com/ogen-go/ogen v1.20.3

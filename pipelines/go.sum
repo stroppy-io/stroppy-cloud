@@ -258,8 +258,8 @@ github.com/graphene-ci/library/docker v0.3.13 h1:aQHGtipEswqm7HyrHbkNuAaQ2YrhICs
 github.com/graphene-ci/library/docker v0.3.13/go.mod h1:cVIMV3gVapoaTxMkTg/dgoIOWJjOC0u1yRZZwlqYkaU=
 github.com/graphene-ci/library/k8s v0.4.5 h1:vfdpwZNft4G6V8sX7ru3vjGetv002cz08juPY+J4acI=
 github.com/graphene-ci/library/k8s v0.4.5/go.mod h1:KTTIQKZUvEt9crZyDZvqpF/bFsptmi+QHqA2Up6Wff4=
-github.com/graphene-ci/pipeline v0.2.36 h1:nBM+S+n48loQdraCIxNPvJHtgU2yvGE9UA7UmhtMdno=
-github.com/graphene-ci/pipeline v0.2.36/go.mod h1:Sj5aO9mEjZfy/NhlKxMfjZANGIwHhYgQqsqaQIZDC50=
+github.com/graphene-ci/pipeline v0.2.37 h1:x38HrJ3U9eD75c4MwpAeNUjyDj+0Le/iZH8v14aYh1I=
+github.com/graphene-ci/pipeline v0.2.37/go.mod h1:Sj5aO9mEjZfy/NhlKxMfjZANGIwHhYgQqsqaQIZDC50=
 github.com/graphene-ci/temporal-entity v0.1.3 h1:WBI4Sy/2zm8SWjMYUb7+C7qSypf4gazUFkco3kMDDp4=
 github.com/graphene-ci/temporal-entity v0.1.3/go.mod h1:/dueP9d/i14iEJHNIjQVOYvbiRHZVXMmWUQYIYnBUd8=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 h1:B+8ClL/kCQkRiU82d9xajRPKYMrB7E0MbtzWVi1K4ns=

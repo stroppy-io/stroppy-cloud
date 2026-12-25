@@ -321,6 +321,8 @@ github.com/graphene-ci/pipeline v0.2.35 h1:UKpHMIK39sLKI6cV9iVfpvIXHKq22Mv9me6+1
 github.com/graphene-ci/pipeline v0.2.35/go.mod h1:N4GtuMevYeIJeHAVB78cA9R3ncLn4TgxpjN+fmnk2d4=
 github.com/graphene-ci/pipeline v0.2.36 h1:nBM+S+n48loQdraCIxNPvJHtgU2yvGE9UA7UmhtMdno=
 github.com/graphene-ci/pipeline v0.2.36/go.mod h1:Sj5aO9mEjZfy/NhlKxMfjZANGIwHhYgQqsqaQIZDC50=
+github.com/graphene-ci/pipeline v0.2.37 h1:x38HrJ3U9eD75c4MwpAeNUjyDj+0Le/iZH8v14aYh1I=
+github.com/graphene-ci/pipeline v0.2.37/go.mod h1:Sj5aO9mEjZfy/NhlKxMfjZANGIwHhYgQqsqaQIZDC50=
 github.com/graphene-ci/temporal-entity v0.1.1 h1:6adZ9koQxvdH8D29+b8PqeGxQbX5dasdJ/m+qqVpUwk=
 github.com/graphene-ci/temporal-entity v0.1.1/go.mod h1:/dueP9d/i14iEJHNIjQVOYvbiRHZVXMmWUQYIYnBUd8=
 github.com/graphene-ci/temporal-entity v0.1.2 h1:IHqlzCTJCygdutxUitTJ+Dxu7iRJHRwrNCFPvSqD2N4=
