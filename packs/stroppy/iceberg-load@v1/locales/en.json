@@ -1,0 +1,6 @@
+{
+  "title": "Load into Iceberg",
+  "about": "Writes the tables of a benchmark as Parquet files into object storage and commits them to an Iceberg catalog.",
+  "measures.write_seconds": "Time writing to the storage",
+  "measures.loaded_bytes": "Data written"
+}

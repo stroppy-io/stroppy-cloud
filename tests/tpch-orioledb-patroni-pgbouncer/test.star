@@ -47,7 +47,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_orioledb_patroni_pgbouncer = test(
-    "stroppy/tpch-orioledb-patroni-pgbouncer", "1.0.1",
+    "stroppy/tpch-orioledb-patroni-pgbouncer", "1.0.2",
     inputs = [orioledb_fields.version, sync, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

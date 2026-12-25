@@ -1,0 +1,6 @@
+{
+  "title": "Загрузка в Iceberg",
+  "about": "Пишет таблицы бенчмарка файлами Parquet в объектное хранилище и записывает их в каталог Iceberg.",
+  "measures.write_seconds": "Время записи в хранилище",
+  "measures.loaded_bytes": "Записано данных"
+}

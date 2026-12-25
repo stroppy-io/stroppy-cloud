@@ -287,6 +287,7 @@ that come with it, and a link to every product it was given. It also offers
 | `lakekeeper`, `polaris`, `ranger` | catalogs of Iceberg tables, and who may do what with them; SeaweedFS keeps a catalog of its own |
 | `trino`, `impala`, `hive-metastore` | engines over those tables, and where Impala keeps their names |
 | `stroppy` | the load generator: runs a script, reads its report, shows its progress |
+| `iceberg-load` | stroppy's load of TPC-H and TPC-DS tables into an Iceberg catalog |
 | `tpcb`, `tpcc`, `tpch`, `tpcds`, `banking`, `baseline`, `simple`, `execute-sql` | loads over `stroppy` |
 
 Why an image, a setting or a readiness check is what it is stands in the

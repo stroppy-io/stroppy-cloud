@@ -1,0 +1,12 @@
+{
+  "title": "TPC-H on Trino over Picodata S3R with Polaris",
+  "about": "Trino over Iceberg tables in Picodata S3R, the catalog is Apache Polaris.",
+  "steps.fill": "Load into the storage",
+  "steps.gather": "Table statistics",
+  "steps.work": "Queries",
+  "files.fill_report": "Load report",
+  "files.work_report": "Benchmark report",
+  "sections.results": "Results",
+  "needs.pass_seconds": "every query has to finish",
+  "ranks.best": "Best result"
+}

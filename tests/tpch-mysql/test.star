@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_mysql = test(
-    "stroppy/tpch-mysql", "1.0.1",
+    "stroppy/tpch-mysql", "1.0.2",
     inputs = [mysql_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

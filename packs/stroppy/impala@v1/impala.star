@@ -11,9 +11,10 @@ load("stroppy/std@v1", "product", "to")
 
 VERSION = "4.5.3"
 PORT = 21050
-# The database of the benchmark, and the name stroppy calls the catalog by.
+# The database of TPC-DS, and the names stroppy calls the catalog by: one for
+# each of its benchmarks.
 DATABASE = "tpcds_iceberg"
-_catalog = "tpcds_rest"
+_catalogs = ["tpcds_rest", "tpch_rest"]
 # One image holds every daemon.
 _image = "apache/impala:" + VERSION + "-impalad_coord_exec"
 _conf, _bin = "/opt/impala/conf/", "/opt/impala/bin/"
@@ -64,7 +65,7 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
             # A daemon does not start over a local default file system.
             _conf + "core-site.xml": hadoop_xml(dict(s3a_site(s3.port), **{"fs.defaultFS": "s3a://" + bucket})),
             _conf + "hive-site.xml": hadoop_xml(dict(site(metastore.service.on(metastore.on).ip, bucket),
-                                                     **{"iceberg.catalog.%s.%s" % (_catalog, name): value for name, value in rest.items()})),
+                                                     **{"iceberg.catalog.%s.%s" % (one, name): value for one in _catalogs for name, value in rest.items()})),
         }
 
     def daemon(name, flags):

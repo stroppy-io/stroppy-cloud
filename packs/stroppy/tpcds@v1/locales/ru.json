@@ -5,8 +5,6 @@
   "hints.scale_factor": "Около 1 ГБ данных на единицу.",
   "inputs.streams": "Потоки запросов",
   "rules.streams_even": "Последовательности нужно чётное число потоков, например 4.",
-  "measures.write_seconds": "Время записи в хранилище",
-  "measures.loaded_bytes": "Записано данных",
   "measures.power_seconds": "Фаза power",
   "measures.throughput_seconds": "Фазы throughput",
   "measures.maintenance_seconds": "Фазы maintenance",

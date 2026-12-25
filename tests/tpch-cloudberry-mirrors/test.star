@@ -34,7 +34,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_cloudberry_mirrors = test(
-    "stroppy/tpch-cloudberry-mirrors", "1.0.3",
+    "stroppy/tpch-cloudberry-mirrors", "1.0.4",
     inputs = [fields.version, hosts, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

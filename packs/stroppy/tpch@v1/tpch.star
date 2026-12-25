@@ -1,4 +1,5 @@
-# TPC-H over stroppy: the load and the benchmark in one of its modes.
+# TPC-H over stroppy: the load and the benchmark in one of its modes, or the
+# queries alone over the tables stroppy/iceberg-load wrote.
 load("@test", "input", "measure", "rule")
 load("stroppy/stroppy@v1", "bounded", "part", "query_seconds", "stroppy")
 
@@ -17,6 +18,9 @@ power_seconds = measure("power_seconds", unit = "s", better = "lower")
 throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
 pass_seconds = measure("pass_seconds", unit = "s", better = "lower")
 
+TABLES = ["customer", "lineitem", "nation", "orders", "part", "partsupp", "region", "supplier"]
+_once = ["--executor", "shared-iterations", "--vus", "1", "--iterations", "1"]
+
 def streams(scale_factor):
     """The streams TPC-H 5.3.4 asks for at a standard scale factor."""
     for size, least in [(1, 2), (10, 3), (30, 4), (100, 5), (300, 6), (1000, 7), (3000, 8), (10000, 9), (30000, 10)]:
@@ -33,7 +37,7 @@ def tpch(ctx, on, url, client, scale, mode, query_timeout, step, dialect = None,
     dialect: the product's DIALECT, when it has one."""
     if mode == "pass":
         return stroppy(ctx, on, "tpch/tx", [
-            "--scale-factor", str(scale), "--load-workers", str(workers), "--executor", "shared-iterations", "--vus", "1", "--iterations", "1"] + bounded(query_timeout) + (
+            "--scale-factor", str(scale), "--load-workers", str(workers)] + _once + bounded(query_timeout) + (
             ["--sql-dialect", dialect] if dialect else []), step, client, url, workers)
     many = streams(scale)
     running = at_once(scale, mode)
@@ -41,6 +45,15 @@ def tpch(ctx, on, url, client, scale, mode, query_timeout, step, dialect = None,
     return stroppy(ctx, on, "tpch/tx", [
         "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, pool if pool > workers else workers)
+
+def attach(ctx, on, url, client, scale, steps, step):
+    """The first steps of on_loaded(...) alone, for an engine that has to know
+    its tables before their statistics are gathered."""
+    return stroppy(ctx, on, "tpch/tx", ["--scale-factor", str(scale)] + _once, step, client, url, steps = steps, name = "attach")
+
+def on_loaded(ctx, on, url, client, scale, query_timeout, step, skip = []):
+    """On tables that are there: every query once."""
+    return stroppy(ctx, on, "tpch/tx", ["--scale-factor", str(scale)] + _once + bounded(query_timeout), step, client, url, skip = skip)
 
 def values(report):
     """What a run yields: ctx.record(values(report))."""

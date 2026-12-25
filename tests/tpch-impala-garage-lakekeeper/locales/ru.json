@@ -1,0 +1,12 @@
+{
+  "title": "TPC-H на Impala поверх Garage с Lakekeeper",
+  "about": "Impala по таблицам Iceberg в Garage, каталог — Lakekeeper.",
+  "steps.fill": "Загрузка в хранилище",
+  "steps.gather": "Статистика таблиц",
+  "steps.work": "Запросы",
+  "files.fill_report": "Отчёт о загрузке",
+  "files.work_report": "Отчёт о замере",
+  "sections.results": "Результаты",
+  "needs.pass_seconds": "каждый запрос должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

@@ -6,14 +6,15 @@ load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
 load("stroppy/garage@v1", "garage", STORAGE = "VERSION", storage_metrics = "metrics")
 load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
 load("stroppy/hive-metastore@v1", "metastore", metastore_metrics = "metrics")
+load("stroppy/iceberg-load@v1", "load_iceberg", "loaded_bytes", "statistics", "write_seconds")
 load("stroppy/impala@v1", "DATABASE", "client", "impala", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 load("stroppy/polaris@v1", "polaris", "warehouse", CATALOG = "VERSION", catalog_metrics = "metrics")
 load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
 load("stroppy/s3@v1", "access")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpcds@v1", "attach", "load_iceberg", "loaded_bytes", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds",
-     "statistics", "throughput_seconds", "values", "write_seconds", tpcds_fields = "fields")
+load("stroppy/tpcds@v1", "TABLES", "attach", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "throughput_seconds", "values",
+     tpcds_fields = "fields")
 
 S3 = 9000
 DISKS = ["d1", "d2", "d3", "d4"]
@@ -51,7 +52,7 @@ fill_report, work_report = file("fill_report"), file("work_report")
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.impala.first().ip)
 
-    loaded = load_iceberg(ctx, runner, WAREHOUSE, "127.0.0.1", "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
+    loaded = load_iceberg(ctx, runner, "tpcds", WAREHOUSE, "127.0.0.1", "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
@@ -62,7 +63,7 @@ def run(ctx, i, st):
     }, gather, name = "database")
     first = ["create_schema", "refresh_schema"] + (["provision_iceberg"] if i.whole else [])
     attach(ctx, runner, address, client, i.scale_factor, i.whole, first, gather)
-    execute_once(ctx, runner, address, client, statistics("COMPUTE STATS"), gather, name = "statistics")
+    execute_once(ctx, runner, address, client, statistics("COMPUTE STATS", TABLES), gather, name = "statistics")
 
     done = on_loaded(ctx, runner, address, client, i.scale_factor, i.streams, i.whole, i.query_timeout, work, skip = first,
                      env = dict(access.env, STROPPY_S3_ENDPOINT = "http://127.0.0.1:%d" % S3, STROPPY_S3_STAGING_ROOT = "s3://%s/staging" % WAREHOUSE.bucket))
@@ -70,7 +71,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_garage_polaris = test(
-    "stroppy/tpcds-impala-garage-polaris", "1.0.5",
+    "stroppy/tpcds-impala-garage-polaris", "1.0.6",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = power_seconds,

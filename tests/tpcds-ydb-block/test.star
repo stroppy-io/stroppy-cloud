@@ -39,7 +39,7 @@ def run(ctx, i, st):
     ctx.record(values(several))
 
 tpcds_ydb_block = test(
-    "stroppy/tpcds-ydb-block", "1.0.1",
+    "stroppy/tpcds-ydb-block", "1.0.2",
     inputs = [ydb_fields.version, compute_nodes, tpcds_fields.scale_factor, tpcds_fields.streams, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench, streams],
     measures = [pass_seconds, queries_per_hour, power_seconds, throughput_seconds], score = pass_seconds,

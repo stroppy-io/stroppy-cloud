@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_cockroach = test(
-    "stroppy/tpch-cockroach", "1.0.1",
+    "stroppy/tpch-cockroach", "1.0.2",
     inputs = [cockroach_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

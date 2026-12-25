@@ -5,13 +5,14 @@ load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
 load("stroppy/garage@v1", "garage", STORAGE = "VERSION", storage_metrics = "metrics")
 load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
+load("stroppy/iceberg-load@v1", "load_iceberg", "loaded_bytes", "statistics", "write_seconds")
 load("stroppy/polaris@v1", "polaris", "warehouse", CATALOG = "VERSION", catalog_metrics = "metrics")
 load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
 load("stroppy/s3@v1", "access")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpcds@v1", "load_iceberg", "loaded_bytes", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "statistics",
-     "throughput_seconds", "values", "write_seconds", tpcds_fields = "fields")
+load("stroppy/tpcds@v1", "TABLES", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "throughput_seconds", "values",
+     tpcds_fields = "fields")
 load("stroppy/trino@v1", "client", "trino", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 
 S3 = 9000
@@ -49,18 +50,18 @@ fill_report, work_report = file("fill_report"), file("work_report")
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.trino.first().ip, "tpcds")
 
-    loaded = load_iceberg(ctx, runner, WAREHOUSE, "127.0.0.1", "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
+    loaded = load_iceberg(ctx, runner, "tpcds", WAREHOUSE, "127.0.0.1", "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
-    execute_once(ctx, runner, address, client, statistics("ANALYZE"), gather, name = "statistics")
+    execute_once(ctx, runner, address, client, statistics("ANALYZE", TABLES), gather, name = "statistics")
 
     done = on_loaded(ctx, runner, address, client, i.scale_factor, i.streams, i.whole, i.query_timeout, work)
     ctx.save(work_report, m = runner, path = done.path)
     ctx.record(values(done))
 
 tpcds_trino_garage_polaris = test(
-    "stroppy/tpcds-trino-garage-polaris", "1.0.3",
+    "stroppy/tpcds-trino-garage-polaris", "1.0.4",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = power_seconds,

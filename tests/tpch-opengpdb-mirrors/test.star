@@ -34,7 +34,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_opengpdb_mirrors = test(
-    "stroppy/tpch-opengpdb-mirrors", "1.0.1",
+    "stroppy/tpch-opengpdb-mirrors", "1.0.2",
     inputs = [fields.version, hosts, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

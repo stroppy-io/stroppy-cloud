@@ -1,0 +1,79 @@
+# TPC-H on Impala over Iceberg tables in SeaweedFS; the catalog is Lakekeeper.
+load("@stand", "disk", "role")
+load("@test", "file", "hw_class", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
+load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
+load("stroppy/hive-metastore@v1", "metastore", metastore_metrics = "metrics")
+load("stroppy/iceberg-load@v1", "load_iceberg", "loaded_bytes", "statistics", "write_seconds")
+load("stroppy/impala@v1", "client", "impala", "url", ENGINE = "VERSION", engine_metrics = "metrics")
+load("stroppy/lakekeeper@v1", "lakekeeper", "warehouse", CATALOG = "VERSION", catalog_metrics = "metrics")
+load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
+load("stroppy/s3@v1", "access")
+load("stroppy/seaweedfs@v1", "seaweedfs", STORAGE = "VERSION", storage_metrics = "metrics")
+load("stroppy/std@v1", "assemble", "database_host", "to")
+load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
+load("stroppy/tpch@v1", "TABLES", "attach", "on_loaded", "pass_seconds", "values", tpch_fields = "fields")
+
+S3 = 9000
+DISKS = ["d1", "d2", "d3", "d4"]
+WAREHOUSE = warehouse("warehouse", scheme = "s3a")
+
+def stand(i, env):
+    # What the tables take on sixteen disks, with room to spare.
+    nodes  = role("storage", count = 4, disks = [disk(d, need = i.scale_factor * 2 / 16 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
+    engine = role("engine", count = 3)
+    runner = role("runner", generator = True)
+    head   = engine.first()  # shares its machine with the catalog and what the catalog needs
+
+    names   = postgres(on = nodes.first(), key = "filer_db", data = "d1", databases = ["seaweedfs"], clients = 250, settings = modest)
+    objects = seaweedfs(on = nodes, disks = DISKS, db = names, buckets = [WAREHOUSE.bucket])
+    # Every client reaches the storage through a balancer of its own: no
+    # storage is measured through one node's network.
+    near    = haproxy(on = engine, target = objects, port = S3, key = "s3_engine", check = objects.healthy)
+    loader  = haproxy(on = runner, target = objects, port = S3, key = "s3_runner", check = objects.healthy)
+
+    db      = postgres(on = head, databases = ["lakekeeper"], settings = modest)
+    catalog = lakekeeper(on = head, db = db, s3 = near, access = access, warehouse = WAREHOUSE)
+    hms     = metastore(on = head, s3 = near, bucket = WAREHOUSE.bucket)
+    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 7)
+
+    return assemble([nodes, engine, runner], [names, objects, near, loader, db, catalog, hms, sql], generator = runner,
+                    talks = [to(sql, label = "queries"), to(catalog, label = "commits"), to(loader, label = "parquet files", local = True)],
+                    extra = database_host(on = nodes, thp = "madvise", sysctl = {"vm.max_map_count": 524288, "net.core.somaxconn": 16384,
+                                                                                 "net.ipv4.tcp_slow_start_after_idle": 0}) +
+                            database_host(on = engine, thp = "madvise"))
+
+fill, gather, work = step("fill", progress = progress_of("fill")), step("gather"), step("work", progress = progress_of("work"))
+fill_report, work_report = file("fill_report"), file("work_report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), url(st.impala.first().ip, "tpch")
+
+    loaded = load_iceberg(ctx, runner, "tpch", WAREHOUSE, st.catalog.first().ip, "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
+    ctx.save(fill_report, m = runner, path = loaded.report.path)
+    ctx.record(loaded.values)
+
+    # Impala learns the tables of the catalog first.
+    execute_once(ctx, runner, url(st.impala.first().ip, "default"), client, {
+        "database": "CREATE DATABASE IF NOT EXISTS tpch LOCATION '%s://%s/impala'" % (WAREHOUSE.scheme, WAREHOUSE.bucket),
+    }, gather, name = "database")
+    first = ["create_schema", "refresh_schema"]
+    attach(ctx, runner, address, client, i.scale_factor, first, gather)
+    execute_once(ctx, runner, address, client, statistics("COMPUTE STATS", TABLES), gather, name = "statistics")
+
+    done = on_loaded(ctx, runner, address, client, i.scale_factor, i.query_timeout, work, skip = first)
+    ctx.save(work_report, m = runner, path = done.path)
+    ctx.record(values(done))
+
+tpch_impala_seaweedfs_lakekeeper = test(
+    "stroppy/tpch-impala-seaweedfs-lakekeeper", "1.0.0",
+    inputs = [tpch_fields.scale_factor, stroppy_fields.query_timeout],
+    stand = stand, run = run, steps = [fill, gather, work],
+    measures = [pass_seconds, queries_per_hour, write_seconds, loaded_bytes], score = pass_seconds,
+    system = lambda i: {"Impala": ENGINE, "SeaweedFS": STORAGE, "Lakekeeper": CATALOG},
+    ranks = [rank("best", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor], partition = [hw_class()])],
+    metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + metastore_metrics + postgres_metrics + haproxy_metrics,
+    files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
+    pages = pages(results = section("results", grid(stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
+)

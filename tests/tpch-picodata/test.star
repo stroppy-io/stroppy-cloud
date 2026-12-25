@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_picodata = test(
-    "stroppy/tpch-picodata", "1.0.1",
+    "stroppy/tpch-picodata", "1.0.2",
     inputs = [picodata_fields.version, tpch_fields.scale_factor, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [pass_seconds, queries_per_hour], score = pass_seconds,

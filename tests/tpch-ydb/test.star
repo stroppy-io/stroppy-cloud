@@ -31,7 +31,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_ydb = test(
-    "stroppy/tpch-ydb", "1.0.1",
+    "stroppy/tpch-ydb", "1.0.2",
     inputs = [ydb_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

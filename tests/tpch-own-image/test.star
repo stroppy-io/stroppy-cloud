@@ -35,7 +35,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_own_image = test(
-    "stroppy/tpch-own-image", "1.0.1",
+    "stroppy/tpch-own-image", "1.0.2",
     inputs = [protocol, image.image, image.port, image.user, image.password, image.base, image.env, image.cmd, image.data, image.ready, image.metrics, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],
