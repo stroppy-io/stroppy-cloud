@@ -1,9 +1,9 @@
 {
   "title": "TPC-H on YDB Dedicated",
   "about": "Twenty-two analytic queries. The database is the cloud's, on machines of its own.",
-  "steps.bench": "Load and queries",
+  "steps.bench": "Load and benchmark",
   "files.report": "stroppy report",
   "sections.results": "Results",
-  "needs.pass_seconds": "every query has to finish",
+  "needs.qphh": "the full mode",
   "ranks.best": "Best result"
 }

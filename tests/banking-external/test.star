@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_external = test(
-    "stroppy/banking-external", "1.0.0",
+    "stroppy/banking-external", "1.0.1",
     inputs = [protocol, outside.dsn, outside.drop_tables, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

@@ -48,7 +48,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcds_patroni_pgbouncer = test(
-    "stroppy/tpcds-patroni-pgbouncer", "1.0.0",
+    "stroppy/tpcds-patroni-pgbouncer", "1.0.1",
     inputs = [postgres_fields.version, sync, tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = qphds,

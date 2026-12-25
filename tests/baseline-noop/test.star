@@ -26,7 +26,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 baseline_noop = test(
-    "stroppy/baseline-noop", "1.0.0",
+    "stroppy/baseline-noop", "1.0.1",
     inputs = [baseline_fields.rows, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

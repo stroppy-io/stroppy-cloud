@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_postgres = test(
-    "stroppy/simple-postgres", "1.0.0",
+    "stroppy/simple-postgres", "1.0.1",
     inputs = [postgres_fields.version, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

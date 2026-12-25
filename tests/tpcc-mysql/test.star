@@ -30,7 +30,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mysql = test(
-    "stroppy/tpcc-mysql", "1.0.0",
+    "stroppy/tpcc-mysql", "1.0.1",
     inputs = [mysql_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc,

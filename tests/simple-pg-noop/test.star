@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_pg_noop = test(
-    "stroppy/simple-pg-noop", "1.0.0",
+    "stroppy/simple-pg-noop", "1.0.1",
     inputs = [stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

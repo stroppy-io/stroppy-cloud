@@ -36,7 +36,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_ydb_block = test(
-    "stroppy/tpcb-ydb-block", "1.0.0",
+    "stroppy/tpcb-ydb-block", "1.0.1",
     inputs = [ydb_fields.version, compute_nodes, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

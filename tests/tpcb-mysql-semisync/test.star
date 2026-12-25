@@ -32,7 +32,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_mysql_semisync = test(
-    "stroppy/tpcb-mysql-semisync", "1.0.0",
+    "stroppy/tpcb-mysql-semisync", "1.0.1",
     inputs = [mysql_fields.version, acks, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

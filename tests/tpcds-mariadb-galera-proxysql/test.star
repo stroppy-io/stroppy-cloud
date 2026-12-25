@@ -35,7 +35,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcds_mariadb_galera_proxysql = test(
-    "stroppy/tpcds-mariadb-galera-proxysql", "1.0.0",
+    "stroppy/tpcds-mariadb-galera-proxysql", "1.0.1",
     inputs = [mariadb_fields.version, tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = qphds,

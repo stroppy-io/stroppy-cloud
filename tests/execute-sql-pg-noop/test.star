@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 execute_sql_pg_noop = test(
-    "stroppy/execute-sql-pg-noop", "1.0.0",
+    "stroppy/execute-sql-pg-noop", "1.0.1",
     inputs = [execute_sql_fields.sql, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

@@ -3,9 +3,9 @@
   "about": "Twenty-two analytic queries. One machine keeps the data, others run the queries.",
   "inputs.compute": "Machines that run queries",
   "hints.compute": "They keep no data: more of them add processors.",
-  "steps.bench": "Load and queries",
+  "steps.bench": "Load and benchmark",
   "files.report": "stroppy report",
   "sections.results": "Results",
-  "needs.pass_seconds": "every query has to finish",
+  "needs.qphh": "the full mode",
   "ranks.best": "Best result"
 }

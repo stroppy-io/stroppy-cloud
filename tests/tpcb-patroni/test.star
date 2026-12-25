@@ -40,7 +40,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_patroni = test(
-    "stroppy/tpcb-patroni", "1.0.0",
+    "stroppy/tpcb-patroni", "1.0.1",
     inputs = [postgres_fields.version, sync, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

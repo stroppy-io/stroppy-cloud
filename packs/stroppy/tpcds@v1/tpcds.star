@@ -72,8 +72,20 @@ def one_pass(ctx, on, url, client, scale, query_timeout, step, dialect = None, w
         "--scale-factor", str(scale), "--mode", "queries", "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, workers)
 
+def query_streams(ctx, on, url, client, scale, streams, query_timeout, step):
+    """On data that is there, and none of it changed: every query in one
+    stream, then in `streams` at once. For a database the whole sequence
+    cannot refresh. The answers are checked by the pass that loads."""
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--query-benchmark=true", "--streams", str(streams)] + bounded(query_timeout), step,
+                   client, url, streams, skip = ["validate_answers"], name = "streams")
+
 def values(report):
-    """What benchmark(...), one_pass(...) or on_loaded(...) yields."""
+    """What benchmark(...), one_pass(...), on_loaded(...) or
+    query_streams(...) yields."""
+    read_only = part(report, "tpcds.query_benchmark")
+    if read_only != None:
+        seconds = {"power": power_seconds, "throughput": throughput_seconds}
+        return {seconds[one["name"]]: one["seconds"] for one in read_only["phases"] if one.get("complete") and one["name"] in seconds}
     data = part(report, "tpcds.benchmark")
     if data == None:
         spent = query_seconds(report, "tpcds_query_")

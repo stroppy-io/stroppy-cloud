@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_external = test(
-    "stroppy/tpch-external", "1.0.0",
+    "stroppy/tpch-external", "1.0.1",
     inputs = [protocol, outside.dsn, outside.drop_tables, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

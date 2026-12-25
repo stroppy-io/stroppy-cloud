@@ -42,7 +42,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_orioledb_patroni = test(
-    "stroppy/tpch-orioledb-patroni", "1.0.0",
+    "stroppy/tpch-orioledb-patroni", "1.0.1",
     inputs = [orioledb_fields.version, sync, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

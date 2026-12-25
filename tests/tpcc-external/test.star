@@ -34,7 +34,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_external = test(
-    "stroppy/tpcc-external", "1.0.0",
+    "stroppy/tpcc-external", "1.0.1",
     inputs = [protocol, outside.dsn, outside.drop_tables, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     rules = [rule("!root.procedures || !(root.protocol in ['picodata', 'ydb'])", "no_procedures")],
     stand = stand, run = run, steps = [fill, work],

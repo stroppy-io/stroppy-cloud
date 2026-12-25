@@ -27,7 +27,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_ydb_serverless = test(
-    "stroppy/tpcb-ydb-serverless", "1.0.0",
+    "stroppy/tpcb-ydb-serverless", "1.0.1",
     inputs = [ydb_fields.storage_gb, ydb_fields.request_units, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

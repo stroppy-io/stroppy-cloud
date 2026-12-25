@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_external = test(
-    "stroppy/tpcb-external", "1.0.0",
+    "stroppy/tpcb-external", "1.0.1",
     inputs = [protocol, outside.dsn, outside.drop_tables, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     rules = [rule("!root.procedures || !(root.protocol in ['picodata', 'ydb'])", "no_procedures")],
     stand = stand, run = run, steps = [work],

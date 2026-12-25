@@ -35,7 +35,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_picodata = test(
-    "stroppy/tpcc-picodata", "1.0.0",
+    "stroppy/tpcc-picodata", "1.0.1",
     inputs = [picodata_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc,

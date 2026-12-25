@@ -37,7 +37,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_picodata_cluster = test(
-    "stroppy/tpcb-picodata-cluster", "1.0.0",
+    "stroppy/tpcb-picodata-cluster", "1.0.1",
     inputs = [picodata_fields.version, copies, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

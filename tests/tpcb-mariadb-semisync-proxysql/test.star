@@ -32,7 +32,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_mariadb_semisync_proxysql = test(
-    "stroppy/tpcb-mariadb-semisync-proxysql", "1.0.0",
+    "stroppy/tpcb-mariadb-semisync-proxysql", "1.0.1",
     inputs = [mariadb_fields.version, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

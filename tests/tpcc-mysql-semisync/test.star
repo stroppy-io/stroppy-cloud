@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mysql_semisync = test(
-    "stroppy/tpcc-mysql-semisync", "1.0.0",
+    "stroppy/tpcc-mysql-semisync", "1.0.1",
     inputs = [mysql_fields.version, acks, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc,

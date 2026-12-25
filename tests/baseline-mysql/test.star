@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 baseline_mysql = test(
-    "stroppy/baseline-mysql", "1.0.0",
+    "stroppy/baseline-mysql", "1.0.1",
     inputs = [mysql_fields.version, baseline_fields.rows, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

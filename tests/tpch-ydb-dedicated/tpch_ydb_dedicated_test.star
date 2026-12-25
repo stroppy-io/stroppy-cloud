@@ -12,3 +12,9 @@ def test_the_load_goes_to_the_database():
     t.run(tpch_ydb_dedicated, ctx)
     call = t.calls(ctx, "container")[-1]
     t.eq(["--scale-factor" in str(call), "ydb" in str(call)], [True, True])
+
+def test_the_benchmark_is_whole():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 10})
+    t.run(tpch_ydb_dedicated, ctx)
+    args = t.calls(ctx, "container")[-1]["args"]
+    t.eq([args[args.index("--mode") + 1], args[args.index("--streams") + 1]], ["full", "3"])

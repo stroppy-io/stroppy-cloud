@@ -36,7 +36,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_warehousepg_mirrors = test(
-    "stroppy/tpcc-warehousepg-mirrors", "1.0.0",
+    "stroppy/tpcc-warehousepg-mirrors", "1.0.1",
     inputs = [fields.version, hosts, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc,

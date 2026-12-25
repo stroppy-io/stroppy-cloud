@@ -60,7 +60,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_trino_minio_polaris = test(
-    "stroppy/tpcds-trino-minio-polaris", "1.0.2",
+    "stroppy/tpcds-trino-minio-polaris", "1.0.3",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = power_seconds,

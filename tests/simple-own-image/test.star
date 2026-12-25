@@ -35,7 +35,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_own_image = test(
-    "stroppy/simple-own-image", "1.0.0",
+    "stroppy/simple-own-image", "1.0.1",
     inputs = [protocol, image.image, image.port, image.user, image.password, image.base, image.env, image.cmd, image.data, image.ready, image.metrics, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

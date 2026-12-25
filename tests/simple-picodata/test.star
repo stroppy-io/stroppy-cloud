@@ -34,7 +34,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_picodata = test(
-    "stroppy/simple-picodata", "1.0.0",
+    "stroppy/simple-picodata", "1.0.1",
     inputs = [picodata_fields.version, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

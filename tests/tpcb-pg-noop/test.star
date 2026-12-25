@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_pg_noop = test(
-    "stroppy/tpcb-pg-noop", "1.0.0",
+    "stroppy/tpcb-pg-noop", "1.0.1",
     inputs = [tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

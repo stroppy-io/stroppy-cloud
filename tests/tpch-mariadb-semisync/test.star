@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_mariadb_semisync = test(
-    "stroppy/tpch-mariadb-semisync", "1.0.0",
+    "stroppy/tpch-mariadb-semisync", "1.0.1",
     inputs = [mariadb_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

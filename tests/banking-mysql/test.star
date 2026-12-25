@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mysql = test(
-    "stroppy/banking-mysql", "1.0.0",
+    "stroppy/banking-mysql", "1.0.1",
     inputs = [mysql_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

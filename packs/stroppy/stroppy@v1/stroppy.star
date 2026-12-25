@@ -3,7 +3,7 @@
 load("@source", "metric")
 load("@test", "failure", "input", "measure", "minutes", "pick", "progress")
 
-IMAGE = "ghcr.io/stroppy-io/stroppy:v6.7.1.79"
+IMAGE = "ghcr.io/stroppy-io/stroppy:v6.8.0.80"
 _out, _report, _config = "/out", "/report.json", "/stroppy/config.json"
 # What the platform must not read whole: the histogram of every stream and
 # the rows each query returned. The file a test saves is stroppy's own.

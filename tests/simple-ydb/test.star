@@ -31,7 +31,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_ydb = test(
-    "stroppy/simple-ydb", "1.0.0",
+    "stroppy/simple-ydb", "1.0.1",
     inputs = [ydb_fields.version, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

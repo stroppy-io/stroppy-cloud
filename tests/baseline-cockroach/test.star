@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 baseline_cockroach = test(
-    "stroppy/baseline-cockroach", "1.0.0",
+    "stroppy/baseline-cockroach", "1.0.1",
     inputs = [cockroach_fields.version, baseline_fields.rows, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,
