@@ -384,9 +384,18 @@ func (h *Handler) GetAdminStatus(ctx context.Context) (*oas.AdminStatus, error) 
 	out := &oas.AdminStatus{
 		Version: build.Version, Commit: build.Commit, StartedAt: oas.NewOptDateTime(h.deps.StartedAt),
 		Components: oas.AdminStatusComponents{},
-		Pipelines:  oas.AdminStatusPipelines{ExpectedRevision: build.Version, Namespaces: make([]oas.AdminStatusPipelinesNamespacesItem, 0, len(st.Namespaces))},
-		Runs:       oas.AdminStatusRuns{Running: oas.NewOptInt(st.Runs.Running), Pending: oas.NewOptInt(st.Runs.Pending), KeptStands: oas.NewOptInt(st.Runs.KeptStands)},
-		Tenants:    oas.NewOptAdminStatusTenants(oas.AdminStatusTenants{Active: oas.NewOptInt(st.Tenants.Active), Suspended: oas.NewOptInt(st.Tenants.Suspended), Orphaned: oas.NewOptInt(st.Tenants.Orphaned)}),
+		Pipelines: oas.AdminStatusPipelines{
+			ExpectedRevision: build.Version,
+			Namespaces:       make([]oas.AdminStatusPipelinesNamespacesItem, 0, len(st.Namespaces)),
+		},
+		Runs: oas.AdminStatusRuns{
+			Running: oas.NewOptInt(st.Runs.Running), Pending: oas.NewOptInt(st.Runs.Pending),
+			KeptStands: oas.NewOptInt(st.Runs.KeptStands),
+		},
+		Tenants: oas.NewOptAdminStatusTenants(oas.AdminStatusTenants{
+			Active: oas.NewOptInt(st.Tenants.Active), Suspended: oas.NewOptInt(st.Tenants.Suspended),
+			Orphaned: oas.NewOptInt(st.Tenants.Orphaned),
+		}),
 	}
 	for name, c := range st.Components {
 		item := oas.AdminStatusComponentsItem{Status: oas.AdminStatusComponentsItemStatus(c.Status)}

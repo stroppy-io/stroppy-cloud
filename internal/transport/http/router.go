@@ -56,6 +56,10 @@ const (
 	readHeaderTimeout = 10 * time.Second
 )
 
+// jsonCompression is the gzip level of the API's answers: the usual middle
+// between size and time.
+const jsonCompression = 5
+
 // New builds the router.
 func New(d Deps) (http.Handler, error) {
 	r := chi.NewRouter()
@@ -100,8 +104,10 @@ func New(d Deps) (http.Handler, error) {
 		r.Handle(apiPrefix+"/v1/t/{slug}/packs/lsp", d.LSP)
 	}
 	// The API: otelhttp names the server span after the route; ogen adds
-	// the operation-level span underneath.
-	r.Handle(apiPrefix+"/*", otelhttp.NewHandler(d.API, "http.api",
+	// the operation-level span underneath. Its JSON goes compressed: the
+	// metric names of one run take megabytes.
+	compressed := middleware.Compress(jsonCompression, "application/json")
+	r.With(compressed).Handle(apiPrefix+"/*", otelhttp.NewHandler(d.API, "http.api",
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
 			return r.Method + " " + r.URL.Path
 		})))
