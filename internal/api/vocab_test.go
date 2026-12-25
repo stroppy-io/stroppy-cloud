@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/leaks"
@@ -45,6 +46,8 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		contract []string
 	}{
 		{"ShareTargetKind", strs(share.Kinds()), values(oas.ShareTargetKind("").AllValues())},
+		{"ArchiveSignal", strs(archive.Signals()), values(oas.ArchiveSignal("").AllValues())},
+		{"ArchiveLevel", strs(archive.Levels()), values(oas.ArchiveLevel("").AllValues())},
 		{"LeakReason", strs(leaks.Reasons()), values(oas.LeakReason("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},

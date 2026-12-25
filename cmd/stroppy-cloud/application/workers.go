@@ -80,6 +80,13 @@ func (a *Application) ledWorkers(ctx context.Context) {
 		recoverProviders(ctx)
 		every(ctx, 15*time.Second, recoverProviders)
 	})
+
+	if a.cfg.Infra.Archive.enabled() {
+		loop(func(ctx context.Context) {
+			every(ctx, a.cfg.Infra.Archive.Interval, a.keepTelemetry)
+		})
+	}
+
 	loop(func(ctx context.Context) {
 		every(ctx, quotaSweep, func(ctx context.Context) {
 			if err := a.services.Providers.RefreshAllReady(ctx); err != nil {

@@ -349,6 +349,18 @@ CREATE UNIQUE INDEX shares_rating_idx ON shares (target_id) WHERE for_rating;
 CREATE INDEX shares_tenant_idx ON shares (tenant_id, created_at DESC);
 CREATE INDEX shares_target_idx ON shares (target_kind, target_id);
 
+-- run_archives: whose telemetry the archive holds (docs/archive.md). A row
+-- appears when a copy begins and goes when the archive holds nothing of the
+-- run any more; archived_at is empty while the copy is not complete.
+CREATE TABLE run_archives (
+    run_id        uuid        PRIMARY KEY REFERENCES runs (id) ON DELETE CASCADE,
+    attempts      int         NOT NULL DEFAULT 0,
+    archived_at   timestamptz,
+    retry_at      timestamptz,
+    error         text        NOT NULL DEFAULT '',
+    spans_dropped bigint      NOT NULL DEFAULT 0
+);
+
 -- system_settings: the platform's single row (§16.9): tenant creation
 -- policy, public rating, examples, the stroppy catalog override.
 CREATE TABLE system_settings (

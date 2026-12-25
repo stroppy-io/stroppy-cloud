@@ -1,4 +1,6 @@
 import {
+  archiveLevelValues,
+  archiveSignalValues,
   auditActionValues,
   auditTargetKindValues,
   connectivityOutcomeValues,
@@ -30,6 +32,8 @@ import { i18n } from './i18n'
 const key = (s: string) => s.replace(/[.-]/g, '_')
 
 const vocabularies: Record<string, string[]> = {
+  ArchiveLevel: archiveLevelValues.map((l) => `admin.status.archive.level.${l}`),
+  ArchiveSignal: archiveSignalValues.map((s) => `admin.status.archive.signal.${s}`),
   LeakReason: leakReasonValues.map((r) => `dashboard.leaks.reason.${r}`),
   ShareTargetKind: shareTargetKindValues.flatMap((kind) => [
     `results.shares.kind.${kind}`,

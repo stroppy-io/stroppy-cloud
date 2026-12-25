@@ -1,5 +1,20 @@
 components:
   schemas:
+    ArchiveSignal:
+      type: string
+      description: One kind of telemetry the archive keeps.
+      enum:
+        - "metrics"
+        - "logs"
+        - "traces"
+    ArchiveLevel:
+      type: string
+      description: >-
+        How full the telemetry archive is: warning past the first threshold, full when new runs are no longer copied.
+      enum:
+        - "ok"
+        - "warning"
+        - "full"
     LeakReason:
       type: string
       description: Why a machine counts as leaked.

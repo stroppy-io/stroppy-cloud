@@ -11,6 +11,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/build"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
@@ -400,6 +401,11 @@ func (h *Handler) GetAdminStatus(ctx context.Context) (*oas.AdminStatus, error) 
 		}
 		out.Components[name] = item
 	}
+
+	if st.Archive != nil {
+		out.Archive = oas.NewOptAdminArchive(archiveOf(st.Archive))
+	}
+
 	for _, ns := range st.Namespaces {
 		item := oas.AdminStatusPipelinesNamespacesItem{Namespace: ns.Namespace, TenantSlug: oas.NewOptString(ns.TenantSlug), Status: oas.AdminStatusPipelinesNamespacesItemStatus(ns.Status), PushedAt: optTime(ns.PushedAt)}
 		if ns.Revision != "" {
@@ -411,6 +417,23 @@ func (h *Handler) GetAdminStatus(ctx context.Context) (*oas.AdminStatus, error) 
 		out.Pipelines.Namespaces = append(out.Pipelines.Namespaces, item)
 	}
 	return out, nil
+}
+
+// archiveOf is the telemetry archive on the status page.
+func archiveOf(kept *archive.Status) oas.AdminArchive {
+	out := oas.AdminArchive{
+		Level: oas.ArchiveLevel(kept.Level), Archived: kept.Counts.Archived,
+		Waiting: kept.Counts.Waiting, Failed: kept.Counts.Failed,
+		Stores: make([]oas.AdminArchiveStoresItem, 0, len(kept.Stores)),
+	}
+
+	for _, store := range kept.Stores {
+		out.Stores = append(out.Stores, oas.AdminArchiveStoresItem{
+			Signal: oas.ArchiveSignal(store.Signal), UsedBytes: store.Used, LimitBytes: store.Limit,
+		})
+	}
+
+	return out
 }
 
 // ResyncPipelines — ask for a push.

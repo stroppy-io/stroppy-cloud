@@ -98,6 +98,8 @@ type InfraConfig struct {
 	// Packs is the package platform: the Starlark executor pool and the
 	// blob store of the registry.
 	Packs PacksConfig `json:"packs" schemapb:"default={}"`
+	// Archive keeps the telemetry of rated and shared runs for good.
+	Archive ArchiveConfig `json:"archive" schemapb:"default={}"`
 }
 
 // PacksConfig is the Starlark executor and the registry's blobs.
@@ -317,6 +319,10 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	if run := cfg.Infra.Packs.Run; run.RunTimeout > run.RunTimeoutMax {
 		return nil, fmt.Errorf("infra.packs.run.run_timeout %s is above run_timeout_max %s: %w",
 			run.RunTimeout, run.RunTimeoutMax, errRunTimeoutAboveMax)
+	}
+
+	if err := cfg.Infra.Archive.refusal(&cfg.Infra.Packs); err != nil {
+		return nil, err
 	}
 	// Development tokens are passwords: the start stops here, not at the
 	// first accepted request.

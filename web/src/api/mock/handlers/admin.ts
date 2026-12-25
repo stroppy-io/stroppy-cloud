@@ -96,6 +96,17 @@ function status(store: MockStore): AdminStatus {
       pending: runs.filter((r) => r.status === 'pending').length,
       kept_stands: runs.filter((r) => r.stand_kept).length,
     },
+    archive: {
+      level: 'warning',
+      archived: 214,
+      waiting: 3,
+      failed: 1,
+      stores: [
+        { signal: 'metrics', used_bytes: 70 * 2 ** 30, limit_bytes: 80 * 2 ** 30 },
+        { signal: 'logs', used_bytes: 0.4 * 2 ** 30, limit_bytes: 5 * 2 ** 30 },
+        { signal: 'traces', used_bytes: 2.1 * 2 ** 30, limit_bytes: 15 * 2 ** 30 },
+      ],
+    },
     tenants: {
       active: tenants.filter((t) => t.tenant.status === 'active').length,
       suspended: tenants.filter((t) => t.tenant.status === 'suspended').length,

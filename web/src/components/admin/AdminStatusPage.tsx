@@ -21,6 +21,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ArchivePanel } from './ArchivePanel'
 
 type Namespace = AdminStatus['pipelines']['namespaces'][number]
 
@@ -228,6 +229,11 @@ export function AdminStatusPage() {
             <Counter label={t('common.status.orphaned')} value={status.tenants?.orphaned ?? 0} />
           </div>
         </section>
+        {status.archive && (
+          <section className={styles.panel}>
+            <ArchivePanel archive={status.archive} />
+          </section>
+        )}
       </div>
 
       <Stack direction="column" gap={1}>

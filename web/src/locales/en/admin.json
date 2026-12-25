@@ -39,7 +39,25 @@
     "matches": "matches the expected one",
     "expected": "expected {{revision}}",
     "noNamespaces": "No namespaces yet",
-    "resyncHint": "This requests pipeline synchronization in every namespace."
+    "resyncHint": "This requests pipeline synchronization in every namespace.",
+    "archive": {
+      "title": "Telemetry archive",
+      "hint": "Metrics, logs and traces of runs in the public rating and runs with a share link. They stay until the run is deleted.",
+      "archived": "Runs kept",
+      "waiting": "Waiting to be copied",
+      "failed": "Failed to copy",
+      "usage": "{{used}} of {{limit}} ({{percent}}%)",
+      "level": {
+        "ok": "There is room",
+        "warning": "Room is running out. Make the archive's disks bigger before it fills up.",
+        "full": "The archive is full, new runs are not copied. Make its disks bigger."
+      },
+      "signal": {
+        "metrics": "Metrics",
+        "logs": "Logs",
+        "traces": "Traces"
+      }
+    }
   },
   "tenants": {
     "search": "Search tenants by name, slug, owner…",

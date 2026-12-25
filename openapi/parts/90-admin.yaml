@@ -352,12 +352,33 @@ components:
             running: { type: integer }
             pending: { type: integer }
             kept_stands: { type: integer }
+        archive: { $ref: '#/components/schemas/AdminArchive' }
         tenants:
           type: object
           properties:
             active: { type: integer }
             suspended: { type: integer }
             orphaned: { type: integer }
+    AdminArchive:
+      type: object
+      description: >-
+        The telemetry archive: metrics, logs and traces of rated and shared runs, kept until the run is deleted. Absent
+        when the installation has no archive or it does not answer.
+      required: [level, archived, waiting, failed, stores]
+      properties:
+        level: { $ref: '#/components/schemas/ArchiveLevel' }
+        archived: { type: integer, description: Runs the archive holds. }
+        waiting: { type: integer, description: Runs still to be copied. }
+        failed: { type: integer, description: Waiting runs whose copy has failed at least once. }
+        stores:
+          type: array
+          items:
+            type: object
+            required: [signal, used_bytes, limit_bytes]
+            properties:
+              signal: { $ref: '#/components/schemas/ArchiveSignal' }
+              used_bytes: { type: integer, format: int64 }
+              limit_bytes: { type: integer, format: int64 }
     AdminTenant:
       allOf:
         - $ref: '#/components/schemas/Tenant'

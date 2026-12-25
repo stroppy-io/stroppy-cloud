@@ -1,6 +1,7 @@
 package application
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -20,6 +21,35 @@ func load(t *testing.T, vars ...string) *Config {
 var required = []string{
 	"STROPPY_INFRA_GRAPHENE_ADDRESS=graphene.stroppy.io:443",
 	"STROPPY_INFRA_GRAPHENE_TOKEN=secret",
+}
+
+// archived is an installation with a telemetry archive.
+var archived = slices.Concat(required, []string{
+	"STROPPY_INFRA_PACKS_RUN_METRICS_URL=http://vm:8428",
+	"STROPPY_INFRA_PACKS_VICTORIA_LOGS_URL=http://vl:9428",
+	"STROPPY_INFRA_ARCHIVE_SHARED_TRACES_URL=http://vt:10428",
+	"STROPPY_INFRA_ARCHIVE_METRICS_URL=http://archive-vm:8428",
+	"STROPPY_INFRA_ARCHIVE_LOGS_URL=http://archive-vl:9428",
+	"STROPPY_INFRA_ARCHIVE_TRACES_URL=http://archive-vt:10428",
+})
+
+func TestConfigArchive(t *testing.T) {
+	t.Parallel()
+
+	// No t.Chdir here (parallel): the repository root has no .env, and the
+	// loader reads none elsewhere.
+	archiveOf := func(vars []string) ArchiveConfig {
+		cfg, err := loadConfig(env.New(append(envOptions(), env.Environment(vars))...))
+		require.NoError(t, err)
+
+		return cfg.Infra.Archive
+	}
+
+	none, kept := archiveOf(required), archiveOf(archived)
+	require.False(t, none.enabled(), "no archive unless the installation has one")
+	require.True(t, kept.enabled())
+	require.Equal(t, []int64{80, 5, 15, 100}, []int64{kept.MetricsGB, kept.LogsGB, kept.TracesGB, kept.RunTracesMB})
+	require.Equal(t, []int{80, 90}, []int{kept.WarnPercent, kept.StopPercent})
 }
 
 func TestConfigDefaults(t *testing.T) {
@@ -111,6 +141,11 @@ func TestConfigRefusesBadValues(t *testing.T) {
 		{"STROPPY_INFRA_GRAPHENE_TOKEN=secret"}, // no address
 		append(required, "STROPPY_LOG_LEVEL=loud"),
 		append(required, "STROPPY_INFRA_POSTGRES_PORT=70000"),
+		// An archive without its traces would mark runs as kept while a part
+		// of them expires; one that warns after it stopped warns nobody.
+		append(archived, "STROPPY_INFRA_ARCHIVE_TRACES_URL="),
+		append(archived, "STROPPY_INFRA_PACKS_VICTORIA_LOGS_URL="),
+		append(archived, "STROPPY_INFRA_ARCHIVE_WARN_PERCENT=95"),
 		// A default run bound above the ceiling the installation names.
 		append(required, "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=48h", "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT_MAX=24h"),
 	} {

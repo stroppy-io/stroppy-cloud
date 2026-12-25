@@ -264,6 +264,15 @@ type Shares struct {
 	ForRating  bool
 }
 
+type RunArchives struct {
+	RunID        uuid.UUID
+	Attempts     int32
+	ArchivedAt   *time.Time
+	RetryAt      *time.Time
+	Error        string
+	SpansDropped int64
+}
+
 type SystemSettings struct {
 	ID                  int32
 	TenantCreation      string

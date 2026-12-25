@@ -17,6 +17,106 @@ func (s *ProblemStatusCode) Error() string {
 	return fmt.Sprintf("code %d: %+v", s.StatusCode, s.Response)
 }
 
+// The telemetry archive: metrics, logs and traces of rated and shared runs, kept until the run is
+// deleted. Absent when the installation has no archive or it does not answer.
+// Ref: #/components/schemas/AdminArchive
+type AdminArchive struct {
+	Level ArchiveLevel `json:"level"`
+	// Runs the archive holds.
+	Archived int `json:"archived"`
+	// Runs still to be copied.
+	Waiting int `json:"waiting"`
+	// Waiting runs whose copy has failed at least once.
+	Failed int                      `json:"failed"`
+	Stores []AdminArchiveStoresItem `json:"stores"`
+}
+
+// GetLevel returns the value of Level.
+func (s *AdminArchive) GetLevel() ArchiveLevel {
+	return s.Level
+}
+
+// GetArchived returns the value of Archived.
+func (s *AdminArchive) GetArchived() int {
+	return s.Archived
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *AdminArchive) GetWaiting() int {
+	return s.Waiting
+}
+
+// GetFailed returns the value of Failed.
+func (s *AdminArchive) GetFailed() int {
+	return s.Failed
+}
+
+// GetStores returns the value of Stores.
+func (s *AdminArchive) GetStores() []AdminArchiveStoresItem {
+	return s.Stores
+}
+
+// SetLevel sets the value of Level.
+func (s *AdminArchive) SetLevel(val ArchiveLevel) {
+	s.Level = val
+}
+
+// SetArchived sets the value of Archived.
+func (s *AdminArchive) SetArchived(val int) {
+	s.Archived = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *AdminArchive) SetWaiting(val int) {
+	s.Waiting = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *AdminArchive) SetFailed(val int) {
+	s.Failed = val
+}
+
+// SetStores sets the value of Stores.
+func (s *AdminArchive) SetStores(val []AdminArchiveStoresItem) {
+	s.Stores = val
+}
+
+type AdminArchiveStoresItem struct {
+	Signal     ArchiveSignal `json:"signal"`
+	UsedBytes  int64         `json:"used_bytes"`
+	LimitBytes int64         `json:"limit_bytes"`
+}
+
+// GetSignal returns the value of Signal.
+func (s *AdminArchiveStoresItem) GetSignal() ArchiveSignal {
+	return s.Signal
+}
+
+// GetUsedBytes returns the value of UsedBytes.
+func (s *AdminArchiveStoresItem) GetUsedBytes() int64 {
+	return s.UsedBytes
+}
+
+// GetLimitBytes returns the value of LimitBytes.
+func (s *AdminArchiveStoresItem) GetLimitBytes() int64 {
+	return s.LimitBytes
+}
+
+// SetSignal sets the value of Signal.
+func (s *AdminArchiveStoresItem) SetSignal(val ArchiveSignal) {
+	s.Signal = val
+}
+
+// SetUsedBytes sets the value of UsedBytes.
+func (s *AdminArchiveStoresItem) SetUsedBytes(val int64) {
+	s.UsedBytes = val
+}
+
+// SetLimitBytes sets the value of LimitBytes.
+func (s *AdminArchiveStoresItem) SetLimitBytes(val int64) {
+	s.LimitBytes = val
+}
+
 type AdminAssignOwnerReq struct {
 	UserID string `json:"user_id"`
 }
@@ -865,6 +965,7 @@ type AdminStatus struct {
 	Components AdminStatusComponents `json:"components"`
 	Pipelines  AdminStatusPipelines  `json:"pipelines"`
 	Runs       AdminStatusRuns       `json:"runs"`
+	Archive    OptAdminArchive       `json:"archive"`
 	Tenants    OptAdminStatusTenants `json:"tenants"`
 }
 
@@ -896,6 +997,11 @@ func (s *AdminStatus) GetPipelines() AdminStatusPipelines {
 // GetRuns returns the value of Runs.
 func (s *AdminStatus) GetRuns() AdminStatusRuns {
 	return s.Runs
+}
+
+// GetArchive returns the value of Archive.
+func (s *AdminStatus) GetArchive() OptAdminArchive {
+	return s.Archive
 }
 
 // GetTenants returns the value of Tenants.
@@ -931,6 +1037,11 @@ func (s *AdminStatus) SetPipelines(val AdminStatusPipelines) {
 // SetRuns sets the value of Runs.
 func (s *AdminStatus) SetRuns(val AdminStatusRuns) {
 	s.Runs = val
+}
+
+// SetArchive sets the value of Archive.
+func (s *AdminStatus) SetArchive(val OptAdminArchive) {
+	s.Archive = val
 }
 
 // SetTenants sets the value of Tenants.
@@ -2035,6 +2146,107 @@ func (s *ApiTokenKind) UnmarshalText(data []byte) error {
 		return nil
 	case ApiTokenKindService:
 		*s = ApiTokenKindService
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How full the telemetry archive is: warning past the first threshold, full when new runs are no
+// longer copied.
+// Ref: #/components/schemas/ArchiveLevel
+type ArchiveLevel string
+
+const (
+	ArchiveLevelOk      ArchiveLevel = "ok"
+	ArchiveLevelWarning ArchiveLevel = "warning"
+	ArchiveLevelFull    ArchiveLevel = "full"
+)
+
+// AllValues returns all ArchiveLevel values.
+func (ArchiveLevel) AllValues() []ArchiveLevel {
+	return []ArchiveLevel{
+		ArchiveLevelOk,
+		ArchiveLevelWarning,
+		ArchiveLevelFull,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ArchiveLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case ArchiveLevelOk:
+		return []byte(s), nil
+	case ArchiveLevelWarning:
+		return []byte(s), nil
+	case ArchiveLevelFull:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ArchiveLevel) UnmarshalText(data []byte) error {
+	switch ArchiveLevel(data) {
+	case ArchiveLevelOk:
+		*s = ArchiveLevelOk
+		return nil
+	case ArchiveLevelWarning:
+		*s = ArchiveLevelWarning
+		return nil
+	case ArchiveLevelFull:
+		*s = ArchiveLevelFull
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One kind of telemetry the archive keeps.
+// Ref: #/components/schemas/ArchiveSignal
+type ArchiveSignal string
+
+const (
+	ArchiveSignalMetrics ArchiveSignal = "metrics"
+	ArchiveSignalLogs    ArchiveSignal = "logs"
+	ArchiveSignalTraces  ArchiveSignal = "traces"
+)
+
+// AllValues returns all ArchiveSignal values.
+func (ArchiveSignal) AllValues() []ArchiveSignal {
+	return []ArchiveSignal{
+		ArchiveSignalMetrics,
+		ArchiveSignalLogs,
+		ArchiveSignalTraces,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ArchiveSignal) MarshalText() ([]byte, error) {
+	switch s {
+	case ArchiveSignalMetrics:
+		return []byte(s), nil
+	case ArchiveSignalLogs:
+		return []byte(s), nil
+	case ArchiveSignalTraces:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ArchiveSignal) UnmarshalText(data []byte) error {
+	switch ArchiveSignal(data) {
+	case ArchiveSignalMetrics:
+		*s = ArchiveSignalMetrics
+		return nil
+	case ArchiveSignalLogs:
+		*s = ArchiveSignalLogs
+		return nil
+	case ArchiveSignalTraces:
+		*s = ArchiveSignalTraces
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8986,6 +9198,52 @@ func (s *Onboarding) SetTourDone(val OptBool) {
 // SetChecklistHidden sets the value of ChecklistHidden.
 func (s *Onboarding) SetChecklistHidden(val OptBool) {
 	s.ChecklistHidden = val
+}
+
+// NewOptAdminArchive returns new OptAdminArchive with value set to v.
+func NewOptAdminArchive(v AdminArchive) OptAdminArchive {
+	return OptAdminArchive{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAdminArchive is optional AdminArchive.
+type OptAdminArchive struct {
+	Value AdminArchive
+	Set   bool
+}
+
+// IsSet returns true if OptAdminArchive was set.
+func (o OptAdminArchive) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAdminArchive) Reset() {
+	var v AdminArchive
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAdminArchive) SetTo(v AdminArchive) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAdminArchive) Get() (v AdminArchive, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAdminArchive) Or(d AdminArchive) AdminArchive {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
 }
 
 // NewOptAdminListRunsOKDataItemGraphene returns new OptAdminListRunsOKDataItemGraphene with value set to v.

@@ -6,11 +6,13 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
@@ -113,6 +115,9 @@ type Status struct {
 	Runs       RunCounts
 	Tenants    TenantCounts
 	Namespaces []Namespace
+	// Archive is the telemetry archive; nil when the installation has none
+	// or it does not answer (Components tells which).
+	Archive *archive.Status
 }
 
 // Component is one dependency.
@@ -198,6 +203,45 @@ type Service struct {
 	scope       func(ctx context.Context, namespace string) context.Context
 	pipelines   Pipelines
 	pages       PackPages
+	archive     Archive
+}
+
+// Archive tells how full the telemetry archive is.
+type Archive interface {
+	Status(ctx context.Context) (archive.Status, error)
+}
+
+// errNoArchive is an installation without a telemetry archive.
+var errNoArchive = errors.New("no telemetry archive")
+
+// noArchive is the archive of an installation without one.
+type noArchive struct{}
+
+func (noArchive) Status(context.Context) (archive.Status, error) {
+	return archive.Status{}, errNoArchive
+}
+
+// WithArchive registers the telemetry archive.
+func (s *Service) WithArchive(a Archive) *Service {
+	s.archive = a
+
+	return s
+}
+
+// archiveStatus adds the archive to the status page: its figures, and a
+// component that is degraded when room runs short.
+func (s *Service) archiveStatus(ctx context.Context, out *Status) {
+	kept, err := s.archive.Status(ctx)
+
+	switch {
+	case errors.Is(err, errNoArchive):
+	case err != nil:
+		out.Components["archive"] = Component{Status: "down", Detail: err.Error()}
+	case kept.Level != archive.LevelOK:
+		out.Components["archive"], out.Archive = Component{Status: "degraded"}, &kept
+	default:
+		out.Components["archive"], out.Archive = Component{Status: "ok"}, &kept
+	}
 }
 
 // PackPages renders the list cells of package runs across tenants.
@@ -276,6 +320,7 @@ func NewService(repo Repository, tenants Tenants, profiles profile.Repository, r
 	return &Service{
 		repo: repo, tenants: tenants, profiles: profiles, runs: runs, runSvc: runSvc, namespaces: ns,
 		probes: probes, audit: auditSvc, adminEmails: emails, graphene: g, scope: scope, pages: noPackPages{},
+		archive: noArchive{},
 	}
 }
 
@@ -605,6 +650,9 @@ func (s *Service) Status(ctx context.Context, actor auth.Actor) (Status, error) 
 	if s.probes != nil {
 		out.Components = s.probes.Check(ctx)
 	}
+
+	s.archiveStatus(ctx, &out)
+
 	var err error
 	if out.Runs, err = s.repo.RunCounts(ctx); err != nil {
 		return Status{}, err

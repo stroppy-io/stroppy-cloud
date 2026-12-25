@@ -2708,6 +2708,16 @@ export interface components {
             }[];
         };
         /**
+         * @description One kind of telemetry the archive keeps.
+         * @enum {string}
+         */
+        ArchiveSignal: "metrics" | "logs" | "traces";
+        /**
+         * @description How full the telemetry archive is: warning past the first threshold, full when new runs are no longer copied.
+         * @enum {string}
+         */
+        ArchiveLevel: "ok" | "warning" | "full";
+        /**
          * @description Why a machine counts as leaked.
          * @enum {string}
          */
@@ -5139,11 +5149,29 @@ export interface components {
                 pending?: number;
                 kept_stands?: number;
             };
+            archive?: components["schemas"]["AdminArchive"];
             tenants?: {
                 active?: number;
                 suspended?: number;
                 orphaned?: number;
             };
+        };
+        /** @description The telemetry archive: metrics, logs and traces of rated and shared runs, kept until the run is deleted. Absent when the installation has no archive or it does not answer. */
+        AdminArchive: {
+            level: components["schemas"]["ArchiveLevel"];
+            /** @description Runs the archive holds. */
+            archived: number;
+            /** @description Runs still to be copied. */
+            waiting: number;
+            /** @description Waiting runs whose copy has failed at least once. */
+            failed: number;
+            stores: {
+                signal: components["schemas"]["ArchiveSignal"];
+                /** Format: int64 */
+                used_bytes: number;
+                /** Format: int64 */
+                limit_bytes: number;
+            }[];
         };
         AdminTenant: components["schemas"]["Tenant"] & {
             suspended_reason?: string;

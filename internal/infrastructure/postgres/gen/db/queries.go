@@ -368,6 +368,189 @@ func (q *Queries) UpdateSystemSettings(ctx context.Context, arg UpdateSystemSett
 	return i, err
 }
 
+const archivePendingSQL = `-- Finished runs the archive must hold and does not yet: those of the public
+-- rating and those with a share link that works.
+SELECT r.id, r.graphene_namespace, r.graphene_run_id, r.created_at, r.started_at, r.finished_at,
+       COALESCE(a.attempts, 0)::int AS attempts
+FROM runs r
+LEFT JOIN run_archives a ON a.run_id = r.id
+WHERE r.deleted_at IS NULL AND r.status = 'completed' AND r.finished_at <= $1::timestamptz
+  AND a.archived_at IS NULL AND (a.retry_at IS NULL OR a.retry_at <= $2::timestamptz)
+  AND (r.rating_global OR EXISTS (
+    SELECT 1 FROM shares s
+    WHERE s.target_kind = 'run' AND s.target_id = r.id AND s.revoked_at IS NULL
+      AND (s.expires_at IS NULL OR s.expires_at > $2::timestamptz)))
+ORDER BY r.finished_at, r.id
+LIMIT $3;`
+
+type ArchivePendingParams struct {
+	Settled *time.Time
+	Now     *time.Time
+	Lim     int64
+}
+
+type ArchivePendingRow struct {
+	ID                uuid.UUID
+	GrapheneNamespace string
+	GrapheneRunID     string
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	Attempts          int32
+}
+
+func (q *Queries) ArchivePending(ctx context.Context, arg ArchivePendingParams) ([]ArchivePendingRow, error) {
+	rows, err := q.db.Query(ctx, archivePendingSQL, arg.Settled, arg.Now, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArchivePendingRow
+	for rows.Next() {
+		var i ArchivePendingRow
+		if err := rows.Scan(&i.ID, &i.GrapheneNamespace, &i.GrapheneRunID, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.Attempts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const archiveBeginSQL = `INSERT INTO run_archives (run_id, attempts) VALUES ($1, 1)
+ON CONFLICT (run_id) DO UPDATE SET attempts = run_archives.attempts + 1;`
+
+func (q *Queries) ArchiveBegin(ctx context.Context, runID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, archiveBeginSQL, runID)
+	return err
+}
+
+const archiveDoneSQL = `UPDATE run_archives SET archived_at = $1::timestamptz, spans_dropped = $2, retry_at = NULL, error = ''
+WHERE run_id = $3;`
+
+type ArchiveDoneParams struct {
+	ArchivedAt   *time.Time
+	SpansDropped int64
+	RunID        uuid.UUID
+}
+
+func (q *Queries) ArchiveDone(ctx context.Context, arg ArchiveDoneParams) error {
+	_, err := q.db.Exec(ctx, archiveDoneSQL, arg.ArchivedAt, arg.SpansDropped, arg.RunID)
+	return err
+}
+
+const archiveFailedSQL = `UPDATE run_archives SET retry_at = $1::timestamptz, error = $2 WHERE run_id = $3;`
+
+type ArchiveFailedParams struct {
+	RetryAt *time.Time
+	Error   string
+	RunID   uuid.UUID
+}
+
+func (q *Queries) ArchiveFailed(ctx context.Context, arg ArchiveFailedParams) error {
+	_, err := q.db.Exec(ctx, archiveFailedSQL, arg.RetryAt, arg.Error, arg.RunID)
+	return err
+}
+
+const archiveDeletedSQL = `-- Deleted runs the archive may still hold something of.
+SELECT r.id, r.graphene_namespace, r.graphene_run_id, r.created_at, r.started_at, r.finished_at, a.attempts
+FROM run_archives a JOIN runs r ON r.id = a.run_id
+WHERE r.deleted_at IS NOT NULL
+ORDER BY r.deleted_at, r.id
+LIMIT $1;`
+
+type ArchiveDeletedRow struct {
+	ID                uuid.UUID
+	GrapheneNamespace string
+	GrapheneRunID     string
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	Attempts          int32
+}
+
+func (q *Queries) ArchiveDeleted(ctx context.Context, lim int64) ([]ArchiveDeletedRow, error) {
+	rows, err := q.db.Query(ctx, archiveDeletedSQL, lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArchiveDeletedRow
+	for rows.Next() {
+		var i ArchiveDeletedRow
+		if err := rows.Scan(&i.ID, &i.GrapheneNamespace, &i.GrapheneRunID, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.Attempts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const archiveForgetSQL = `DELETE FROM run_archives WHERE run_id = $1;`
+
+func (q *Queries) ArchiveForget(ctx context.Context, runID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, archiveForgetSQL, runID)
+	return err
+}
+
+const archiveHoldsSQL = `-- Whether a run's telemetry is read from the archive.
+SELECT EXISTS (
+  SELECT 1 FROM run_archives a JOIN runs r ON r.id = a.run_id
+  WHERE r.graphene_namespace = $1 AND a.archived_at IS NOT NULL
+    AND COALESCE(NULLIF(r.graphene_run_id, ''), r.id::text) = $2::text
+)::boolean AS holds;`
+
+type ArchiveHoldsParams struct {
+	GrapheneNamespace string
+	GrapheneRunID     string
+}
+
+type ArchiveHoldsRow struct {
+	Holds bool
+}
+
+func (q *Queries) ArchiveHolds(ctx context.Context, arg ArchiveHoldsParams) (ArchiveHoldsRow, error) {
+	row := q.db.QueryRow(ctx, archiveHoldsSQL, arg.GrapheneNamespace, arg.GrapheneRunID)
+	var i ArchiveHoldsRow
+	err := row.Scan(&i.Holds)
+	return i, err
+}
+
+const archiveCountsSQL = `SELECT count(*) FILTER (WHERE a.archived_at IS NOT NULL)::int AS archived,
+       count(*) FILTER (WHERE a.archived_at IS NULL)::int AS waiting,
+       count(*) FILTER (WHERE a.archived_at IS NULL AND a.error <> '')::int AS failed
+FROM runs r
+LEFT JOIN run_archives a ON a.run_id = r.id
+WHERE r.deleted_at IS NULL AND (a.archived_at IS NOT NULL OR (
+  r.status = 'completed' AND r.finished_at <= $1::timestamptz
+  AND (r.rating_global OR EXISTS (
+    SELECT 1 FROM shares s
+    WHERE s.target_kind = 'run' AND s.target_id = r.id AND s.revoked_at IS NULL
+      AND (s.expires_at IS NULL OR s.expires_at > $2::timestamptz)))));`
+
+type ArchiveCountsParams struct {
+	Settled *time.Time
+	Now     *time.Time
+}
+
+type ArchiveCountsRow struct {
+	Archived int32
+	Waiting  int32
+	Failed   int32
+}
+
+func (q *Queries) ArchiveCounts(ctx context.Context, arg ArchiveCountsParams) (ArchiveCountsRow, error) {
+	row := q.db.QueryRow(ctx, archiveCountsSQL, arg.Settled, arg.Now)
+	var i ArchiveCountsRow
+	err := row.Scan(&i.Archived, &i.Waiting, &i.Failed)
+	return i, err
+}
+
 const insertAuditSQL = `INSERT INTO audit_log (tenant_id, actor_kind, actor_id, actor_name, action, target_kind, target_id, target_name, details, request_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);`
 

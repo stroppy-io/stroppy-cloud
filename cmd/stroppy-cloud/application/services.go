@@ -17,6 +17,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/api"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
@@ -71,6 +72,9 @@ type Services struct {
 	Settings  *settings.Service
 	Providers *provider.Service
 	Leaks     *leaks.Finder
+	// Archive keeps the telemetry of rated and shared runs; it runs only
+	// when the installation has one (infra.archive).
+	Archive   *archive.Service
 	Webhooks  *webhook.Service
 	Schemas   *schemas.Registry
 	Runs      *run.Service
@@ -149,6 +153,12 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	})
 	projector.OnFinish(runs.Nudge)
 	adminSvc.WithPipelines(pusherStates{pusher})
+
+	kept := newArchive(&cfg.Infra.Archive, &cfg.Infra.Packs, repositories.NewArchiveRepo(db))
+	if cfg.Infra.Archive.enabled() {
+		adminSvc.WithArchive(kept)
+	}
+
 	tokens := token.NewService(tokenRepo, tenants, auditSvc, adminSvc)
 	logs, metrics := graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene)
 	observeSvc := observe.NewService(runs, logs, metrics).WithTraces(graphene.NewTraces(infra.Graphene))
@@ -206,6 +216,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Settings:  settingsSvc,
 		Providers: providers,
 		Leaks:     leaks.New(repositories.NewLeaksRepo(db), time.Now, leakGrace),
+		Archive:   kept,
 		Webhooks:  webhooks,
 		Runs:      runs,
 		Projector: projector,
