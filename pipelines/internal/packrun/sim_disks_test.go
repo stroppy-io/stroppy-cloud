@@ -5,10 +5,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
 	"github.com/stretchr/testify/require"
 	compute "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/compute/v1alpha1"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
@@ -73,6 +75,7 @@ def stand(i, env):
 				staged    []activities.HostPrepRequest
 				agents    []string
 				allocated bool
+				options   workflow.ActivityOptions
 			)
 			s.w.OnDeclare(func(resource pipelinetest.Resource) {
 				kind, name, _ := strings.Cut(string(resource.Ref), "/")
@@ -90,11 +93,12 @@ def stand(i, env):
 				}
 			})
 			pipelinetest.Handle1(s.w, activities.NameHostPrep, func(ctx workflow.Context, req activities.HostPrepRequest) (activities.HostPrepResult, error) {
+				options = workflow.GetActivityOptions(ctx)
 				staged = append(staged, req)
 				agents = append(agents, string(pipelinetest.Agent(ctx)))
 				order = append(order, "prepare")
 				if tc.fail {
-					return activities.HostPrepResult{}, errors.ErrUnsupported
+					return activities.HostPrepResult{}, temporal.NewNonRetryableApplicationError("refused", "permanent", nil)
 				}
 
 				return activities.HostPrepResult{}, nil
@@ -125,6 +129,9 @@ def stand(i, env):
 			require.NotNil(t, disks["raw"].Size)
 			require.InDelta(t, 93, *disks["raw"].Size, 0)
 			require.Len(t, staged, 1)
+			// A machine that goes silent is noticed and asked again.
+			require.Equal(t, time.Minute, options.HeartbeatTimeout)
+			require.EqualValues(t, diskPrepAttempts, options.RetryPolicy.MaximumAttempts)
 			require.Equal(t, []string{spec.AgentName(in.RunID, "db-1")}, agents)
 			require.Contains(t, staged[0].Content, "device='/dev/disk/by-id/virtio-data'")
 			require.Contains(t, staged[0].Content, "target='/data'")

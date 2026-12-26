@@ -36,8 +36,13 @@ type HostPrepResult struct {
 // sysctl writes a drop-in and reloads; disks and script run the content as
 // a shell script. Idempotent by construction of the content (sysctl
 // re-applies, the disks script from cfg.host.disks guards mkfs on an
-// existing filesystem, user scripts are the user's promise).
+// existing filesystem, user scripts are the user's promise), so a call lost
+// with its machine's connection is made again; a script that ran and refused
+// is not, its answer would be the same.
 func HostPrep(ctx context.Context, req HostPrepRequest) (HostPrepResult, error) {
+	stopHeartbeat := operationHeartbeat(ctx, "preparing the machine")
+	defer stopHeartbeat()
+
 	switch req.Kind {
 	case spec.HostPrepSysctl:
 		path := fmt.Sprintf("/etc/sysctl.d/90-stroppy-%d.conf", req.Index)
@@ -49,16 +54,25 @@ func HostPrep(ctx context.Context, req HostPrepRequest) (HostPrepResult, error) 
 		}
 		out, err := obs.RunTail(ctx, machine.Shell(ctx, "sysctl --system"), errTailBytes)
 		if err != nil {
-			return HostPrepResult{}, fmt.Errorf("sysctl --system: %w: %s", err, out)
+			return HostPrepResult{}, refusal(ctx, fmt.Errorf("sysctl --system: %w: %s", err, out))
 		}
 		return HostPrepResult{Output: out}, nil
 	case spec.HostPrepDisks, spec.HostPrepScript:
 		out, err := obs.RunTail(ctx, machine.Shell(ctx, "set -e\n"+req.Content), errTailBytes)
 		if err != nil {
-			return HostPrepResult{}, fmt.Errorf("host prep %s: %w: %s", req.Kind, err, out)
+			return HostPrepResult{}, refusal(ctx, fmt.Errorf("host prep %s: %w: %s", req.Kind, err, out))
 		}
 		return HostPrepResult{Output: out}, nil
 	default:
 		return HostPrepResult{}, fmt.Errorf("host prep: unknown kind %q", req.Kind)
 	}
+}
+
+// refusal is a script's own failure, final unless the call was cut short.
+func refusal(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+
+	return permanent(err)
 }

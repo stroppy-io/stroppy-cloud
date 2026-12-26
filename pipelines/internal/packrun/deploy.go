@@ -39,6 +39,10 @@ const (
 	writeTimeout         = 2 * time.Minute
 )
 
+// diskPrepAttempts is how many times a machine that went silent while it
+// prepared its disks is asked again; the script guards what is already done.
+const diskPrepAttempts = 3
+
 // besideThePulls is what a machine's preparation runs at once: the pulls
 // and the measurement.
 const besideThePulls = 2
@@ -60,7 +64,8 @@ func prepareDisks(ctx pipeline.Context, infra provision.Infra, steps []spec.Host
 		req := activities.HostPrepRequest{Kind: step.Kind, Content: step.Content, Index: i}
 
 		_, err := activity.Activity(ctx, machine.Agent, activity.Fn(activities.NameHostPrep, activities.HostPrep, req),
-			activity.WithTimeout(diskPrepTimeout), activity.WithHeartbeat(0), activity.WithGuarantee(activity.AtMostOnce))
+			activity.WithTimeout(diskPrepTimeout), activity.WithHeartbeat(time.Minute),
+			activity.WithMaxAttempts(diskPrepAttempts))
 		if err != nil {
 			return platform(spec.FailProvision, err, "", map[string]string{wordMachine: step.Machine})
 		}

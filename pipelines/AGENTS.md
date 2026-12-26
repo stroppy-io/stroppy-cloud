@@ -304,8 +304,9 @@ activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
   `docker.job` заменил контейнер, и бенчмарк TPC-DS через три часа начался
   заново. Короткие activity держат минуту: их повтор дёшев и приходит скорее.
 - Activity, молчащая дольше своего heartbeat (по умолчанию 30 с), убивается
-  Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами: pull и job —
-  через `operationHeartbeat`, проба сети — на каждую попытку dial (`probeBeat`).
+  Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами: pull, job и
+  подготовка дисков (`stroppy.host.prep`: умолкшую машину спрашивают до трёх
+  раз, отказ самого скрипта не повторяют) — через `operationHeartbeat`, проба сети — на каждую попытку dial (`probeBeat`).
   Тест считает удары через контекст (`probeBeatKey`): Temporal доставляет удары
   воркера пачками.
 - Сбой ctx-примитива внутри `run()` (контейнер, файл, команда хоста) —
