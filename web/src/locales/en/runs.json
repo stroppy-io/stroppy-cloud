@@ -731,6 +731,10 @@
     "provider": "The provider is not ready ({{detail}})",
     "hint": "The run starts by itself once there is room. Runs behind it that fit may start first.",
     "suspended": "A platform admin suspended the tenant",
+    "paused": "The queue is paused. Resume it in Settings",
+    "failures": "The queue stopped after failed runs in a row. Resume it in Settings",
+    "spare_machines": "Needs {{need}} machines, {{free}} are free: Settings tell the queue to leave the rest",
+    "at_once": "Waiting for another {{system}} run to end: Settings limit how many go at once",
     "stand_leased": "Waiting for another run to release the stand",
     "subnets": "No free addresses in the provider network range {{detail}}: waiting for other runs to end"
   },

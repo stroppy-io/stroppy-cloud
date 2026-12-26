@@ -126,10 +126,11 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		tenants, graphene.WithNamespace, auditSvc, background,
 	)
 	tenants.WithProviderCleanup(providers)
-	settingsSvc := settings.NewService(repositories.NewSettingsRepo(db), tenants)
 	webhooks := webhook.NewService(webhookRepo, tenants, auditSvc)
 	runRepo := repositories.NewRunRepo(db, tx)
 	runs := run.NewService(runRepo, infra.Graphene, tenants, providers, webhooks, auditSvc, graphene.WithNamespace)
+	settingsRepo := repositories.NewSettingsRepo(db)
+	settingsSvc := settings.NewService(settingsRepo, tenants, runs.Nudge)
 	projector := run.NewProjector(runRepo, infra.Graphene, webhooks, graphene.WithNamespace, log,
 		cfg.Infra.Graphene.CancelTimeout, run.QuotaRequeuePause)
 	cmp := compare.NewService(runRepo, tenants)
@@ -146,7 +147,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	tenants.WithPipelines(pusher)
 	pusher.OnSynced(func(string) { runs.Nudge() })
 	readiness := pipelineReadiness{p: pusher, enabled: cfg.Infra.Pipelines.Dir != ""}
-	runs.WithQueue(readiness, log)
+	runs.WithQueue(readiness, settingsRepo, log)
 	providers.WithPipelineReadiness(func(ctx context.Context, ns string) bool {
 		ready, _ := readiness.PipelinesReady(ctx, ns)
 		return ready

@@ -38,6 +38,13 @@ export function SettingsHeader() {
       params,
     },
     {
+      id: 'queue',
+      label: t('settings.tabs.queue'),
+      icon: 'list-ol',
+      to: '/t/$slug/settings/queue',
+      params,
+    },
+    {
       id: 'webhooks',
       label: t('settings.tabs.webhooks'),
       icon: 'plug',

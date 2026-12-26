@@ -318,7 +318,7 @@ components:
               created_at: { type: string, format: date-time }
     TenantSettings:
       type: object
-      required: [run_retention_days, default_rating, default_keep]
+      required: [run_retention_days, default_rating, default_keep, queue]
       properties:
         run_retention_days: { type: integer, minimum: 1 }
         default_rating: { $ref: '#/components/schemas/RatingFlags' }
@@ -327,6 +327,48 @@ components:
           type: array
           items: { type: string, format: email }
           maxItems: 16
+        queue: { $ref: '#/components/schemas/QueueSettings' }
+    QueueSettings:
+      type: object
+      description: What holds the run queue besides the provider's quotas.
+      required: [paused, spare_machines, stop_after_failures, at_once]
+      properties:
+        paused: { type: boolean, description: No queued run starts; the ones already started go on. }
+        pause_reason: { $ref: '#/components/schemas/QueuePauseReason' }
+        spare_machines: { $ref: '#/components/schemas/QueueSpareMachines' }
+        stop_after_failures: { $ref: '#/components/schemas/QueueStopAfterFailures' }
+        at_once: { $ref: '#/components/schemas/QueueAtOnce' }
+    QueueSettingsPatch:
+      type: object
+      properties:
+        paused: { type: boolean }
+        spare_machines: { $ref: '#/components/schemas/QueueSpareMachines' }
+        stop_after_failures: { $ref: '#/components/schemas/QueueStopAfterFailures' }
+        at_once: { $ref: '#/components/schemas/QueueAtOnce' }
+    QueuePauseReason:
+      type: string
+      enum: [user, failures]
+      description: user — somebody paused the queue; failures — runs failed in a row (stop_after_failures).
+    QueueSpareMachines:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: How many machines of the provider's instance quota the queue leaves free.
+    QueueStopAfterFailures:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: The queue pauses itself once this many runs in a row have failed; 0 — never.
+    QueueAtOnce:
+      type: array
+      maxItems: 50
+      description: How many runs of a system under test go at the same time; a system not named has no limit.
+      items:
+        type: object
+        required: [system, runs]
+        properties:
+          system: { type: string, minLength: 1, maxLength: 64, description: 'The system as the runs name it, in any letter case.', example: YDB }
+          runs: { type: integer, minimum: 1, maximum: 1000 }
     TenantSettingsPatch:
       type: object
       properties:
@@ -337,6 +379,7 @@ components:
           type: array
           items: { type: string, format: email }
           maxItems: 16
+        queue: { $ref: '#/components/schemas/QueueSettingsPatch' }
     RatingFlags:
       type: object
       properties:

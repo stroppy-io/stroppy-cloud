@@ -264,6 +264,21 @@ SELECT id, (snapshot->'provider_profile'->>'id')::uuid AS profile_id, run_spec F
 WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND admitted_at IS NOT NULL
   AND status IN ('pending', 'running') AND phase IN ('queued', 'provisioning');
 
+-- name: GoingSystems :many
+-- What every started and unfinished run of the tenant has under test.
+SELECT coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system FROM runs
+WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND admitted_at IS NOT NULL
+  AND status IN ('pending', 'running', 'cancelling');
+
+-- name: FailedAmongLast :one
+-- How many of the tenant's last runs that ended after a moment failed.
+SELECT count(*) FILTER (WHERE status = 'failed') AS failed FROM (
+    SELECT status FROM runs
+    WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status IN ('completed', 'failed') AND finished_at > @since::timestamptz
+    ORDER BY finished_at DESC
+    LIMIT @last::bigint
+) ended;
+
 -- name: ProfileNetworkRuns :many
 -- Admitted runs of a provider profile whose subnets may still exist in its
 -- network: unfinished, kept as a stand, or finished (or kept until) after

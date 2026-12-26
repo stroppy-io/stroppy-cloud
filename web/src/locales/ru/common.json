@@ -172,6 +172,8 @@
       "artifact_unavailable": "Не удалось скачать артефакт. Повторите позже",
       "at_least_one_event": "Выберите хотя бы одно событие",
       "at_least_one_segment": "Добавьте хотя бы один сегмент нагрузки",
+      "queue_system_empty": "Укажите базу в каждом лимите",
+      "queue_system_twice": "Для {{system}} задано два лимита, оставьте один",
       "at_most_20_notification_emails": "Не больше 20 адресов для уведомлений",
       "authentication_required": "Нужно войти",
       "cancel_run_before_delete": "Сначала отмените запуск, потом удаляйте",

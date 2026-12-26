@@ -8442,6 +8442,10 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonPackStartRefused
 	case ErrorReasonPackExternalSecretForbidden:
 		*s = ErrorReasonPackExternalSecretForbidden
+	case ErrorReasonQueueSystemEmpty:
+		*s = ErrorReasonQueueSystemEmpty
+	case ErrorReasonQueueSystemTwice:
+		*s = ErrorReasonQueueSystemTwice
 	case ErrorReasonQueryAggregateInvalid:
 		*s = ErrorReasonQueryAggregateInvalid
 	case ErrorReasonQueryAlreadyExists:
@@ -19556,6 +19560,138 @@ func (s OptProviderKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptProviderKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueuePauseReason as json.
+func (o OptQueuePauseReason) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes QueuePauseReason from json.
+func (o *OptQueuePauseReason) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptQueuePauseReason to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptQueuePauseReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptQueuePauseReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueueSettingsPatch as json.
+func (o OptQueueSettingsPatch) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes QueueSettingsPatch from json.
+func (o *OptQueueSettingsPatch) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptQueueSettingsPatch to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptQueueSettingsPatch) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptQueueSettingsPatch) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueueSpareMachines as json.
+func (o OptQueueSpareMachines) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes QueueSpareMachines from json.
+func (o *OptQueueSpareMachines) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptQueueSpareMachines to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptQueueSpareMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptQueueSpareMachines) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueueStopAfterFailures as json.
+func (o OptQueueStopAfterFailures) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes QueueStopAfterFailures from json.
+func (o *OptQueueStopAfterFailures) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptQueueStopAfterFailures to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptQueueStopAfterFailures) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptQueueStopAfterFailures) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -45802,6 +45938,567 @@ func (s *QueryRunMetricsRawReq) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes QueueAtOnce as json.
+func (s QueueAtOnce) Encode(e *jx.Encoder) {
+	unwrapped := []QueueAtOnceItem(s)
+	if unwrapped == nil {
+		e.ArrEmpty()
+		return
+	}
+	if unwrapped != nil {
+		e.ArrStart()
+		for _, elem := range unwrapped {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+// Decode decodes QueueAtOnce from json.
+func (s *QueueAtOnce) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueAtOnce to nil")
+	}
+	var unwrapped []QueueAtOnceItem
+	if err := func() error {
+		unwrapped = make([]QueueAtOnceItem, 0)
+		if err := d.Arr(func(d *jx.Decoder) error {
+			var elem QueueAtOnceItem
+			if err := elem.Decode(d); err != nil {
+				return err
+			}
+			unwrapped = append(unwrapped, elem)
+			return nil
+		}); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueueAtOnce(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s QueueAtOnce) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueAtOnce) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueueAtOnceItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueueAtOnceItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("system")
+		e.Str(s.System)
+	}
+	{
+		e.FieldStart("runs")
+		e.Int(s.Runs)
+	}
+}
+
+var jsonFieldsNameOfQueueAtOnceItem = [2]string{
+	0: "system",
+	1: "runs",
+}
+
+// Decode decodes QueueAtOnceItem from json.
+func (s *QueueAtOnceItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueAtOnceItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "system":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.System = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"system\"")
+			}
+		case "runs":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Runs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"runs\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueueAtOnceItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQueueAtOnceItem) {
+					name = jsonFieldsNameOfQueueAtOnceItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueueAtOnceItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueAtOnceItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueuePauseReason as json.
+func (s QueuePauseReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes QueuePauseReason from json.
+func (s *QueuePauseReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueuePauseReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch QueuePauseReason(v) {
+	case QueuePauseReasonUser:
+		*s = QueuePauseReasonUser
+	case QueuePauseReasonFailures:
+		*s = QueuePauseReasonFailures
+	default:
+		*s = QueuePauseReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s QueuePauseReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueuePauseReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueueSettings) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueueSettings) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("paused")
+		e.Bool(s.Paused)
+	}
+	{
+		if s.PauseReason.Set {
+			e.FieldStart("pause_reason")
+			s.PauseReason.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("spare_machines")
+		s.SpareMachines.Encode(e)
+	}
+	{
+		e.FieldStart("stop_after_failures")
+		s.StopAfterFailures.Encode(e)
+	}
+	{
+		if s.AtOnce != nil {
+			e.FieldStart("at_once")
+			s.AtOnce.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfQueueSettings = [5]string{
+	0: "paused",
+	1: "pause_reason",
+	2: "spare_machines",
+	3: "stop_after_failures",
+	4: "at_once",
+}
+
+// Decode decodes QueueSettings from json.
+func (s *QueueSettings) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueSettings to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "paused":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Paused = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paused\"")
+			}
+		case "pause_reason":
+			if err := func() error {
+				s.PauseReason.Reset()
+				if err := s.PauseReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pause_reason\"")
+			}
+		case "spare_machines":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.SpareMachines.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spare_machines\"")
+			}
+		case "stop_after_failures":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.StopAfterFailures.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"stop_after_failures\"")
+			}
+		case "at_once":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.AtOnce.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_once\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueueSettings")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQueueSettings) {
+					name = jsonFieldsNameOfQueueSettings[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueueSettings) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueSettings) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *QueueSettingsPatch) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *QueueSettingsPatch) encodeFields(e *jx.Encoder) {
+	{
+		if s.Paused.Set {
+			e.FieldStart("paused")
+			s.Paused.Encode(e)
+		}
+	}
+	{
+		if s.SpareMachines.Set {
+			e.FieldStart("spare_machines")
+			s.SpareMachines.Encode(e)
+		}
+	}
+	{
+		if s.StopAfterFailures.Set {
+			e.FieldStart("stop_after_failures")
+			s.StopAfterFailures.Encode(e)
+		}
+	}
+	{
+		if s.AtOnce != nil {
+			e.FieldStart("at_once")
+			s.AtOnce.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfQueueSettingsPatch = [4]string{
+	0: "paused",
+	1: "spare_machines",
+	2: "stop_after_failures",
+	3: "at_once",
+}
+
+// Decode decodes QueueSettingsPatch from json.
+func (s *QueueSettingsPatch) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueSettingsPatch to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "paused":
+			if err := func() error {
+				s.Paused.Reset()
+				if err := s.Paused.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paused\"")
+			}
+		case "spare_machines":
+			if err := func() error {
+				s.SpareMachines.Reset()
+				if err := s.SpareMachines.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spare_machines\"")
+			}
+		case "stop_after_failures":
+			if err := func() error {
+				s.StopAfterFailures.Reset()
+				if err := s.StopAfterFailures.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"stop_after_failures\"")
+			}
+		case "at_once":
+			if err := func() error {
+				if err := s.AtOnce.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_once\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QueueSettingsPatch")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *QueueSettingsPatch) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueSettingsPatch) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueueSpareMachines as json.
+func (s QueueSpareMachines) Encode(e *jx.Encoder) {
+	unwrapped := int(s)
+
+	e.Int(unwrapped)
+}
+
+// Decode decodes QueueSpareMachines from json.
+func (s *QueueSpareMachines) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueSpareMachines to nil")
+	}
+	var unwrapped int
+	if err := func() error {
+		v, err := d.Int()
+		unwrapped = int(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueueSpareMachines(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s QueueSpareMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueSpareMachines) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes QueueStopAfterFailures as json.
+func (s QueueStopAfterFailures) Encode(e *jx.Encoder) {
+	unwrapped := int(s)
+
+	e.Int(unwrapped)
+}
+
+// Decode decodes QueueStopAfterFailures from json.
+func (s *QueueStopAfterFailures) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QueueStopAfterFailures to nil")
+	}
+	var unwrapped int
+	if err := func() error {
+		v, err := d.Int()
+		unwrapped = int(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = QueueStopAfterFailures(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s QueueStopAfterFailures) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *QueueStopAfterFailures) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes QuotaName as json.
 func (s QuotaName) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -53578,6 +54275,14 @@ func (s *RunWaitReason) Decode(d *jx.Decoder) error {
 		*s = RunWaitReasonSubnets
 	case RunWaitReasonStandLeased:
 		*s = RunWaitReasonStandLeased
+	case RunWaitReasonPaused:
+		*s = RunWaitReasonPaused
+	case RunWaitReasonFailures:
+		*s = RunWaitReasonFailures
+	case RunWaitReasonSpareMachines:
+		*s = RunWaitReasonSpareMachines
+	case RunWaitReasonAtOnce:
+		*s = RunWaitReasonAtOnce
 	default:
 		*s = RunWaitReason(v)
 	}
@@ -61124,13 +61829,18 @@ func (s *TenantSettings) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		e.FieldStart("queue")
+		s.Queue.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfTenantSettings = [4]string{
+var jsonFieldsNameOfTenantSettings = [5]string{
 	0: "run_retention_days",
 	1: "default_rating",
 	2: "default_keep",
 	3: "notification_emails",
+	4: "queue",
 }
 
 // Decode decodes TenantSettings from json.
@@ -61195,6 +61905,16 @@ func (s *TenantSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"notification_emails\"")
 			}
+		case "queue":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Queue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"queue\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -61205,7 +61925,7 @@ func (s *TenantSettings) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -61288,13 +62008,20 @@ func (s *TenantSettingsPatch) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		if s.Queue.Set {
+			e.FieldStart("queue")
+			s.Queue.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfTenantSettingsPatch = [4]string{
+var jsonFieldsNameOfTenantSettingsPatch = [5]string{
 	0: "run_retention_days",
 	1: "default_rating",
 	2: "default_keep",
 	3: "notification_emails",
+	4: "queue",
 }
 
 // Decode decodes TenantSettingsPatch from json.
@@ -61353,6 +62080,16 @@ func (s *TenantSettingsPatch) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"notification_emails\"")
+			}
+		case "queue":
+			if err := func() error {
+				s.Queue.Reset()
+				if err := s.Queue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"queue\"")
 			}
 		default:
 			return d.Skip()

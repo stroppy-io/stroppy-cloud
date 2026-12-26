@@ -38,6 +38,7 @@ type Service struct {
 	// The queue (queue.go).
 	pipelines PipelineReadiness
 	log       *xlog.Logger
+	rules     QueueRules
 	nudge     chan struct{}
 	// trees are the live trees the pages watch, read once an interval.
 	trees *sampled[TreeNode]
@@ -336,7 +337,7 @@ func (d demand) need(q provider.Quota, res pipelinespec.Run) (float64, bool) {
 		return float64(subnetCount(res)), true
 	case name == "compute.disks.count":
 		return float64(d.disks), true
-	case name == "compute.instances.count":
+	case name == instanceQuota:
 		return float64(d.machines), true
 	// Every machine with a public address takes a dynamic external one.
 	case name == "vpc.externaladdresses.count":

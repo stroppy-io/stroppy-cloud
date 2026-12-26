@@ -172,6 +172,8 @@
       "artifact_unavailable": "The artifact could not be downloaded. Retry later",
       "at_least_one_event": "Pick at least one event",
       "at_least_one_segment": "Add at least one workload segment",
+      "queue_system_empty": "Name the system of every limit",
+      "queue_system_twice": "{{system}} has two limits, keep one",
       "at_most_20_notification_emails": "At most 20 notification addresses",
       "authentication_required": "Sign in to continue",
       "cancel_run_before_delete": "Cancel the run first, then delete it",

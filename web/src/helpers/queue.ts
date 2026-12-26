@@ -16,6 +16,10 @@ export function queueText(q: RunQueue): string {
         free: quotaAmount(quota, q.free ?? 0),
       })
     }
+    case 'spare_machines':
+      return i18n.t('runs.queue.spare_machines', { need: q.need ?? 0, free: q.free ?? 0 })
+    case 'at_once':
+      return i18n.t('runs.queue.at_once', { system: q.detail ?? '' })
     case 'provider':
     case 'subnets':
       return i18n.t(`runs.queue.${q.waiting_for}`, { detail: q.detail ?? '' })

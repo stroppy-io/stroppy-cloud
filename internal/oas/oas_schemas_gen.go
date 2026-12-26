@@ -4391,6 +4391,8 @@ const (
 	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
 	ErrorReasonPackStartRefused                    ErrorReason = "pack_start_refused"
 	ErrorReasonPackExternalSecretForbidden         ErrorReason = "pack_external_secret_forbidden"
+	ErrorReasonQueueSystemEmpty                    ErrorReason = "queue_system_empty"
+	ErrorReasonQueueSystemTwice                    ErrorReason = "queue_system_twice"
 	ErrorReasonQueryAggregateInvalid               ErrorReason = "query_aggregate_invalid"
 	ErrorReasonQueryAlreadyExists                  ErrorReason = "query_already_exists"
 	ErrorReasonQueryDimensionInvalid               ErrorReason = "query_dimension_invalid"
@@ -4632,6 +4634,8 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackBindingInvalid,
 		ErrorReasonPackStartRefused,
 		ErrorReasonPackExternalSecretForbidden,
+		ErrorReasonQueueSystemEmpty,
+		ErrorReasonQueueSystemTwice,
 		ErrorReasonQueryAggregateInvalid,
 		ErrorReasonQueryAlreadyExists,
 		ErrorReasonQueryDimensionInvalid,
@@ -4968,6 +4972,10 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackStartRefused:
 		return []byte(s), nil
 	case ErrorReasonPackExternalSecretForbidden:
+		return []byte(s), nil
+	case ErrorReasonQueueSystemEmpty:
+		return []byte(s), nil
+	case ErrorReasonQueueSystemTwice:
 		return []byte(s), nil
 	case ErrorReasonQueryAggregateInvalid:
 		return []byte(s), nil
@@ -5543,6 +5551,12 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackExternalSecretForbidden:
 		*s = ErrorReasonPackExternalSecretForbidden
+		return nil
+	case ErrorReasonQueueSystemEmpty:
+		*s = ErrorReasonQueueSystemEmpty
+		return nil
+	case ErrorReasonQueueSystemTwice:
+		*s = ErrorReasonQueueSystemTwice
 		return nil
 	case ErrorReasonQueryAggregateInvalid:
 		*s = ErrorReasonQueryAggregateInvalid
@@ -13919,6 +13933,190 @@ func (o OptQueryRunLogsDirection) Get() (v QueryRunLogsDirection, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryRunLogsDirection) Or(d QueryRunLogsDirection) QueryRunLogsDirection {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueuePauseReason returns new OptQueuePauseReason with value set to v.
+func NewOptQueuePauseReason(v QueuePauseReason) OptQueuePauseReason {
+	return OptQueuePauseReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueuePauseReason is optional QueuePauseReason.
+type OptQueuePauseReason struct {
+	Value QueuePauseReason
+	Set   bool
+}
+
+// IsSet returns true if OptQueuePauseReason was set.
+func (o OptQueuePauseReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueuePauseReason) Reset() {
+	var v QueuePauseReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueuePauseReason) SetTo(v QueuePauseReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueuePauseReason) Get() (v QueuePauseReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueuePauseReason) Or(d QueuePauseReason) QueuePauseReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueueSettingsPatch returns new OptQueueSettingsPatch with value set to v.
+func NewOptQueueSettingsPatch(v QueueSettingsPatch) OptQueueSettingsPatch {
+	return OptQueueSettingsPatch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueueSettingsPatch is optional QueueSettingsPatch.
+type OptQueueSettingsPatch struct {
+	Value QueueSettingsPatch
+	Set   bool
+}
+
+// IsSet returns true if OptQueueSettingsPatch was set.
+func (o OptQueueSettingsPatch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueueSettingsPatch) Reset() {
+	var v QueueSettingsPatch
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueueSettingsPatch) SetTo(v QueueSettingsPatch) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueueSettingsPatch) Get() (v QueueSettingsPatch, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueueSettingsPatch) Or(d QueueSettingsPatch) QueueSettingsPatch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueueSpareMachines returns new OptQueueSpareMachines with value set to v.
+func NewOptQueueSpareMachines(v QueueSpareMachines) OptQueueSpareMachines {
+	return OptQueueSpareMachines{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueueSpareMachines is optional QueueSpareMachines.
+type OptQueueSpareMachines struct {
+	Value QueueSpareMachines
+	Set   bool
+}
+
+// IsSet returns true if OptQueueSpareMachines was set.
+func (o OptQueueSpareMachines) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueueSpareMachines) Reset() {
+	var v QueueSpareMachines
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueueSpareMachines) SetTo(v QueueSpareMachines) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueueSpareMachines) Get() (v QueueSpareMachines, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueueSpareMachines) Or(d QueueSpareMachines) QueueSpareMachines {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueueStopAfterFailures returns new OptQueueStopAfterFailures with value set to v.
+func NewOptQueueStopAfterFailures(v QueueStopAfterFailures) OptQueueStopAfterFailures {
+	return OptQueueStopAfterFailures{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueueStopAfterFailures is optional QueueStopAfterFailures.
+type OptQueueStopAfterFailures struct {
+	Value QueueStopAfterFailures
+	Set   bool
+}
+
+// IsSet returns true if OptQueueStopAfterFailures was set.
+func (o OptQueueStopAfterFailures) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueueStopAfterFailures) Reset() {
+	var v QueueStopAfterFailures
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueueStopAfterFailures) SetTo(v QueueStopAfterFailures) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueueStopAfterFailures) Get() (v QueueStopAfterFailures, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueueStopAfterFailures) Or(d QueueStopAfterFailures) QueueStopAfterFailures {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -26060,6 +26258,190 @@ func (s *QueryRunMetricsRawReq) SetStep(val OptString) {
 	s.Step = val
 }
 
+type QueueAtOnce []QueueAtOnceItem
+
+type QueueAtOnceItem struct {
+	// The system as the runs name it, in any letter case.
+	System string `json:"system"`
+	Runs   int    `json:"runs"`
+}
+
+// GetSystem returns the value of System.
+func (s *QueueAtOnceItem) GetSystem() string {
+	return s.System
+}
+
+// GetRuns returns the value of Runs.
+func (s *QueueAtOnceItem) GetRuns() int {
+	return s.Runs
+}
+
+// SetSystem sets the value of System.
+func (s *QueueAtOnceItem) SetSystem(val string) {
+	s.System = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *QueueAtOnceItem) SetRuns(val int) {
+	s.Runs = val
+}
+
+// User — somebody paused the queue; failures — runs failed in a row (stop_after_failures).
+// Ref: #/components/schemas/QueuePauseReason
+type QueuePauseReason string
+
+const (
+	QueuePauseReasonUser     QueuePauseReason = "user"
+	QueuePauseReasonFailures QueuePauseReason = "failures"
+)
+
+// AllValues returns all QueuePauseReason values.
+func (QueuePauseReason) AllValues() []QueuePauseReason {
+	return []QueuePauseReason{
+		QueuePauseReasonUser,
+		QueuePauseReasonFailures,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s QueuePauseReason) MarshalText() ([]byte, error) {
+	switch s {
+	case QueuePauseReasonUser:
+		return []byte(s), nil
+	case QueuePauseReasonFailures:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *QueuePauseReason) UnmarshalText(data []byte) error {
+	switch QueuePauseReason(data) {
+	case QueuePauseReasonUser:
+		*s = QueuePauseReasonUser
+		return nil
+	case QueuePauseReasonFailures:
+		*s = QueuePauseReasonFailures
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What holds the run queue besides the provider's quotas.
+// Ref: #/components/schemas/QueueSettings
+type QueueSettings struct {
+	// No queued run starts; the ones already started go on.
+	Paused            bool                   `json:"paused"`
+	PauseReason       OptQueuePauseReason    `json:"pause_reason"`
+	SpareMachines     QueueSpareMachines     `json:"spare_machines"`
+	StopAfterFailures QueueStopAfterFailures `json:"stop_after_failures"`
+	AtOnce            QueueAtOnce            `json:"at_once"`
+}
+
+// GetPaused returns the value of Paused.
+func (s *QueueSettings) GetPaused() bool {
+	return s.Paused
+}
+
+// GetPauseReason returns the value of PauseReason.
+func (s *QueueSettings) GetPauseReason() OptQueuePauseReason {
+	return s.PauseReason
+}
+
+// GetSpareMachines returns the value of SpareMachines.
+func (s *QueueSettings) GetSpareMachines() QueueSpareMachines {
+	return s.SpareMachines
+}
+
+// GetStopAfterFailures returns the value of StopAfterFailures.
+func (s *QueueSettings) GetStopAfterFailures() QueueStopAfterFailures {
+	return s.StopAfterFailures
+}
+
+// GetAtOnce returns the value of AtOnce.
+func (s *QueueSettings) GetAtOnce() QueueAtOnce {
+	return s.AtOnce
+}
+
+// SetPaused sets the value of Paused.
+func (s *QueueSettings) SetPaused(val bool) {
+	s.Paused = val
+}
+
+// SetPauseReason sets the value of PauseReason.
+func (s *QueueSettings) SetPauseReason(val OptQueuePauseReason) {
+	s.PauseReason = val
+}
+
+// SetSpareMachines sets the value of SpareMachines.
+func (s *QueueSettings) SetSpareMachines(val QueueSpareMachines) {
+	s.SpareMachines = val
+}
+
+// SetStopAfterFailures sets the value of StopAfterFailures.
+func (s *QueueSettings) SetStopAfterFailures(val QueueStopAfterFailures) {
+	s.StopAfterFailures = val
+}
+
+// SetAtOnce sets the value of AtOnce.
+func (s *QueueSettings) SetAtOnce(val QueueAtOnce) {
+	s.AtOnce = val
+}
+
+// Ref: #/components/schemas/QueueSettingsPatch
+type QueueSettingsPatch struct {
+	Paused            OptBool                   `json:"paused"`
+	SpareMachines     OptQueueSpareMachines     `json:"spare_machines"`
+	StopAfterFailures OptQueueStopAfterFailures `json:"stop_after_failures"`
+	AtOnce            QueueAtOnce               `json:"at_once"`
+}
+
+// GetPaused returns the value of Paused.
+func (s *QueueSettingsPatch) GetPaused() OptBool {
+	return s.Paused
+}
+
+// GetSpareMachines returns the value of SpareMachines.
+func (s *QueueSettingsPatch) GetSpareMachines() OptQueueSpareMachines {
+	return s.SpareMachines
+}
+
+// GetStopAfterFailures returns the value of StopAfterFailures.
+func (s *QueueSettingsPatch) GetStopAfterFailures() OptQueueStopAfterFailures {
+	return s.StopAfterFailures
+}
+
+// GetAtOnce returns the value of AtOnce.
+func (s *QueueSettingsPatch) GetAtOnce() QueueAtOnce {
+	return s.AtOnce
+}
+
+// SetPaused sets the value of Paused.
+func (s *QueueSettingsPatch) SetPaused(val OptBool) {
+	s.Paused = val
+}
+
+// SetSpareMachines sets the value of SpareMachines.
+func (s *QueueSettingsPatch) SetSpareMachines(val OptQueueSpareMachines) {
+	s.SpareMachines = val
+}
+
+// SetStopAfterFailures sets the value of StopAfterFailures.
+func (s *QueueSettingsPatch) SetStopAfterFailures(val OptQueueStopAfterFailures) {
+	s.StopAfterFailures = val
+}
+
+// SetAtOnce sets the value of AtOnce.
+func (s *QueueSettingsPatch) SetAtOnce(val QueueAtOnce) {
+	s.AtOnce = val
+}
+
+type QueueSpareMachines int
+
+type QueueStopAfterFailures int
+
 // A provider quota the quotas pipeline reports (Yandex Cloud Quota Manager ids, AWS Service Quotas
 // names).
 // Ref: #/components/schemas/QuotaName
@@ -29890,18 +30272,25 @@ func (s *RunTriggerRef) SetParentRunID(val OptUUID) {
 // provider quota has no room; quota_unknown — the quotas could not be read; provider — the
 // provider profile is not ready; suspended — a platform admin suspended the tenant; subnets —
 // the provider profile's address pool has no free block for the run's subnets (detail is the pool);
-// stand_leased — a bound stand is in use.
+// stand_leased — a bound stand is in use; paused — the queue is paused; failures — the queue
+// paused itself after runs failed in a row; spare_machines — the run would take the machines the
+// queue leaves free (need, free); at_once — as many runs of the system (detail) go as the queue
+// lets at the same time.
 // Ref: #/components/schemas/RunWaitReason
 type RunWaitReason string
 
 const (
-	RunWaitReasonPipelines    RunWaitReason = "pipelines"
-	RunWaitReasonQuota        RunWaitReason = "quota"
-	RunWaitReasonQuotaUnknown RunWaitReason = "quota_unknown"
-	RunWaitReasonProvider     RunWaitReason = "provider"
-	RunWaitReasonSuspended    RunWaitReason = "suspended"
-	RunWaitReasonSubnets      RunWaitReason = "subnets"
-	RunWaitReasonStandLeased  RunWaitReason = "stand_leased"
+	RunWaitReasonPipelines     RunWaitReason = "pipelines"
+	RunWaitReasonQuota         RunWaitReason = "quota"
+	RunWaitReasonQuotaUnknown  RunWaitReason = "quota_unknown"
+	RunWaitReasonProvider      RunWaitReason = "provider"
+	RunWaitReasonSuspended     RunWaitReason = "suspended"
+	RunWaitReasonSubnets       RunWaitReason = "subnets"
+	RunWaitReasonStandLeased   RunWaitReason = "stand_leased"
+	RunWaitReasonPaused        RunWaitReason = "paused"
+	RunWaitReasonFailures      RunWaitReason = "failures"
+	RunWaitReasonSpareMachines RunWaitReason = "spare_machines"
+	RunWaitReasonAtOnce        RunWaitReason = "at_once"
 )
 
 // AllValues returns all RunWaitReason values.
@@ -29914,6 +30303,10 @@ func (RunWaitReason) AllValues() []RunWaitReason {
 		RunWaitReasonSuspended,
 		RunWaitReasonSubnets,
 		RunWaitReasonStandLeased,
+		RunWaitReasonPaused,
+		RunWaitReasonFailures,
+		RunWaitReasonSpareMachines,
+		RunWaitReasonAtOnce,
 	}
 }
 
@@ -29933,6 +30326,14 @@ func (s RunWaitReason) MarshalText() ([]byte, error) {
 	case RunWaitReasonSubnets:
 		return []byte(s), nil
 	case RunWaitReasonStandLeased:
+		return []byte(s), nil
+	case RunWaitReasonPaused:
+		return []byte(s), nil
+	case RunWaitReasonFailures:
+		return []byte(s), nil
+	case RunWaitReasonSpareMachines:
+		return []byte(s), nil
+	case RunWaitReasonAtOnce:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -29962,6 +30363,18 @@ func (s *RunWaitReason) UnmarshalText(data []byte) error {
 		return nil
 	case RunWaitReasonStandLeased:
 		*s = RunWaitReasonStandLeased
+		return nil
+	case RunWaitReasonPaused:
+		*s = RunWaitReasonPaused
+		return nil
+	case RunWaitReasonFailures:
+		*s = RunWaitReasonFailures
+		return nil
+	case RunWaitReasonSpareMachines:
+		*s = RunWaitReasonSpareMachines
+		return nil
+	case RunWaitReasonAtOnce:
+		*s = RunWaitReasonAtOnce
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -33113,8 +33526,9 @@ type TenantSettings struct {
 	RunRetentionDays int         `json:"run_retention_days"`
 	DefaultRating    RatingFlags `json:"default_rating"`
 	// Go duration, e.g. 0s, 2h.
-	DefaultKeep        string   `json:"default_keep"`
-	NotificationEmails []string `json:"notification_emails"`
+	DefaultKeep        string        `json:"default_keep"`
+	NotificationEmails []string      `json:"notification_emails"`
+	Queue              QueueSettings `json:"queue"`
 }
 
 // GetRunRetentionDays returns the value of RunRetentionDays.
@@ -33137,6 +33551,11 @@ func (s *TenantSettings) GetNotificationEmails() []string {
 	return s.NotificationEmails
 }
 
+// GetQueue returns the value of Queue.
+func (s *TenantSettings) GetQueue() QueueSettings {
+	return s.Queue
+}
+
 // SetRunRetentionDays sets the value of RunRetentionDays.
 func (s *TenantSettings) SetRunRetentionDays(val int) {
 	s.RunRetentionDays = val
@@ -33157,12 +33576,18 @@ func (s *TenantSettings) SetNotificationEmails(val []string) {
 	s.NotificationEmails = val
 }
 
+// SetQueue sets the value of Queue.
+func (s *TenantSettings) SetQueue(val QueueSettings) {
+	s.Queue = val
+}
+
 // Ref: #/components/schemas/TenantSettingsPatch
 type TenantSettingsPatch struct {
-	RunRetentionDays   OptInt         `json:"run_retention_days"`
-	DefaultRating      OptRatingFlags `json:"default_rating"`
-	DefaultKeep        OptString      `json:"default_keep"`
-	NotificationEmails []string       `json:"notification_emails"`
+	RunRetentionDays   OptInt                `json:"run_retention_days"`
+	DefaultRating      OptRatingFlags        `json:"default_rating"`
+	DefaultKeep        OptString             `json:"default_keep"`
+	NotificationEmails []string              `json:"notification_emails"`
+	Queue              OptQueueSettingsPatch `json:"queue"`
 }
 
 // GetRunRetentionDays returns the value of RunRetentionDays.
@@ -33185,6 +33610,11 @@ func (s *TenantSettingsPatch) GetNotificationEmails() []string {
 	return s.NotificationEmails
 }
 
+// GetQueue returns the value of Queue.
+func (s *TenantSettingsPatch) GetQueue() OptQueueSettingsPatch {
+	return s.Queue
+}
+
 // SetRunRetentionDays sets the value of RunRetentionDays.
 func (s *TenantSettingsPatch) SetRunRetentionDays(val OptInt) {
 	s.RunRetentionDays = val
@@ -33203,6 +33633,11 @@ func (s *TenantSettingsPatch) SetDefaultKeep(val OptString) {
 // SetNotificationEmails sets the value of NotificationEmails.
 func (s *TenantSettingsPatch) SetNotificationEmails(val []string) {
 	s.NotificationEmails = val
+}
+
+// SetQueue sets the value of Queue.
+func (s *TenantSettingsPatch) SetQueue(val OptQueueSettingsPatch) {
+	s.Queue = val
 }
 
 type TenantStatus string

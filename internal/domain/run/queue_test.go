@@ -16,10 +16,18 @@ type queueRepo struct {
 	Repository
 	starting []Starting
 	network  []NetworkRun
+	going    [][]string
+	failed   int
 }
 
 func (r queueRepo) NetworkRuns(context.Context, uuid.UUID, uuid.UUID, time.Time) ([]NetworkRun, error) {
 	return r.network, nil
+}
+
+func (r queueRepo) GoingSystems(context.Context, uuid.UUID) ([][]string, error) { return r.going, nil }
+
+func (r queueRepo) FailedAmongLast(context.Context, uuid.UUID, time.Time, int) (int, error) {
+	return r.failed, nil
 }
 
 func (r queueRepo) Starting(context.Context, uuid.UUID) ([]Starting, error) { return r.starting, nil }

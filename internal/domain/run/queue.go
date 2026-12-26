@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
 	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -22,6 +23,8 @@ import (
 // on Yandex, free blocks of the profile's address pool for its subnets (the
 // queue allocates them at admission and stores them in the run's spec).
 // A run that does not fit waits; the ones behind it that fit go first.
+// The tenant may hold its queue with rules of its own (queue_rules.go): a
+// pause, machines left free, runs of a system at the same time.
 // Runs a schedule launched come before the rest (prioritize), and while one
 // waits its machines stay reserved in its profile, so a manual run behind
 // it starts only in the room left (scheduledReservation).
@@ -29,8 +32,8 @@ import (
 // quota's whole limit) is refused at launch.
 
 // WithQueue gives the queue what it checks besides quotas.
-func (s *Service) WithQueue(pipelines PipelineReadiness, log *xlog.Logger) {
-	s.pipelines, s.log = pipelines, log
+func (s *Service) WithQueue(pipelines PipelineReadiness, rules QueueRules, log *xlog.Logger) {
+	s.pipelines, s.rules, s.log = pipelines, rules, log
 }
 
 // Nudge asks the queue loop for a pass now (a run finished, a tenant got
@@ -121,7 +124,12 @@ func (s *Service) admitTenant(ctx context.Context, tenantID uuid.UUID, queued []
 
 		prioritize(queued)
 
-		choice, err := s.decideWithImage(ctx, tenantID, queued, quotas, image)
+		rules, err := s.readRules(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+
+		choice, err := s.decideWithImage(ctx, tenantID, queued, quotas, image, &rules)
 		if err != nil {
 			return err
 		}
@@ -211,11 +219,12 @@ type decision struct {
 //
 //nolint:funlen,gocognit // one ordered checklist
 func (s *Service) decide(ctx context.Context, tenantID uuid.UUID, queued []Run, quotas map[uuid.UUID]quotaRead) (decision, error) {
-	return s.decideWithImage(ctx, tenantID, queued, quotas, "")
+	return s.decideWithImage(ctx, tenantID, queued, quotas, "", &settings.Queue{})
 }
 
 func (s *Service) decideWithImage(
 	ctx context.Context, tenantID uuid.UUID, queued []Run, quotas map[uuid.UUID]quotaRead, image string,
+	rules *settings.Queue,
 ) (decision, error) {
 	decisionOut := decision{
 		admit: make([]bool, len(queued)), waits: make([]Queue, len(queued)), specs: make([]json.RawMessage, len(queued)),
@@ -228,6 +237,10 @@ func (s *Service) decideWithImage(
 	wait, err := s.queueWait(ctx, tenantID, queued[0].GrapheneNamespace)
 	if err != nil {
 		return decisionOut, err
+	}
+
+	if wait.WaitingFor == "" {
+		wait = pauseWait(rules.Pause)
 	}
 
 	if wait.WaitingFor != "" {
@@ -255,9 +268,15 @@ func (s *Service) decideWithImage(
 		}
 	}
 
+	systems, err := s.repo.GoingSystems(ctx, tenantID)
+	if err != nil {
+		return decisionOut, err
+	}
+
 	room := queueRoom{
 		pools: map[uuid.UUID]*subnetPool{},
 		held:  held, quotas: quotas,
+		going: newGoing(rules.AtOnce, systems), spare: rules.SpareMachines,
 	}
 
 	for i := range queued {
@@ -308,6 +327,9 @@ type queueRoom struct {
 	pools  map[uuid.UUID]*subnetPool
 	held   map[uuid.UUID][]pipelinespec.Run
 	quotas map[uuid.UUID]quotaRead
+	going  *going
+	// spare is how many machines of the quota stay free.
+	spare int
 }
 
 func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReason) {
@@ -333,6 +355,11 @@ func (s *Service) decideOne(
 	isPack := row.Snapshot.Pack != nil
 	if isPack && !packReady {
 		return Queue{WaitingFor: WaitPipelines}, nil, nil
+	}
+
+	systems := systemsOf(row)
+	if wait := room.going.wait(systems); wait.WaitingFor != "" {
+		return wait, nil, nil
 	}
 
 	demand, err := admissionSpec(row)
@@ -369,6 +396,8 @@ func (s *Service) decideOne(
 		room.held[profileID] = append(room.held[profileID], demand)
 	}
 
+	room.going.add(systems)
+
 	return Queue{}, rewritten, nil
 }
 
@@ -395,7 +424,7 @@ func (room *queueRoom) quotaWait(profileID uuid.UUID, demand *pipelinespec.Run) 
 		}
 	}
 
-	return Queue{}
+	return spareWait(read.quotas, room.held[profileID], demand, room.spare)
 }
 
 func (s *Service) trialSubnet(
@@ -461,8 +490,9 @@ func scheduledReservation(r Run, admitted bool, waiting WaitReason) (pipelinespe
 		return pipelinespec.Run{}, false
 	}
 	switch waiting {
-	case WaitQuota, WaitSubnets:
-	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitStandLeased:
+	case WaitQuota, WaitSubnets, WaitSpareMachines:
+	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitStandLeased,
+		WaitPaused, WaitFailures, WaitAtOnce:
 		// Nothing of the tenant starts on these, so there is nothing to keep.
 		return pipelinespec.Run{}, false
 	default:

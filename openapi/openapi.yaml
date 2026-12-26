@@ -5460,6 +5460,8 @@ components:
       - pack_binding_invalid
       - pack_start_refused
       - pack_external_secret_forbidden
+      - queue_system_empty
+      - queue_system_twice
       - query_aggregate_invalid
       - query_already_exists
       - query_dimension_invalid
@@ -6148,6 +6150,7 @@ components:
       - run_retention_days
       - default_rating
       - default_keep
+      - queue
       properties:
         run_retention_days:
           type: integer
@@ -6164,6 +6167,76 @@ components:
             type: string
             format: email
           maxItems: 16
+        queue:
+          $ref: '#/components/schemas/QueueSettings'
+    QueueSettings:
+      type: object
+      description: What holds the run queue besides the provider's quotas.
+      required:
+      - paused
+      - spare_machines
+      - stop_after_failures
+      - at_once
+      properties:
+        paused:
+          type: boolean
+          description: No queued run starts; the ones already started go on.
+        pause_reason:
+          $ref: '#/components/schemas/QueuePauseReason'
+        spare_machines:
+          $ref: '#/components/schemas/QueueSpareMachines'
+        stop_after_failures:
+          $ref: '#/components/schemas/QueueStopAfterFailures'
+        at_once:
+          $ref: '#/components/schemas/QueueAtOnce'
+    QueueSettingsPatch:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        spare_machines:
+          $ref: '#/components/schemas/QueueSpareMachines'
+        stop_after_failures:
+          $ref: '#/components/schemas/QueueStopAfterFailures'
+        at_once:
+          $ref: '#/components/schemas/QueueAtOnce'
+    QueuePauseReason:
+      type: string
+      enum:
+      - user
+      - failures
+      description: user — somebody paused the queue; failures — runs failed in a row (stop_after_failures).
+    QueueSpareMachines:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: How many machines of the provider's instance quota the queue leaves free.
+    QueueStopAfterFailures:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: The queue pauses itself once this many runs in a row have failed; 0 — never.
+    QueueAtOnce:
+      type: array
+      maxItems: 50
+      description: How many runs of a system under test go at the same time; a system not named has no
+        limit.
+      items:
+        type: object
+        required:
+        - system
+        - runs
+        properties:
+          system:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: The system as the runs name it, in any letter case.
+            example: YDB
+          runs:
+            type: integer
+            minimum: 1
+            maximum: 1000
     TenantSettingsPatch:
       type: object
       properties:
@@ -6180,6 +6253,8 @@ components:
             type: string
             format: email
           maxItems: 16
+        queue:
+          $ref: '#/components/schemas/QueueSettingsPatch'
     RatingFlags:
       type: object
       properties:
@@ -8238,11 +8313,17 @@ components:
       - suspended
       - subnets
       - stand_leased
+      - paused
+      - failures
+      - spare_machines
+      - at_once
       description: pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota
         — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider
         profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider
         profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased
-        — a bound stand is in use.
+        — a bound stand is in use; paused — the queue is paused; failures — the queue paused itself after
+        runs failed in a row; spare_machines — the run would take the machines the queue leaves free (need,
+        free); at_once — as many runs of the system (detail) go as the queue lets at the same time.
     RunSnapshot:
       type: object
       description: Definition frozen at launch.

@@ -5,6 +5,7 @@
     "members": "Members",
     "providers": "Providers",
     "quotas": "Quotas",
+    "queue": "Queue",
     "webhooks": "Webhooks",
     "tokens": "Tokens",
     "audit": "Audit"
@@ -376,5 +377,31 @@
     "expiresIn": "expires {{time}}",
     "expiredAgo": "expired {{time}}",
     "noExpiry": "never expires"
+  },
+  "queue": {
+    "goingTitle": "Queued runs start by themselves",
+    "goingBody": "A run starts when the provider's quotas have room for it.",
+    "pausedBody": "Queued runs wait and keep their places. Runs that have started go on.",
+    "pause": "Pause the queue",
+    "resume": "Resume the queue",
+    "pausedNow": "The queue is paused",
+    "resumedNow": "The queue goes on",
+    "reason": {
+      "user": "The queue is paused",
+      "failures": "The queue stopped: runs failed in a row"
+    },
+    "spare_machines": "Machines to leave free",
+    "spare_machines_hint": "The queue never takes this many machines of the provider's instance quota, so other systems in the same cloud have room to grow.",
+    "stop_after_failures": "Stop after failures in a row",
+    "stop_after_failures_hint": "The queue pauses once this many runs in a row have failed. 0 means never.",
+    "atOnce": "Runs at the same time",
+    "atOnceHint": "Limits for a single database, under the name the run list shows. The rest of the queue goes past the runs that wait here.",
+    "system": "Database",
+    "systemEmpty": "Name the database",
+    "runs": "Runs at the same time",
+    "runsUnit": "at once",
+    "addLimit": "Add a limit",
+    "removeLimit": "Remove the limit",
+    "range": "A whole number from {{min}} to {{max}}"
   }
 }

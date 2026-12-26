@@ -88,13 +88,18 @@ type AuditLog struct {
 }
 
 type TenantSettings struct {
-	TenantID           uuid.UUID
-	RunRetentionDays   int32
-	RatingTenant       bool
-	RatingGlobal       bool
-	DefaultKeep        string
-	NotificationEmails json.RawMessage
-	UpdatedAt          time.Time
+	TenantID               uuid.UUID
+	RunRetentionDays       int32
+	RatingTenant           bool
+	RatingGlobal           bool
+	DefaultKeep            string
+	NotificationEmails     json.RawMessage
+	UpdatedAt              time.Time
+	QueuePause             string
+	QueueSpareMachines     int32
+	QueueStopAfterFailures int32
+	QueueAtOnce            json.RawMessage
+	QueueCountsFrom        time.Time
 }
 
 type ProviderProfiles struct {

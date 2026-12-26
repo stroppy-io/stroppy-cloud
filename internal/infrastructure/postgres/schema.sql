@@ -110,7 +110,10 @@ CREATE TABLE audit_log (
 );
 CREATE INDEX audit_log_tenant_idx ON audit_log (tenant_id, id DESC);
 
--- tenant_settings: defaults of a tenant (one row, created lazily).
+-- tenant_settings: defaults of a tenant (one row, created lazily) and what
+-- holds its run queue besides the quotas: queue_pause is why it is paused
+-- ('' = it is not), queue_at_once is runs at the same time by system, and
+-- failures in a row are counted from queue_counts_from.
 CREATE TABLE tenant_settings (
     tenant_id           uuid        PRIMARY KEY REFERENCES tenants (id) ON DELETE CASCADE,
     run_retention_days  int         NOT NULL DEFAULT 90,
@@ -118,7 +121,12 @@ CREATE TABLE tenant_settings (
     rating_global       boolean     NOT NULL DEFAULT false,
     default_keep        text        NOT NULL DEFAULT '0s',
     notification_emails jsonb       NOT NULL DEFAULT '[]'::jsonb,
-    updated_at          timestamptz NOT NULL DEFAULT now()
+    updated_at          timestamptz NOT NULL DEFAULT now(),
+    queue_pause         text        NOT NULL DEFAULT '' CHECK (queue_pause IN ('', 'user', 'failures')),
+    queue_spare_machines int        NOT NULL DEFAULT 0,
+    queue_stop_after_failures int   NOT NULL DEFAULT 0,
+    queue_at_once       jsonb       NOT NULL DEFAULT '[]'::jsonb,
+    queue_counts_from   timestamptz NOT NULL DEFAULT now()
 );
 
 -- provider_profiles: a named cloud account of the tenant. settings is the

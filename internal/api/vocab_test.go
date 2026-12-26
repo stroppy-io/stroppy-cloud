@@ -15,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/leaks"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
@@ -51,6 +52,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"LeakReason", strs(leaks.Reasons()), values(oas.LeakReason("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},
+		{"QueuePauseReason", strs(settings.PauseReasons()), values(oas.QueuePauseReason("").AllValues())},
 		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},
 		{"ConnectivityOutcome", run.ConnectivityOutcomes, values(oas.ConnectivityOutcome("").AllValues())},
 		{"AuditAction", audit.Actions, values(oas.AuditAction("").AllValues())},

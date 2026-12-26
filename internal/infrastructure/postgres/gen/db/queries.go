@@ -3515,6 +3515,60 @@ func (q *Queries) StartingRuns(ctx context.Context, tenantID uuid.UUID) ([]Start
 	return items, nil
 }
 
+const goingSystemsSQL = `-- What every started and unfinished run of the tenant has under test.
+SELECT coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system FROM runs
+WHERE tenant_id = $1 AND deleted_at IS NULL AND admitted_at IS NOT NULL
+  AND status IN ('pending', 'running', 'cancelling');`
+
+type GoingSystemsRow struct {
+	System json.RawMessage
+}
+
+func (q *Queries) GoingSystems(ctx context.Context, tenantID uuid.UUID) ([]GoingSystemsRow, error) {
+	rows, err := q.db.Query(ctx, goingSystemsSQL, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GoingSystemsRow
+	for rows.Next() {
+		var i GoingSystemsRow
+		if err := rows.Scan(&i.System); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const failedAmongLastSQL = `-- How many of the tenant's last runs that ended after a moment failed.
+SELECT count(*) FILTER (WHERE status = 'failed') AS failed FROM (
+    SELECT status FROM runs
+    WHERE tenant_id = $1 AND deleted_at IS NULL AND status IN ('completed', 'failed') AND finished_at > $2::timestamptz
+    ORDER BY finished_at DESC
+    LIMIT $3::bigint
+) ended;`
+
+type FailedAmongLastParams struct {
+	TenantID uuid.UUID
+	Since    *time.Time
+	Last     int64
+}
+
+type FailedAmongLastRow struct {
+	Failed int64
+}
+
+func (q *Queries) FailedAmongLast(ctx context.Context, arg FailedAmongLastParams) (FailedAmongLastRow, error) {
+	row := q.db.QueryRow(ctx, failedAmongLastSQL, arg.TenantID, arg.Since, arg.Last)
+	var i FailedAmongLastRow
+	err := row.Scan(&i.Failed)
+	return i, err
+}
+
 const profileNetworkRunsSQL = `-- Admitted runs of a provider profile whose subnets may still exist in its
 -- network: unfinished, kept as a stand, or finished (or kept until) after
 -- @since — Graphene's cleanup deletes a subnet only after the run ends.
@@ -3712,58 +3766,82 @@ func (q *Queries) ScheduleHistory(ctx context.Context, arg ScheduleHistoryParams
 
 const ensureSettingsSQL = `INSERT INTO tenant_settings (tenant_id) VALUES ($1)
 ON CONFLICT (tenant_id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id
-RETURNING tenant_id, run_retention_days, rating_tenant, rating_global, default_keep, notification_emails, updated_at;`
+RETURNING tenant_id, run_retention_days, rating_tenant, rating_global, default_keep, notification_emails, updated_at,
+    queue_pause, queue_spare_machines, queue_stop_after_failures, queue_at_once, queue_counts_from;`
 
 type EnsureSettingsRow struct {
-	TenantID           uuid.UUID
-	RunRetentionDays   int32
-	RatingTenant       bool
-	RatingGlobal       bool
-	DefaultKeep        string
-	NotificationEmails json.RawMessage
-	UpdatedAt          time.Time
+	TenantID               uuid.UUID
+	RunRetentionDays       int32
+	RatingTenant           bool
+	RatingGlobal           bool
+	DefaultKeep            string
+	NotificationEmails     json.RawMessage
+	UpdatedAt              time.Time
+	QueuePause             string
+	QueueSpareMachines     int32
+	QueueStopAfterFailures int32
+	QueueAtOnce            json.RawMessage
+	QueueCountsFrom        time.Time
 }
 
 func (q *Queries) EnsureSettings(ctx context.Context, tenantID uuid.UUID) (EnsureSettingsRow, error) {
 	row := q.db.QueryRow(ctx, ensureSettingsSQL, tenantID)
 	var i EnsureSettingsRow
-	err := row.Scan(&i.TenantID, &i.RunRetentionDays, &i.RatingTenant, &i.RatingGlobal, &i.DefaultKeep, &i.NotificationEmails, &i.UpdatedAt)
+	err := row.Scan(&i.TenantID, &i.RunRetentionDays, &i.RatingTenant, &i.RatingGlobal, &i.DefaultKeep, &i.NotificationEmails, &i.UpdatedAt, &i.QueuePause, &i.QueueSpareMachines, &i.QueueStopAfterFailures, &i.QueueAtOnce, &i.QueueCountsFrom)
 	return i, err
 }
 
 const updateSettingsSQL = `UPDATE tenant_settings
-SET run_retention_days  = COALESCE($1::int, run_retention_days),
+SET run_retention_days  = COALESCE($1::bigint, run_retention_days),
     rating_tenant       = COALESCE($2::boolean, rating_tenant),
     rating_global       = COALESCE($3::boolean, rating_global),
     default_keep        = COALESCE($4::text, default_keep),
     notification_emails = COALESCE($5::jsonb, notification_emails),
+    queue_pause         = COALESCE($6::text, queue_pause),
+    queue_spare_machines = COALESCE($7::bigint, queue_spare_machines),
+    queue_stop_after_failures = COALESCE($8::bigint, queue_stop_after_failures),
+    queue_at_once       = COALESCE($9::jsonb, queue_at_once),
+    queue_counts_from   = CASE
+        WHEN COALESCE($6::text, queue_pause) <> queue_pause
+          OR COALESCE($8::bigint, queue_stop_after_failures) <> queue_stop_after_failures
+        THEN now() ELSE queue_counts_from END,
     updated_at          = now()
-WHERE tenant_id = $6
-RETURNING tenant_id, run_retention_days, rating_tenant, rating_global, default_keep, notification_emails, updated_at;`
+WHERE tenant_id = $10
+RETURNING tenant_id, run_retention_days, rating_tenant, rating_global, default_keep, notification_emails, updated_at,
+    queue_pause, queue_spare_machines, queue_stop_after_failures, queue_at_once, queue_counts_from;`
 
 type UpdateSettingsParams struct {
-	RunRetentionDays   *int32
-	RatingTenant       *bool
-	RatingGlobal       *bool
-	DefaultKeep        *string
-	NotificationEmails json.RawMessage
-	TenantID           uuid.UUID
+	RunRetentionDays       *int64
+	RatingTenant           *bool
+	RatingGlobal           *bool
+	DefaultKeep            *string
+	NotificationEmails     json.RawMessage
+	QueuePause             *string
+	QueueSpareMachines     *int64
+	QueueStopAfterFailures *int64
+	QueueAtOnce            json.RawMessage
+	TenantID               uuid.UUID
 }
 
 type UpdateSettingsRow struct {
-	TenantID           uuid.UUID
-	RunRetentionDays   int32
-	RatingTenant       bool
-	RatingGlobal       bool
-	DefaultKeep        string
-	NotificationEmails json.RawMessage
-	UpdatedAt          time.Time
+	TenantID               uuid.UUID
+	RunRetentionDays       int32
+	RatingTenant           bool
+	RatingGlobal           bool
+	DefaultKeep            string
+	NotificationEmails     json.RawMessage
+	UpdatedAt              time.Time
+	QueuePause             string
+	QueueSpareMachines     int32
+	QueueStopAfterFailures int32
+	QueueAtOnce            json.RawMessage
+	QueueCountsFrom        time.Time
 }
 
 func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) (UpdateSettingsRow, error) {
-	row := q.db.QueryRow(ctx, updateSettingsSQL, arg.RunRetentionDays, arg.RatingTenant, arg.RatingGlobal, arg.DefaultKeep, arg.NotificationEmails, arg.TenantID)
+	row := q.db.QueryRow(ctx, updateSettingsSQL, arg.RunRetentionDays, arg.RatingTenant, arg.RatingGlobal, arg.DefaultKeep, arg.NotificationEmails, arg.QueuePause, arg.QueueSpareMachines, arg.QueueStopAfterFailures, arg.QueueAtOnce, arg.TenantID)
 	var i UpdateSettingsRow
-	err := row.Scan(&i.TenantID, &i.RunRetentionDays, &i.RatingTenant, &i.RatingGlobal, &i.DefaultKeep, &i.NotificationEmails, &i.UpdatedAt)
+	err := row.Scan(&i.TenantID, &i.RunRetentionDays, &i.RatingTenant, &i.RatingGlobal, &i.DefaultKeep, &i.NotificationEmails, &i.UpdatedAt, &i.QueuePause, &i.QueueSpareMachines, &i.QueueStopAfterFailures, &i.QueueAtOnce, &i.QueueCountsFrom)
 	return i, err
 }
 

@@ -1279,6 +1279,17 @@ back. The projection stores `spec.PackResult` unchanged, even
 when it is partial after a failure. `GET /runs/{id}` and the run list
 identify package runs by `pack.test` and `pack.closure_sha256`.
 
+**Queue rules.** The tenant holds its queue with rules of its own, all off
+by default (`queue` in `/api/v1/t/{slug}/settings`, Settings → Queue): a pause;
+`spare_machines` of the provider's instance quota that the queue never takes;
+`at_once`, how many runs of a system go at the same time (its name as the
+test's `system` gives it, any letter case; every started and unfinished run
+counts); `stop_after_failures`, after which many failed runs in a row the
+queue pauses itself. Canceled runs do not count, and a resumed queue counts
+anew. The rules only delay a start: a started run is never touched, a
+launch is accepted while the queue is paused, and a waiting run says
+which rule holds it (`queue.waiting_for`).
+
 **Deleting a run.** `DELETE /api/v1/t/{slug}/runs/{id}` takes a run that
 is over; one still going is refused, it has to be canceled first. The run
 leaves the console at once. Its cloud resources are taken down by Graphene

@@ -1,5 +1,6 @@
-// Package settings is the tenant's defaults. The tenant has no ceilings of
-// its own: what a run may take is bounded by the cloud's quotas alone.
+// Package settings is the tenant's defaults and the rules of its run queue.
+// What one run may take is bounded by the cloud's quotas alone; the rules
+// only decide when a queued run starts.
 package settings
 
 import (
@@ -21,6 +22,7 @@ type Settings struct {
 	RatingGlobal       bool
 	DefaultKeep        time.Duration
 	NotificationEmails []string
+	Queue              Queue
 	UpdatedAt          time.Time
 }
 
@@ -31,6 +33,7 @@ type Patch struct {
 	RatingGlobal       *bool
 	DefaultKeep        *time.Duration
 	NotificationEmails []string
+	Queue              QueuePatch
 }
 
 // Repository is the storage port.
@@ -48,10 +51,14 @@ type Access interface {
 type Service struct {
 	repo   Repository
 	access Access
+	// changed hears of every saved change: the queue looks at its rules anew.
+	changed func()
 }
 
 // NewService builds the service.
-func NewService(repo Repository, access Access) *Service { return &Service{repo: repo, access: access} }
+func NewService(repo Repository, access Access, changed func()) *Service {
+	return &Service{repo: repo, access: access, changed: changed}
+}
 
 // Get returns the settings (any member).
 func (s *Service) Get(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (Settings, error) {
@@ -91,9 +98,20 @@ func (s *Service) Update(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 		p.NotificationEmails = clean
 	}
 
+	if err := p.Queue.check(); err != nil {
+		return Settings{}, err
+	}
+
 	if _, err := s.repo.Ensure(ctx, tenantID); err != nil {
 		return Settings{}, err
 	}
 
-	return s.repo.Update(ctx, tenantID, p)
+	saved, err := s.repo.Update(ctx, tenantID, p)
+	if err != nil {
+		return Settings{}, err
+	}
+
+	s.changed()
+
+	return saved, nil
 }

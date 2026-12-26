@@ -11,7 +11,9 @@ import { noContent, notFound, problem, route } from '../router'
 import { store as globalStore } from '../store'
 import { iso, paginate, parseListQuery, uuid } from '../util'
 
-type SettingsPatch = Partial<TenantSettings>
+type SettingsPatch = Omit<Partial<TenantSettings>, 'queue'> & {
+  queue?: Partial<TenantSettings['queue']>
+}
 type ProviderCreate = {
   name: string
   kind: ProviderProfile['kind']
@@ -84,6 +86,10 @@ route('PATCH', '/api/v1/t/:slug/settings', ({ store, params, body }) => {
     t.settings.default_keep = b.default_keep
   }
   if (b.notification_emails !== undefined) t.settings.notification_emails = b.notification_emails
+  if (b.queue) {
+    const queue = { ...t.settings.queue, ...b.queue }
+    t.settings.queue = { ...queue, pause_reason: queue.paused ? 'user' : undefined }
+  }
   store.audit(
     params.slug,
     'tenant.update',

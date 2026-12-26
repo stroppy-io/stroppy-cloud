@@ -71,6 +71,7 @@ import { Route as TSlugSettingsIndexRouteImport } from './routes/t/$slug/setting
 import { Route as TSlugSettingsAuditRouteImport } from './routes/t/$slug/settings/audit'
 import { Route as TSlugSettingsMembersRouteImport } from './routes/t/$slug/settings/members'
 import { Route as TSlugSettingsProvidersRouteImport } from './routes/t/$slug/settings/providers'
+import { Route as TSlugSettingsQueueRouteImport } from './routes/t/$slug/settings/queue'
 import { Route as TSlugSettingsQuotasRouteImport } from './routes/t/$slug/settings/quotas'
 import { Route as TSlugSettingsTokensRouteImport } from './routes/t/$slug/settings/tokens'
 import { Route as TSlugSettingsWebhooksRouteImport } from './routes/t/$slug/settings/webhooks'
@@ -400,6 +401,11 @@ const TSlugSettingsProvidersRoute = TSlugSettingsProvidersRouteImport.update({
   path: '/providers',
   getParentRoute: () => TSlugSettingsRouteRoute,
 } as any)
+const TSlugSettingsQueueRoute = TSlugSettingsQueueRouteImport.update({
+  id: '/queue',
+  path: '/queue',
+  getParentRoute: () => TSlugSettingsRouteRoute,
+} as any)
 const TSlugSettingsQuotasRoute = TSlugSettingsQuotasRouteImport.update({
   id: '/quotas',
   path: '/quotas',
@@ -548,6 +554,7 @@ export interface FileRoutesByFullPath {
   '/t/$slug/settings/audit': typeof TSlugSettingsAuditRoute
   '/t/$slug/settings/members': typeof TSlugSettingsMembersRoute
   '/t/$slug/settings/providers': typeof TSlugSettingsProvidersRoute
+  '/t/$slug/settings/queue': typeof TSlugSettingsQueueRoute
   '/t/$slug/settings/quotas': typeof TSlugSettingsQuotasRoute
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
@@ -617,6 +624,7 @@ export interface FileRoutesByTo {
   '/t/$slug/settings/audit': typeof TSlugSettingsAuditRoute
   '/t/$slug/settings/members': typeof TSlugSettingsMembersRoute
   '/t/$slug/settings/providers': typeof TSlugSettingsProvidersRoute
+  '/t/$slug/settings/queue': typeof TSlugSettingsQueueRoute
   '/t/$slug/settings/quotas': typeof TSlugSettingsQuotasRoute
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
@@ -700,6 +708,7 @@ export interface FileRoutesById {
   '/t/$slug/settings/audit': typeof TSlugSettingsAuditRoute
   '/t/$slug/settings/members': typeof TSlugSettingsMembersRoute
   '/t/$slug/settings/providers': typeof TSlugSettingsProvidersRoute
+  '/t/$slug/settings/queue': typeof TSlugSettingsQueueRoute
   '/t/$slug/settings/quotas': typeof TSlugSettingsQuotasRoute
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
@@ -784,6 +793,7 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/audit'
     | '/t/$slug/settings/members'
     | '/t/$slug/settings/providers'
+    | '/t/$slug/settings/queue'
     | '/t/$slug/settings/quotas'
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
@@ -853,6 +863,7 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/audit'
     | '/t/$slug/settings/members'
     | '/t/$slug/settings/providers'
+    | '/t/$slug/settings/queue'
     | '/t/$slug/settings/quotas'
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
@@ -935,6 +946,7 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/audit'
     | '/t/$slug/settings/members'
     | '/t/$slug/settings/providers'
+    | '/t/$slug/settings/queue'
     | '/t/$slug/settings/quotas'
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
@@ -1420,6 +1432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TSlugSettingsProvidersRouteImport
       parentRoute: typeof TSlugSettingsRouteRoute
     }
+    '/t/$slug/settings/queue': {
+      id: '/t/$slug/settings/queue'
+      path: '/queue'
+      fullPath: '/t/$slug/settings/queue'
+      preLoaderRoute: typeof TSlugSettingsQueueRouteImport
+      parentRoute: typeof TSlugSettingsRouteRoute
+    }
     '/t/$slug/settings/quotas': {
       id: '/t/$slug/settings/quotas'
       path: '/quotas'
@@ -1714,6 +1733,7 @@ interface TSlugSettingsRouteRouteChildren {
   TSlugSettingsAuditRoute: typeof TSlugSettingsAuditRoute
   TSlugSettingsMembersRoute: typeof TSlugSettingsMembersRoute
   TSlugSettingsProvidersRoute: typeof TSlugSettingsProvidersRoute
+  TSlugSettingsQueueRoute: typeof TSlugSettingsQueueRoute
   TSlugSettingsQuotasRoute: typeof TSlugSettingsQuotasRoute
   TSlugSettingsTokensRoute: typeof TSlugSettingsTokensRoute
   TSlugSettingsWebhooksRoute: typeof TSlugSettingsWebhooksRoute
@@ -1724,6 +1744,7 @@ const TSlugSettingsRouteRouteChildren: TSlugSettingsRouteRouteChildren = {
   TSlugSettingsAuditRoute: TSlugSettingsAuditRoute,
   TSlugSettingsMembersRoute: TSlugSettingsMembersRoute,
   TSlugSettingsProvidersRoute: TSlugSettingsProvidersRoute,
+  TSlugSettingsQueueRoute: TSlugSettingsQueueRoute,
   TSlugSettingsQuotasRoute: TSlugSettingsQuotasRoute,
   TSlugSettingsTokensRoute: TSlugSettingsTokensRoute,
   TSlugSettingsWebhooksRoute: TSlugSettingsWebhooksRoute,

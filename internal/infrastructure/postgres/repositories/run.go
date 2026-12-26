@@ -16,6 +16,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
 // RunRepo stores runs, their timeline and favorites.
@@ -344,6 +345,44 @@ func (r *RunRepo) Starting(ctx context.Context, tenantID uuid.UUID) ([]run.Start
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// GoingSystems is what the tenant's started and unfinished runs have under test.
+func (r *RunRepo) GoingSystems(ctx context.Context, tenantID uuid.UUID) ([][]string, error) {
+	rows, err := r.q.GoingSystems(ctx, tenantID)
+	if err != nil {
+		return nil, infraf("run: going systems: %v", err)
+	}
+
+	out := make([][]string, 0, len(rows))
+
+	for _, row := range rows {
+		var parts []decl.SystemPart
+		if err := json.Unmarshal(row.System, &parts); err != nil {
+			return nil, infraf("run: going systems: %v", err)
+		}
+
+		names := make([]string, 0, len(parts))
+		for _, part := range parts {
+			names = append(names, part.Name)
+		}
+
+		out = append(out, names)
+	}
+
+	return out, nil
+}
+
+// FailedAmongLast counts the failed among the last runs that ended after since.
+func (r *RunRepo) FailedAmongLast(ctx context.Context, tenantID uuid.UUID, since time.Time, last int) (int, error) {
+	params := db.FailedAmongLastParams{TenantID: tenantID, Since: &since, Last: int64(last)}
+
+	row, err := r.q.FailedAmongLast(ctx, params)
+	if err != nil {
+		return 0, infraf("run: failed among last: %v", err)
+	}
+
+	return int(row.Failed), nil
 }
 
 func (r *RunRepo) NetworkRuns(ctx context.Context, tenantID, profileID uuid.UUID, since time.Time) ([]run.NetworkRun, error) {

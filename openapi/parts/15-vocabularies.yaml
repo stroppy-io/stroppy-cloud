@@ -302,6 +302,8 @@ components:
         - "pack_binding_invalid"
         - "pack_start_refused"
         - "pack_external_secret_forbidden"
+        - "queue_system_empty"
+        - "queue_system_twice"
         - "query_aggregate_invalid"
         - "query_already_exists"
         - "query_dimension_invalid"

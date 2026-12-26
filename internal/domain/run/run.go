@@ -219,12 +219,23 @@ const (
 	// for the run's subnets; Detail is the pool.
 	WaitSubnets     WaitReason = "subnets"
 	WaitStandLeased WaitReason = "stand_leased"
+	// WaitPaused: somebody paused the tenant's queue.
+	WaitPaused WaitReason = "paused"
+	// WaitFailures: the queue paused itself, runs had failed in a row.
+	WaitFailures WaitReason = "failures"
+	// WaitSpareMachines: the quota has room, but only among the machines the
+	// queue is told to leave free.
+	WaitSpareMachines WaitReason = "spare_machines"
+	// WaitAtOnce: as many runs of the system (Detail) go as the queue lets
+	// at the same time.
+	WaitAtOnce WaitReason = "at_once"
 )
 
 // WaitReasons lists every reason (the contract's enum mirrors it).
 func WaitReasons() []WaitReason {
 	return []WaitReason{
 		WaitPipelines, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets, WaitStandLeased,
+		WaitPaused, WaitFailures, WaitSpareMachines, WaitAtOnce,
 	}
 }
 
@@ -417,6 +428,12 @@ type Repository interface {
 	CancelQueued(ctx context.Context, id uuid.UUID, reason string) (bool, error)
 	// Starting lists the tenant's admitted runs still before their machines.
 	Starting(ctx context.Context, tenantID uuid.UUID) ([]Starting, error)
+	// GoingSystems is what every admitted and unfinished run of the tenant
+	// has under test, a list of names per run.
+	GoingSystems(ctx context.Context, tenantID uuid.UUID) ([][]string, error)
+	// FailedAmongLast counts the failed among the tenant's last runs that
+	// ended after since.
+	FailedAmongLast(ctx context.Context, tenantID uuid.UUID, since time.Time, last int) (int, error)
 	// NetworkRuns lists, in admission order, the profile's admitted runs
 	// whose subnets may still exist (finished after since, kept, live) and
 	// the latest admitted run with subnets.

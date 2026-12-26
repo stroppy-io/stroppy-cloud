@@ -93,6 +93,7 @@ route('POST', '/api/v1/tenants', ({ store, body }) => {
       run_retention_days: 30,
       default_rating: { tenant: true, global: false },
       default_keep: '0s',
+      queue: { paused: false, spare_machines: 0, stop_after_failures: 0, at_once: [] },
     },
   }
   store.tenants[slug] = data

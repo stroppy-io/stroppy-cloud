@@ -47,6 +47,10 @@ func (h *Handler) PatchTenantSettings(ctx context.Context, req *oas.TenantSettin
 		}
 		p.DefaultKeep = &d
 	}
+
+	if v, ok := req.Queue.Get(); ok {
+		p.Queue = queuePatchOf(&v)
+	}
 	st, err := h.deps.Settings.Update(ctx, a, t.ID, p)
 	if err != nil {
 		return nil, err
@@ -64,5 +68,49 @@ func settingsOf(st settings.Settings) *oas.TenantSettings {
 		DefaultRating:      oas.RatingFlags{Tenant: oas.NewOptBool(st.RatingTenant), Global: oas.NewOptBool(st.RatingGlobal)},
 		DefaultKeep:        st.DefaultKeep.String(),
 		NotificationEmails: emails,
+		Queue:              queueSettingsOf(&st.Queue),
 	}
+}
+
+func queuePatchOf(req *oas.QueueSettingsPatch) settings.QueuePatch {
+	var patch settings.QueuePatch
+
+	if v, ok := req.Paused.Get(); ok {
+		patch.Paused = &v
+	}
+
+	if v, ok := req.SpareMachines.Get(); ok {
+		patch.SpareMachines = new(int(v))
+	}
+
+	if v, ok := req.StopAfterFailures.Get(); ok {
+		patch.StopAfterFailures = new(int(v))
+	}
+
+	if req.AtOnce != nil {
+		patch.AtOnce = make([]settings.AtOnce, 0, len(req.AtOnce))
+		for _, limit := range req.AtOnce {
+			patch.AtOnce = append(patch.AtOnce, settings.AtOnce{System: limit.System, Runs: limit.Runs})
+		}
+	}
+
+	return patch
+}
+
+func queueSettingsOf(queue *settings.Queue) oas.QueueSettings {
+	out := oas.QueueSettings{
+		Paused: queue.Pause != settings.NotPaused, SpareMachines: oas.QueueSpareMachines(queue.SpareMachines),
+		StopAfterFailures: oas.QueueStopAfterFailures(queue.StopAfterFailures),
+		AtOnce:            make(oas.QueueAtOnce, 0, len(queue.AtOnce)),
+	}
+
+	if queue.Pause != settings.NotPaused {
+		out.PauseReason = oas.NewOptQueuePauseReason(oas.QueuePauseReason(queue.Pause))
+	}
+
+	for _, limit := range queue.AtOnce {
+		out.AtOnce = append(out.AtOnce, oas.QueueAtOnceItem{System: limit.System, Runs: limit.Runs})
+	}
+
+	return out
 }
