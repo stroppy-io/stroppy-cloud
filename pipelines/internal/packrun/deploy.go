@@ -32,15 +32,15 @@ import (
 
 // Timeouts of the deploy activities.
 const (
-	diskPrepTimeout      = 15 * time.Minute
+	diskPrepTimeout      = 5 * time.Minute
 	dockerInstallTimeout = 15 * time.Minute
 	pullImageTimeout     = 30 * time.Minute
 	readyTimeout         = 15 * time.Minute
 	writeTimeout         = 2 * time.Minute
 )
 
-// diskPrepAttempts is how many times a machine that went silent while it
-// prepared its disks is asked again; the script guards what is already done.
+// diskPrepAttempts is how many times a machine is asked to prepare a disk
+// when the call is lost or hangs; the script guards what is already done.
 const diskPrepAttempts = 3
 
 // besideThePulls is what a machine's preparation runs at once: the pulls

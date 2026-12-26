@@ -1,5 +1,6 @@
 #!/bin/sh
-set -eu
+# Every command goes to the log: a step that hangs names what it hung on.
+set -eux
 
 # The YC recipe attaches a newly created secondary disk with device_name=data.
 # Never fall back to a positional device name such as /dev/vdb.

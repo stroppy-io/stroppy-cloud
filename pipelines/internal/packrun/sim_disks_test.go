@@ -129,7 +129,10 @@ def stand(i, env):
 			require.NotNil(t, disks["raw"].Size)
 			require.InDelta(t, 93, *disks["raw"].Size, 0)
 			require.Len(t, staged, 1)
-			// A machine that goes silent is noticed and asked again.
+			// A lost call is noticed in a minute, a stuck one in five; both are
+			// made again, and the script names each command it is at.
+			require.Contains(t, staged[0].Content, "\nset -eux\n")
+			require.Equal(t, 5*time.Minute, options.StartToCloseTimeout)
 			require.Equal(t, time.Minute, options.HeartbeatTimeout)
 			require.EqualValues(t, diskPrepAttempts, options.RetryPolicy.MaximumAttempts)
 			require.Equal(t, []string{spec.AgentName(in.RunID, "db-1")}, agents)
