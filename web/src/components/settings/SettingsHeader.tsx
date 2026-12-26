@@ -40,7 +40,7 @@ export function SettingsHeader() {
     {
       id: 'queue',
       label: t('settings.tabs.queue'),
-      icon: 'list-ol',
+      icon: 'list-ul',
       to: '/t/$slug/settings/queue',
       params,
     },

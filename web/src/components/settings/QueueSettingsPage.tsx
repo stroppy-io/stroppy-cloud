@@ -17,7 +17,9 @@ import { ReadOnlyNotice } from './ReadOnlyNotice'
 const getStyles = (theme: GrafanaTheme2) => ({
   form: css({ maxWidth: 720 }),
   limits: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
-  limit: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1) }),
+  // An error stands under its own input: the row keeps to the top.
+  limit: css({ display: 'flex', alignItems: 'flex-start', gap: theme.spacing(1) }),
+  remove: css({ height: theme.spacing(4), display: 'flex', alignItems: 'center' }),
 })
 
 // The server pauses the queue itself after failures, so an open page looks again.
@@ -93,12 +95,25 @@ function QueueRules({ queue, canEdit }: { queue: Schemas['QueueSettings']; canEd
     return z.object({
       spare_machines: whole(0, 10_000),
       stop_after_failures: whole(0, 100),
-      at_once: z.array(
-        z.object({
-          system: z.string().trim().min(1, t('settings.queue.systemEmpty')).max(64),
-          runs: whole(1, 1000),
-        })
-      ),
+      at_once: z
+        .array(
+          z.object({
+            system: z.string().trim().min(1, t('settings.queue.systemEmpty')).max(64),
+            runs: whole(1, 1000),
+          })
+        )
+        .superRefine((limits, ctx) => {
+          const names = limits.map((l) => l.system.toLowerCase())
+          for (const [i, name] of names.entries())
+            if (name && names.indexOf(name) < i)
+              ctx.addIssue({
+                code: 'custom',
+                path: [i, 'system'],
+                message: t('common.errors.reasons.queue_system_twice', {
+                  system: limits[i]?.system,
+                }),
+              })
+        }),
     })
   }, [t])
 
@@ -201,11 +216,13 @@ function QueueRules({ queue, canEdit }: { queue: Schemas['QueueSettings']; canEd
                     )}
                   </form.Field>
                   {canEdit && (
-                    <IconButton
-                      name="trash-alt"
-                      tooltip={t('settings.queue.removeLimit')}
-                      onClick={() => limits.removeValue(i)}
-                    />
+                    <div className={styles.remove}>
+                      <IconButton
+                        name="trash-alt"
+                        tooltip={t('settings.queue.removeLimit')}
+                        onClick={() => limits.removeValue(i)}
+                      />
+                    </div>
                   )}
                 </div>
               ))}
