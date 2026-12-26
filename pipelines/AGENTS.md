@@ -460,8 +460,9 @@ activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
   SG → VM. Каждый облачный ресурс объявляется с `failedOn[T]()`:
   отказ облака по квоте/правам завершает объявление сразу. Лимит частоты
   запросов к API (YC `ResourceExhausted … Request quota exceeded`, AWS
-  `RequestLimitExceeded`/`Throttling`) отказом не считается: контроллер
-  повторяет вызов сам, объявление ждёт до своего таймаута.
+  `RequestLimitExceeded`/`Throttling`) и предел YC на одновременные операции
+  (`… maximum number of active operations …`) отказом не считаются:
+  контроллер повторяет вызов сам, объявление ждёт до своего таймаута.
 - Контейнеры Docker и их Graphene-записи именуются `<полный-run-UUID>-<name>`
   (`spec.ContainerName`): это разделяет одновременно работающие прогоны в
   одном namespace.

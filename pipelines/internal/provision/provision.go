@@ -238,12 +238,14 @@ func failedOn[T any, PT interface {
 // Refusals by what the cloud says. Permanent: an exhausted quota or missing
 // rights, which do not change while the run waits. Throttled: the API's
 // request rate (Yandex Cloud answers it with ResourceExhausted "Request quota
-// exceeded", AWS with RequestLimitExceeded or Throttling); the controller
-// retries the call on its own, so it is not a refusal. Capacity shortages
+// exceeded", AWS with RequestLimitExceeded or Throttling) and Yandex Cloud's
+// limit on operations under way at once; the controller retries the call on
+// its own, so it is not a refusal. Capacity shortages
 // (InsufficientInstanceCapacity) match neither and do recover.
 const (
 	permanentRefusal = quotaRefusal + `|` + rightsRefusal
-	throttledRequest = `Request quota exceeded|RequestLimitExceeded|Throttling|[Rr]ate exceeded`
+	throttledRequest = `Request quota exceeded|number of active operations|` +
+		`RequestLimitExceeded|Throttling|[Rr]ate exceeded`
 )
 
 // permanentPattern is every refusal that does not change while a run waits.

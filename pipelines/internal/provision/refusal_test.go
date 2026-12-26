@@ -25,6 +25,8 @@ func TestCloudRefusalOnlyForGood(t *testing.T) {
 		{"transient", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "connection reset by peer"), false},
 		// The API's request rate, not a resource quota: the controller retries it.
 		{"yandex request rate", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: apply failed: Error while waiting operation to create instance: operation (id=fv41q0ho4ppq3e58dctu) poll fail: rpc error: code = ResourceExhausted desc = Request quota exceeded: "), false},
+		// So many operations at once: the ones that run end within a minute or two.
+		{"yandex operations at once", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: apply failed: Error while requesting API to create instance: rpc error: code = ResourceExhausted desc = The limit on maximum number of active operations has exceeded.: "), false},
 		{"aws request rate", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "api error RequestLimitExceeded: Request limit exceeded."), false},
 		{"aws throttling", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "api error Throttling: Rate exceeded"), false},
 		// A quota on how often something is created is a quota: its room comes back in hours, not between two retries.
@@ -77,6 +79,10 @@ func TestQuotaRefused(t *testing.T) {
 		{
 			name: "yandex request rate", refused: false,
 			err: errors.New("Instance/x: failed: rpc error: code = ResourceExhausted desc = Request quota exceeded"),
+		},
+		{
+			name: "yandex operations at once", refused: false,
+			err: errors.New("Instance/x: failed: rpc error: code = ResourceExhausted desc = The limit on maximum number of active operations has exceeded."),
 		},
 		{
 			name: "aws capacity", refused: false,
