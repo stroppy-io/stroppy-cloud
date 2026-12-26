@@ -75,6 +75,9 @@ type HTTPConfig struct {
 	// WSPoll is how often the WebSocket topics are refreshed from the
 	// projection.
 	WSPoll time.Duration `json:"ws_poll" schemapb:"default=2s"`
+	// StopDelay is how long the listener stays open after a stop signal,
+	// until the balancer has stopped sending requests here.
+	StopDelay time.Duration `json:"stop_delay" schemapb:"default=5s"`
 	// PublicURL is the origin the SPA is served from; used for absolute
 	// links (invites, share) and as the IAM proxy's cookie host.
 	PublicURL string `json:"public_url" schemapb:"default=http://localhost:18347" validate:"url"`

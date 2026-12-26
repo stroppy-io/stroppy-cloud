@@ -37,8 +37,10 @@ Fail early and loudly: a process that came up without its database would
 answer clients with errors while pretending to be alive.
 */
 
+// With http.stop_delay before it, the shutdown fits into the 30 seconds
+// Kubernetes gives a stopping pod.
 const (
-	shutdownTimeout = 30 * time.Second
+	shutdownTimeout = 20 * time.Second
 	drainTimeout    = 15 * time.Second
 )
 
@@ -140,6 +142,24 @@ func (a *Application) Run(ctx context.Context) (runErr error) {
 	defer stopSignals()
 	select {
 	case <-signalCtx.Done():
+		// A second signal ends the process at once.
+		stopSignals()
+
+		return a.leave()
+	case err := <-a.fatal:
+		return err
+	}
+}
+
+// leave tells the balancer the server is going and keeps serving while the
+// balancer still sends requests here: it learns about a stopping pod later
+// than the pod itself, and a closed listener would drop those requests.
+func (a *Application) leave() error {
+	a.ready.Set(false)
+	a.log.Info("stroppy-cloud is stopping", xlog.String("listener closes in", a.cfg.HTTP.StopDelay.String()))
+
+	select {
+	case <-time.After(a.cfg.HTTP.StopDelay):
 		return nil
 	case err := <-a.fatal:
 		return err
@@ -302,8 +322,7 @@ func (a *Application) publicConfig() http.Handler {
 	})
 }
 
-// serve starts a listener under the shutdown manager. Liveness drops
-// first so the balancer learns about the stop before the socket closes.
+// serve starts a listener under the shutdown manager.
 func (a *Application) serve(ctx context.Context, name, addr string, handler http.Handler) error {
 	srv := transport.Server(addr, handler)
 	var lc net.ListenConfig
