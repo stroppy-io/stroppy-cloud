@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import {
   buildTraces,
+  emptyReason,
   filterTraces,
   firstFailure,
   formatMs,
@@ -377,16 +378,7 @@ export function RunTraceTab({
           {trace.data && models.length === 0 && (
             <EmptyState
               variant="not-found"
-              message={t(
-                search.q ||
-                  search.status ||
-                  search.role ||
-                  search.agent ||
-                  search.step ||
-                  search.service
-                  ? 'runs.trace.noMatches'
-                  : 'runs.trace.empty'
-              )}
+              message={t(`runs.trace.${emptyReason(search, terminal)}`)}
             />
           )}
           {models.map((model) => (

@@ -187,3 +187,28 @@ export function firstFailure(spans: readonly TraceSpan[]) {
     if (span.failed && (!first || Date.parse(span.start) < Date.parse(first.start))) first = span
   return first
 }
+
+/** What narrows the list of traces: its filters and a window of its own. */
+interface TraceNarrowing {
+  service?: string
+  q?: string
+  role?: string
+  agent?: string
+  step?: string
+  status?: string
+  from?: string
+  to?: string
+}
+
+/**
+ * Why the list is empty. Over the whole of an ended run another window will
+ * not help: nothing was stored.
+ */
+export function emptyReason(
+  narrowed: TraceNarrowing,
+  terminal: boolean
+): 'noMatches' | 'empty' | 'none' {
+  const { service, q, role, agent, step, status, from, to } = narrowed
+  if (service || q || role || agent || step || status) return 'noMatches'
+  return terminal && !from && !to ? 'none' : 'empty'
+}

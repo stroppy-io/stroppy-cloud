@@ -636,6 +636,7 @@
   },
   "trace": {
     "empty": "No traces start in this window",
+    "none": "No traces were stored for this run",
     "truncated": "Showing at most {{limit}} traces. Narrow the window or pick a service.",
     "service": "Service",
     "role": "Role",

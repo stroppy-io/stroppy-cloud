@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildTrace,
   buildTraces,
+  emptyReason,
   filterTraces,
   firstFailure,
   formatMs,
@@ -194,4 +195,16 @@ it('finds the first failure by time, not tree order', () => {
   const early = span('early', 'root', 10, 4, { failed: true })
   expect(firstFailure([late, parent, early])?.span_id).toBe('early')
   expect(firstFailure([parent])).toBeUndefined()
+})
+
+describe('emptyReason', () => {
+  it.each([
+    ['an ended run over its whole time', {}, true, 'none'],
+    ['a run that still goes', {}, false, 'empty'],
+    ['a window of its own', { from: '1', to: '2' }, true, 'empty'],
+    ['a filter', { service: 'trino' }, true, 'noMatches'],
+    ['a filter in a window', { step: 'load', from: '1' }, true, 'noMatches'],
+  ] as const)('%s', (_, narrowed, terminal, reason) => {
+    expect(emptyReason(narrowed, terminal)).toBe(reason)
+  })
 })
