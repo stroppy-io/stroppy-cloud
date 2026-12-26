@@ -21,8 +21,6 @@ import (
 	"strings"
 	"time"
 
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/archive"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -96,7 +94,7 @@ const (
 
 // New builds the stores.
 func New(cfg *Config) *Stores {
-	return &Stores{cfg: *cfg, http: &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)}}
+	return &Stores{cfg: *cfg, http: newClient()}
 }
 
 // Copy copies the three signals of a run.

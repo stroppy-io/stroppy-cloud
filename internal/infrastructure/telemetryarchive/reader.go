@@ -5,12 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"time"
 
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/graphene/pkg/telemetry"
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
@@ -36,7 +34,7 @@ var _ graphene.Telemetry = (*Reader)(nil)
 
 // NewReader builds the reader of one set of stores; timeout bounds one read.
 func NewReader(stores Endpoints, timeout time.Duration) *Reader {
-	client := &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)}
+	client := newClient()
 
 	return &Reader{
 		logs:    &telemetry.LogsQL{Base: stores.LogsURL, Client: client},

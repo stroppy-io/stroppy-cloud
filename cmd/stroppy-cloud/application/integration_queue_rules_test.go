@@ -55,6 +55,12 @@ func TestE2EQueueStopsAfterFailures(t *testing.T) {
 	}
 
 	require.Equal(t, 1, patch(map[string]any{"stop_after_failures": 1}).Queue.StopAfterFailures)
+
+	// The instant Graphene of the tests ends a run before the moment it was
+	// launched; the count starts earlier still, as it does with a real one.
+	_, err := e.app.infra.Postgres.TxDB.Exec(e.ctx, "UPDATE tenant_settings SET queue_counts_from = now() - interval '1 hour'")
+	require.NoError(t, err)
+
 	require.Equal(t, "failed", finishRunWithin(t, e, base, tok, launch(), 30*time.Second).Status)
 
 	waiting := launch()
