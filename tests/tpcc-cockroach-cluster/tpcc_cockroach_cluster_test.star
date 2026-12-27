@@ -6,6 +6,8 @@ REPORT = json.encode({"errors": {"terminal_errors": 0}, "metrics": {"tps": {"tot
 def test_the_stand():
     st = t.stand(tpcc_cockroach_cluster, inputs = {})
     t.eq([st.cockroach.count, st.haproxy.count], [3, 1])
+    # A wider offset leaves a CREATE INDEX no room ahead of a node's clock.
+    t.eq("--max-offset=500ms" in str(st.cockroach.cmd), True)
 
 def test_the_load_goes_to_the_proxy():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"procedures": True})

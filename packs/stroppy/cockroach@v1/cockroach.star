@@ -71,7 +71,7 @@ def cockroach(on, key = "cockroach", version = "25.4", data = None, settings = {
         joined = ",".join([address(p.ip) for p in server.on(on).instances()])
         return ["start-single-node" if alone else "start", "--insecure", "--listen-addr=" + address("0.0.0.0"), "--advertise-addr=" + address(m.ip),
                 "--http-addr=0.0.0.0:%d" % _http, "--store=path=" + _data + ",size=80%", "--cache=%d%%" % cache_percent,
-                "--max-sql-memory=%d%%" % sql_memory_percent, "--max-disk-temp-storage=%dGiB" % spill(m), "--max-offset=" + ("500ms" if alone else "2s"), "--cluster-name=stroppy",
+                "--max-sql-memory=%d%%" % sql_memory_percent, "--max-disk-temp-storage=%dGiB" % spill(m), "--max-offset=500ms", "--cluster-name=stroppy",
                 "--log={sinks: {stderr: {channels: all, filter: WARNING, redact: false}}}"] + ([] if alone else ["--join=" + joined])
 
     server = service(
@@ -94,6 +94,7 @@ def cockroach(on, key = "cockroach", version = "25.4", data = None, settings = {
     form = job(key + "_init", on = on.first(), after = [server], image = image, entrypoint = ["/bin/sh"], cmd = init, files = {
         _settings: "".join(["SET CLUSTER SETTING %s = %s;\n" % (name, own[name]) for name in sorted(own)]) +
                    "ALTER RANGE default CONFIGURE ZONE USING gc.ttlseconds = %d;\n" % gc_seconds})
-    # Its clocks must agree: a node drifting past the offset leaves the cluster.
+    # Its clocks must agree: a node drifting past the offset leaves the cluster. The offset stays CockroachDB's own:
+    # it takes a request at most 3 s minus the offset ahead of its clock, and with 2 s a CREATE INDEX does not fit.
     return product(server, PORT, protocol = "postgres", items = [form, host.clock_sync(on = on)], on = on, made = [form],
                    cluster = None if alone else struct(port = PORT, label = "raft and distributed sql"), healthy = struct(path = "/health?ready=1", port = _http))

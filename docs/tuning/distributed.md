@@ -11,7 +11,7 @@
 | `--store … size` | 80 % диска | предел мягкий, временные файлы в него не входят |
 | `--max-disk-temp-storage` | десятая часть диска, от 1 до 32 ГБ | дефолт 32 ГБ сверх 80 % хранилища не помещался на диск 93 ГБ |
 | прозрачные huge pages | `madvise` (`kernel` пакета) | так просит документация; тест передаёт в `database_host` |
-| `--max-offset` | 2s у кластера | часы ВМ под нагрузкой расходятся, и узел останавливает себя; пакет ставит ещё `host.clock_sync` |
+| `--max-offset` | 500ms | значение CockroachDB; часы держит `host.clock_sync` (на стендах расходятся не больше чем на 2 мс). При 2s узел принимает запросы не дальше 1 с вперёд своих часов, и `CREATE INDEX` получает `request timestamp too far in future` |
 | `kv.snapshot_rebalance.max_rate` | 128MiB | в гайде 256, сеть и диск облачной ВМ слабее |
 | `sql.txn.repeatable_read_isolation.enabled` | true | stroppy просит REPEATABLE READ; иначе транзакция повышается до SERIALIZABLE |
 | `gc.ttlseconds` | 600 (`gc_seconds`) | меньше старых версий строк; долгой загрузке нужно больше |

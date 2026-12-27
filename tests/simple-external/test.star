@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_external = test(
-    "stroppy/simple-external", "1.0.2",
+    "stroppy/simple-external", "1.0.3",
     inputs = [protocol, outside.dsn, outside.drop_tables, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,
