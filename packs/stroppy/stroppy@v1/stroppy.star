@@ -4,10 +4,13 @@ load("@source", "metric")
 load("@test", "failure", "input", "measure", "minutes", "pick", "progress")
 
 IMAGE = "ghcr.io/stroppy-io/stroppy:v6.8.0.80"
-_out, _report, _config = "/out", "/report.json", "/stroppy/config.json"
-# What the platform must not read whole: the histogram of every stream and
-# the rows each query returned. The file a test saves is stroppy's own.
-_heavy = ["metrics.*.series", "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows"]
+# Where a script leaves its files.
+OUT = "/out"
+_report, _config = "/report.json", "/stroppy/config.json"
+# What the platform must not read whole: the histogram of every stream, the
+# rows each query returned and the rate of every warehouse. The file a test
+# saves is stroppy's own.
+_heavy = ["metrics.*.series", "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows", "workload_reports.*.data.pacing.warehouse_rates"]
 
 failed = failure("stroppy_failed")
 no_report = failure("no_report")
@@ -42,11 +45,17 @@ _errors = pick("errors", expr = " or ".join([
     _line("sum(rate(stroppy_failed_queries_total[1m]))", "errors", "failed query"),
 ]))
 _qps = pick("qps", name = "stroppy_queries_per_second")
-transaction_metrics = [
-    pick("tps", name = "stroppy_tps"), _qps, pick("transactions", name = "stroppy_transactions_total", fn = "rate", by = ["tx_name"]),
-    pick("latency", expr = " or ".join([_line("histogram_quantile(%s, %s)" % (q, _iteration), "quantile", q) for q in ["0.5", "0.95", "0.99"]])),
-    _errors,
-] + _machines
+
+def transaction_metrics_of(buckets):
+    """The same lines with the latency of another histogram: a load whose
+    iteration is not one transaction gives its own."""
+    return [
+        pick("tps", name = "stroppy_tps"), _qps, pick("transactions", name = "stroppy_transactions_total", fn = "rate", by = ["tx_name"]),
+        pick("latency", expr = " or ".join([_line("histogram_quantile(%s, %s)" % (q, buckets), "quantile", q) for q in ["0.5", "0.95", "0.99"]])),
+        _errors,
+    ] + _machines
+
+transaction_metrics = transaction_metrics_of(_iteration)
 query_metrics = [_qps, _errors] + _machines
 
 def progress_of(key):
@@ -87,8 +96,8 @@ def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 
     agent = ctx.collector(on).endpoint
     if agent != "":
         config["global"] = {"exporter": {"name": "otlp", "otlpExport": {"otlpHttpEndpoint": agent.removeprefix("http://"), "otlpEndpointInsecure": True}}}
-    result = ctx.container(on, IMAGE, args = ["run", script] + how + args + ["--log-mode", "production", "--no-save-report", "--report-file", _out + _report] + ([] if managed else ["-f", _config]),
-                           files = {} if managed else {_config: json.encode(config)}, managed_ydb = managed, out = _out, env = env, step = step, name = name)
+    result = ctx.container(on, IMAGE, args = ["run", script] + how + args + ["--log-mode", "production", "--no-save-report", "--report-file", OUT + _report] + ([] if managed else ["-f", _config]),
+                           files = {} if managed else {_config: json.encode(config)}, managed_ydb = managed, out = OUT, env = env, step = step, name = name)
     read = ctx.file.read(on, result.out + _report, omit = _heavy) if result.out else None
     data = json.decode(read.text, default = None) if read != None and read.ok else None
     if not result.ok:

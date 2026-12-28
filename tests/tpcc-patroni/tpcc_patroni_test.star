@@ -1,3 +1,4 @@
+load("@test", "minutes")
 load("@testing", "t")
 load("test.star", "tpcc_patroni")
 
@@ -39,3 +40,30 @@ def test_etcd_and_the_proxy_give_all_their_metrics():
     st = t.stand(tpcc_patroni, inputs = {})
     t.eq("metrics: extensive\n" in list(st.etcd.files(st.quorum.first()).values())[0], True)
     t.eq("option socket-stats\n" in list(st.haproxy.files(st.front.first()).values())[0], True)
+
+PACED = json.encode({"errors": {}, "metrics": {"iteration_duration": {"percentiles": {"p99": 7200000}}}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {
+    "tpm_c": 123000, "paced": True, "transactions": [{"name": "payment", "p99_ms": 9}, {"name": "new_order", "p99_ms": 41}], "pacing": {"ceiling_fraction": 0.95},
+}}]})
+
+def test_strict_terminals_warm_up_inside_the_measurement():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": PACED}, inputs = {"terminals": "strict", "warmup": minutes(30), "procedures": True})
+    t.run(tpcc_patroni, ctx)
+    fill, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
+    t.eq("--terminal-model strict --executor constant-vus" in fill, True)
+    t.eq("--no-steps initialize_terminals,workload,delivery_results" in fill, True)
+    t.eq("--steps initialize_terminals,workload,delivery_results" in work, True)
+    t.eq("--terminal-model strict" in work and "--warmup 30m" in work, True)
+    t.eq("--delivery-results /out/delivery.jsonl" in work, True)
+
+def test_a_paced_run_answers_by_its_transactions():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": PACED}, inputs = {"terminals": "strict"})
+    t.run(tpcc_patroni, ctx)
+    got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
+    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "latency_p99_ms", "ceiling_percent"]], [123000, 41, 95.0])
+
+def test_without_pauses_the_load_is_what_it_was():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"warmup": minutes(5)})
+    t.run(tpcc_patroni, ctx)
+    fill, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
+    t.eq("--terminal-model" in fill + work, False)
+    t.eq("--steps warmup,workload" in work, True)

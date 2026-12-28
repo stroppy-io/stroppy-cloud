@@ -3,9 +3,10 @@ load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/std@v1", "assemble", "database_host", "to")
-load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
+load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
      stroppy_fields = "fields")
-load("stroppy/tpcc@v1", "gigabytes", "load_data", "measure_rate", "tpmc", "values", tpcc_fields = "fields")
+load("stroppy/tpcc@v1", "ceiling", "gigabytes", "latency", "load_data", "measure_rate", "tpmc", "transaction_metrics", "values",
+     tpcc_fields = "fields")
 load("stroppy/ydb@v1", "client", "kernel", "url", "ydb", ydb_fields = "fields", ydb_metrics = "metrics")
 
 # How many machines run the queries.
@@ -30,19 +31,20 @@ report = file("report")
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.ydb.first().ip)
 
-    load_data(ctx, runner, address, client, i.warehouses, fill)
-    result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work)
+    load_data(ctx, runner, address, client, i.warehouses, fill, terminals = i.terminals)
+    result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work, terminals = i.terminals,
+                          warmup = i.warmup)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))
 
 tpcc_ydb_split = test(
-    "stroppy/tpcc-ydb-split", "1.0.1",
-    inputs = [ydb_fields.version, compute_nodes, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
+    "stroppy/tpcc-ydb-split", "1.0.2",
+    inputs = [ydb_fields.version, compute_nodes, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors], score = tpmc,
+    measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,
     system = lambda i: {"YDB": i.version},
-    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, compute_nodes], partition = [hw_class()])],
+    ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, compute_nodes], partition = [hw_class()])],
     metrics = transaction_metrics + ydb_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),

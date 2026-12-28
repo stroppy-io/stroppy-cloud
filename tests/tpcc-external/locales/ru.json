@@ -14,5 +14,6 @@
   "files.report": "Отчёт stroppy",
   "sections.results": "Результаты",
   "needs.tpmc": "замер должен дойти до конца",
-  "ranks.best": "Лучший результат"
+  "ranks.best": "Лучший результат",
+  "rules.no_strict_terminals": "Picodata не подходит для терминалов по стандарту: в ней нет транзакций из нескольких запросов."
 }

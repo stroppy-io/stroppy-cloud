@@ -346,6 +346,22 @@ inputs without those that hold a secret.
 stroppy's own compliance report. A report without it leaves the score
 absent; nothing is inferred from throughput.
 
+**Terminals of TPC-C.** `tpcc` takes the way the terminals work:
+
+- `stress`: `vus` users without pauses. It shows what the stand can take, and
+  the size of the database hardly limits tpmC;
+- `strict`: ten terminals a warehouse with the keying and think times of the
+  standard; `vus` is how many transactions run at once. tpmC cannot go over
+  12.86 per warehouse, so the measure `ceiling_percent` says how much of that
+  the run reached: a database that keeps up is given more warehouses;
+- `paced`, only for Picodata, which `strict` refuses: the same pauses, a user
+  of stroppy for every terminal, `vus` connections.
+
+The way is a facet, and runs of different ways are neither compared nor
+ranked together. With pauses the latency is New-Order's own from the
+compliance report: an iteration there holds the pauses. `warmup` runs before
+the measurement and stays out of the result.
+
 ## Windows of a run
 
 `step(key, expected, progress)` declares a kind of window: its words

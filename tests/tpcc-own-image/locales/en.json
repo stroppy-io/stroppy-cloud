@@ -14,5 +14,6 @@
   "files.report": "stroppy report",
   "sections.results": "Results",
   "needs.tpmc": "the measurement has to finish",
-  "ranks.best": "Best result"
+  "ranks.best": "Best result",
+  "rules.no_strict_terminals": "Picodata cannot take the terminals of the standard: it has no transactions over several statements."
 }
