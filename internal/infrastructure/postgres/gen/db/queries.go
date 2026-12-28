@@ -368,15 +368,15 @@ func (q *Queries) UpdateSystemSettings(ctx context.Context, arg UpdateSystemSett
 	return i, err
 }
 
-const archivePendingSQL = `-- Finished runs the archive must hold and does not yet: those of the public
--- rating and those with a share link that works.
+const archivePendingSQL = `-- Finished runs the archive must hold and does not yet: those of a rating, the
+-- tenant's own or the public one, and those with a share link that works.
 SELECT r.id, r.graphene_namespace, r.graphene_run_id, r.created_at, r.started_at, r.finished_at,
        COALESCE(a.attempts, 0)::int AS attempts
 FROM runs r
 LEFT JOIN run_archives a ON a.run_id = r.id
 WHERE r.deleted_at IS NULL AND r.status = 'completed' AND r.finished_at <= $1::timestamptz
   AND a.archived_at IS NULL AND (a.retry_at IS NULL OR a.retry_at <= $2::timestamptz)
-  AND (r.rating_global OR EXISTS (
+  AND (r.rating_tenant OR r.rating_global OR EXISTS (
     SELECT 1 FROM shares s
     WHERE s.target_kind = 'run' AND s.target_id = r.id AND s.revoked_at IS NULL
       AND (s.expires_at IS NULL OR s.expires_at > $2::timestamptz)))
@@ -528,7 +528,7 @@ FROM runs r
 LEFT JOIN run_archives a ON a.run_id = r.id
 WHERE r.deleted_at IS NULL AND (a.archived_at IS NOT NULL OR (
   r.status = 'completed' AND r.finished_at <= $1::timestamptz
-  AND (r.rating_global OR EXISTS (
+  AND (r.rating_tenant OR r.rating_global OR EXISTS (
     SELECT 1 FROM shares s
     WHERE s.target_kind = 'run' AND s.target_id = r.id AND s.revoked_at IS NULL
       AND (s.expires_at IS NULL OR s.expires_at > $2::timestamptz)))));`

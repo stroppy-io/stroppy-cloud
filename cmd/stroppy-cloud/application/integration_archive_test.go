@@ -342,8 +342,8 @@ func TestIntegrationArchiveKeepsARunAsItWas(t *testing.T) {
 	}
 }
 
-// Which runs the archive takes: finished ones of the public rating or with a
-// working link; a deleted run is handed back for removal.
+// Which runs the archive takes: finished ones of a rating, the tenant's own or
+// the public one, or with a working link; a deleted run is handed back for removal.
 func TestIntegrationArchiveChoosesRuns(t *testing.T) {
 	t.Parallel()
 
@@ -369,6 +369,18 @@ func TestIntegrationArchiveChoosesRuns(t *testing.T) {
 	}
 	now := time.Now().Add(time.Minute)
 	require.False(t, waits(now, now), "nobody comes back to a private run")
+
+	for _, rating := range []string{"tenant", "global"} {
+		rated := func(on bool) {
+			e.want(e.req(http.MethodPatch, base+"/runs/"+receipt.ID.String(),
+				map[string]any{"rating": map[string]bool{rating: on}}, tok), http.StatusOK, nil)
+		}
+
+		rated(true)
+		require.True(t, waits(now, now), "%s rating", rating)
+		rated(false)
+		require.False(t, waits(now, now), "%s rating", rating)
+	}
 
 	e.want(e.req(http.MethodPost, base+"/runs/"+receipt.ID.String()+":share",
 		map[string]string{"scope": "metrics"}, tok), http.StatusCreated, nil)

@@ -1,17 +1,17 @@
 # Telemetry archive
 
 The shared Victoria stores drop telemetry by age and size and know nothing of
-runs. People come back to a run of the public rating, or to one with a share
-link, long after that, so its metrics, logs and traces are copied into three
-Victoria stores of their own that never expire.
+runs. People come back to a run of a rating, or to one with a share link, long
+after that, so its metrics, logs and traces are copied into three Victoria
+stores of their own that never expire.
 
 ## Rules
 
-- Copied: every completed run of the public rating, and every completed run
-  with a share link that works. The copy starts ten minutes after the run
+- Copied: every completed run of a rating, the tenant's own or the public one,
+  and every completed run with a share link that works. The copy starts ten minutes after the run
   ends, when its last telemetry has arrived.
 - A run's telemetry leaves the archive only when the run is deleted. Losing
-  its place in the rating or its link changes nothing.
+  its place in a rating or its link changes nothing.
 - Metrics and logs are copied whole. Traces of one run are kept up to
   `run_traces_mb`; past that the oldest spans stay and the number of dropped
   ones is recorded.
