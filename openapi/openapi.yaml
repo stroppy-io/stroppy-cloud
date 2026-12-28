@@ -5455,6 +5455,7 @@ components:
       - run_timeout_too_long
       - run_timeout_invalid
       - pack_machine_invalid
+      - pack_machine_vcpu
       - pack_machine_and_stand
       - pack_disk_not_sized
       - pack_binding_invalid

@@ -2173,6 +2173,8 @@ func (s ErrorReason) Validate() error {
 		return nil
 	case "pack_machine_invalid":
 		return nil
+	case "pack_machine_vcpu":
+		return nil
 	case "pack_machine_and_stand":
 		return nil
 	case "pack_disk_not_sized":

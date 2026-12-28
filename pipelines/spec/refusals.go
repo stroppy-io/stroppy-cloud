@@ -26,6 +26,7 @@ const (
 	BindStandLabels          = "pack_stand_binding_labels"        // stand, found, count
 	BindMachineNotGiven      = "pack_machine_not_given"           // role
 	BindMachineInvalid       = "pack_machine_invalid"             // role
+	BindMachineVCPU          = "pack_machine_vcpu"                // role, platform, vcpu, allowed
 	BindMachineAndStand      = "pack_machine_and_stand"           // role
 	BindDiskNotSized         = "pack_disk_not_sized"              // role, disk
 )
@@ -35,7 +36,7 @@ func BindingRefusalReasons() []string {
 	return []string{
 		BindContainersDisposable, BindTLSContainer, BindTooManyMachines, BindStandNotBrought,
 		BindStandUnnamed, BindStandCount, BindStandMachine, BindStandLabels,
-		BindMachineNotGiven, BindMachineInvalid, BindMachineAndStand, BindDiskNotSized,
+		BindMachineNotGiven, BindMachineInvalid, BindMachineVCPU, BindMachineAndStand, BindDiskNotSized,
 	}
 }
 

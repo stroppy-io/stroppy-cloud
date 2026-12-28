@@ -24,6 +24,9 @@ const (
 	paramFound   = "found"
 	paramRole    = "role"
 	paramDisk    = "disk"
+	paramFamily  = "platform"
+	paramVCPU    = "vcpu"
+	paramAllowed = "allowed"
 )
 
 // refused wraps a binding error with its reason and parameters.

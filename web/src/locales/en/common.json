@@ -439,6 +439,7 @@
       "run_timeout_too_long": "The run bound is longer than this installation allows ({{max}})",
       "run_timeout_invalid": "The run bound is not a duration such as 36h or 90m",
       "pack_machine_invalid": "The machine of role {{role}} needs a positive vCPU count and RAM",
+      "pack_machine_vcpu": "{{platform}} has no machine of {{vcpu}} vCPU, which role {{role}} asks for. There are {{allowed}}",
       "pack_machine_and_stand": "Role {{role}} has both a machine and a stand: keep one",
       "pack_disk_not_sized": "Disk {{disk}} of role {{role}} has no size: the workload names none, set it on the machine",
       "pack_kind_changed": "This name already belongs to a package, and a test cannot take it, or the other way round. Choose another name."

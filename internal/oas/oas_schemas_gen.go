@@ -4386,6 +4386,7 @@ const (
 	ErrorReasonRunTimeoutTooLong                   ErrorReason = "run_timeout_too_long"
 	ErrorReasonRunTimeoutInvalid                   ErrorReason = "run_timeout_invalid"
 	ErrorReasonPackMachineInvalid                  ErrorReason = "pack_machine_invalid"
+	ErrorReasonPackMachineVcpu                     ErrorReason = "pack_machine_vcpu"
 	ErrorReasonPackMachineAndStand                 ErrorReason = "pack_machine_and_stand"
 	ErrorReasonPackDiskNotSized                    ErrorReason = "pack_disk_not_sized"
 	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
@@ -4629,6 +4630,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonRunTimeoutTooLong,
 		ErrorReasonRunTimeoutInvalid,
 		ErrorReasonPackMachineInvalid,
+		ErrorReasonPackMachineVcpu,
 		ErrorReasonPackMachineAndStand,
 		ErrorReasonPackDiskNotSized,
 		ErrorReasonPackBindingInvalid,
@@ -4962,6 +4964,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonRunTimeoutInvalid:
 		return []byte(s), nil
 	case ErrorReasonPackMachineInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackMachineVcpu:
 		return []byte(s), nil
 	case ErrorReasonPackMachineAndStand:
 		return []byte(s), nil
@@ -5536,6 +5540,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackMachineInvalid:
 		*s = ErrorReasonPackMachineInvalid
+		return nil
+	case ErrorReasonPackMachineVcpu:
+		*s = ErrorReasonPackMachineVcpu
 		return nil
 	case ErrorReasonPackMachineAndStand:
 		*s = ErrorReasonPackMachineAndStand

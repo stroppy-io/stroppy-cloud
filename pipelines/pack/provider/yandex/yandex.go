@@ -80,9 +80,37 @@ func Impls() builtins.Impls {
 // name another, highfreq-v3 for one.
 const Platform = "standard-v3"
 
-// Provider is the host's binding of the provider.
+// compute is the cloud's compute-optimized family.
+const compute = "highfreq-v3"
+
+// vcpus are the vCPU counts of a family at a full core: the even ones to 16,
+// then every fourth from 20 to most (doc:
+// https://yandex.cloud/en/docs/compute/concepts/performance-levels).
+func vcpus(most int) []int {
+	const evenTo, evenStep, step = 16, 2, 4
+
+	var out []int
+	for count := evenStep; count <= evenTo; count += evenStep {
+		out = append(out, count)
+	}
+
+	for count := evenTo + step; count <= most; count += step {
+		out = append(out, count)
+	}
+
+	return out
+}
+
+// Provider is the host's binding of the provider. A machine is created with
+// the software accelerated network, which highfreq-v3 has up to 52 vCPU of
+// its 56: the cloud's API refuses the rest.
 func Provider() host.Provider {
-	return host.Provider{Module: Module(), Impls: Impls(), Platform: Platform}
+	const generalMost, computeMost = 96, 52
+
+	return host.Provider{
+		Module: Module(), Impls: Impls(), Platform: Platform,
+		VCPUs: map[string][]int{Platform: vcpus(generalMost), compute: vcpus(computeMost)},
+	}
 }
 
 // keyOf is the key argument of a resource builtin.

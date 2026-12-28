@@ -875,7 +875,8 @@ a stand: `{vcpu, ram_gb, platform?, disks?}` — the provider's family
 `host.Provider.Platform`) and the size of each disk by key. A role the
 inputs count to no machines (no replicas) orders none. There is no
 default: a role without one is refused (`pack_machine_not_given`), one with
-no vCPU or RAM too (`pack_machine_invalid`), and a role given both a
+no vCPU or RAM too (`pack_machine_invalid`), one of a vCPU count the family
+does not come in (`pack_machine_vcpu`, `host.Provider.VCPUs`), and a role given both a
 machine and a stand (`pack_machine_and_stand`). A role on a stand runs on
 the stand's machines, each what its facts say. `POST /runs:roles` answers
 what a launch has to give on its inputs — the roles with their count,

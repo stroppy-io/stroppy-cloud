@@ -8432,6 +8432,8 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonRunTimeoutInvalid
 	case ErrorReasonPackMachineInvalid:
 		*s = ErrorReasonPackMachineInvalid
+	case ErrorReasonPackMachineVcpu:
+		*s = ErrorReasonPackMachineVcpu
 	case ErrorReasonPackMachineAndStand:
 		*s = ErrorReasonPackMachineAndStand
 	case ErrorReasonPackDiskNotSized:

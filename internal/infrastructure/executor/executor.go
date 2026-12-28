@@ -234,6 +234,8 @@ func bindingProblem(reason string, params map[string]string, detail string) erro
 		return errs.Invalid(detail).Because("pack_machine_not_given", named("role")...)
 	case spec.BindMachineInvalid:
 		return errs.Invalid(detail).Because("pack_machine_invalid", named("role")...)
+	case spec.BindMachineVCPU:
+		return errs.Invalid(detail).Because("pack_machine_vcpu", named("role", "platform", "vcpu", "allowed")...)
 	case spec.BindMachineAndStand:
 		return errs.Invalid(detail).Because("pack_machine_and_stand", named("role")...)
 	case spec.BindDiskNotSized:

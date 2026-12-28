@@ -169,6 +169,10 @@ func TestBindRefusesARoleWithoutItsMachine(t *testing.T) {
 	invalid.Machines["db"] = spec.MachineBinding{VCPU: 0, RAMGB: 32}
 	noRAM := machines()
 	noRAM.Machines["db"] = spec.MachineBinding{VCPU: 8}
+	odd := machines()
+	odd.Machines["runner"] = spec.MachineBinding{VCPU: 56, RAMGB: 112, Platform: "highfreq-v3"}
+	oddDefault := machines()
+	oddDefault.Machines["db"] = spec.MachineBinding{VCPU: 18, RAMGB: 72}
 	both := machines()
 	both.Stands = map[string]spec.StandBinding{"db": {Stand: "lab", Machines: []string{"pg-1", "pg-2"}}}
 
@@ -180,6 +184,8 @@ func TestBindRefusesARoleWithoutItsMachine(t *testing.T) {
 		{"no machine", without, spec.BindMachineNotGiven},
 		{"no vcpu", invalid, spec.BindMachineInvalid},
 		{"no ram", noRAM, spec.BindMachineInvalid},
+		{"a vcpu count the family has not", odd, spec.BindMachineVCPU},
+		{"a vcpu count the default family has not", oddDefault, spec.BindMachineVCPU},
 		{"a machine and a stand", both, spec.BindMachineAndStand},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -194,6 +200,29 @@ func TestBindRefusesARoleWithoutItsMachine(t *testing.T) {
 			require.Contains(t, []string{"db", "runner"}, refused.Params["role"])
 		})
 	}
+}
+
+// The refusal of a vCPU count says which ones there are; a family the
+// provider does not list is the cloud's to judge.
+func TestBindNamesTheVCPUCounts(t *testing.T) {
+	t.Parallel()
+
+	ordered := machines()
+	ordered.Machines["runner"] = spec.MachineBinding{VCPU: 56, RAMGB: 112, Platform: "highfreq-v3"}
+
+	l, _ := loaded(t, nil)
+	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, ordered, 100)
+
+	var refused *BindingError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, map[string]string{
+		"role": "runner", "platform": "highfreq-v3", "vcpu": "56",
+		"allowed": "2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52",
+	}, refused.Params)
+
+	ordered.Machines["runner"] = spec.MachineBinding{VCPU: 56, RAMGB: 112, Platform: "of-tomorrow"}
+	_, err = Bind(l.Thread, l.Test, l.Inputs, profile, nil, ordered, 100)
+	require.NoError(t, err)
 }
 
 func TestBindRefusesAnExistingStand(t *testing.T) {

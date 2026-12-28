@@ -252,7 +252,8 @@ activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
 Пакет машин не выбирает. Машину каждой роли задаёт привязка запуска:
 `spec.Binding.Machines` (`{vcpu, ram_gb, platform, disks}`) или машины
 стенда; умолчания нет (`bind.machineOf`: `pack_machine_not_given`,
-`pack_machine_invalid`, `pack_machine_and_stand`; диск без `need` и без
+`pack_machine_invalid`, `pack_machine_vcpu` — числа ядер семейства в
+`host.Provider.VCPUs`, `pack_machine_and_stand`; диск без `need` и без
 размера — `pack_disk_not_sized`). Пустая платформа — семейство провайдера
 по умолчанию (`host.Provider.Platform`, yandex — `standard-v3`). Стенд
 читает машину в `env.machine(role)` (`bind.RoleMachines`: заказанная или

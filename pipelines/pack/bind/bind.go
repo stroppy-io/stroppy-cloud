@@ -6,6 +6,7 @@
 package bind
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -18,6 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -132,7 +134,7 @@ func Bind(
 		Roles: map[string][]*Machine{}, External: binding.External,
 	}
 
-	if err := bindRoles(thread, bound, binding, stands); err != nil {
+	if err := bindRoles(thread, bound, profile.Provider, binding, stands); err != nil {
 		return nil, err
 	}
 
@@ -167,7 +169,9 @@ func Bind(
 
 // bindRoles binds every role of the stand: to the stand's machines its
 // binding names, else to the machine the launch orders.
-func bindRoles(thread *starlark.Thread, bound *Bound, binding spec.Binding, stands map[string]spec.BroughtStand) error {
+func bindRoles(
+	thread *starlark.Thread, bound *Bound, cloud string, binding spec.Binding, stands map[string]spec.BroughtStand,
+) error {
 	for _, role := range bound.Stand.Roles {
 		bindingOf := binding.Stands[role.Key]
 
@@ -190,7 +194,7 @@ func bindRoles(thread *starlark.Thread, bound *Bound, binding spec.Binding, stan
 			}
 		}
 
-		ordered, err := machineOf(binding, role.Key)
+		ordered, err := machineOf(cloud, binding, role.Key)
 		if err != nil {
 			return fmt.Errorf("stand: %w", err)
 		}
@@ -419,8 +423,9 @@ func leastFacts(machines []spec.BroughtMachine) decl.RoleMachine {
 
 // machineOf is the machine the launch orders for a role it does not bind to
 // a stand: refused when it gives none or one with no vCPU or RAM, and when
-// it gives one beside a stand's machines. None (zero) for a stand's role.
-func machineOf(binding spec.Binding, role string) (spec.MachineBinding, error) {
+// it gives one beside a stand's machines or of a vCPU count the cloud does
+// not make. None (zero) for a stand's role.
+func machineOf(cloud string, binding spec.Binding, role string) (spec.MachineBinding, error) {
 	machine, given := binding.Machines[role]
 	_, onStand := binding.Stands[role]
 	params := map[string]string{paramRole: role}
@@ -439,7 +444,25 @@ func machineOf(binding spec.Binding, role string) (spec.MachineBinding, error) {
 			fmt.Errorf("%w: role %q: %d vCPU, %g GB", ErrMachine, role, machine.VCPU, machine.RAMGB))
 	}
 
-	return machine, nil
+	return machine, vcpuRefused(cloud, role, machine)
+}
+
+// vcpuRefused refuses a machine of a vCPU count its family does not come in:
+// the cloud would refuse to create it and the run would wait for it in vain.
+func vcpuRefused(cloud, role string, machine spec.MachineBinding) error {
+	made := provider.Builtin()[cloud]
+	family := cmp.Or(machine.Platform, made.Platform)
+
+	counts, known := made.VCPUs[family]
+	if !known || slices.Contains(counts, machine.VCPU) {
+		return nil
+	}
+
+	allowed := strings.Trim(strings.ReplaceAll(fmt.Sprint(counts), " ", ", "), "[]")
+
+	return refused(spec.BindMachineVCPU, map[string]string{
+		paramRole: role, paramFamily: family, paramVCPU: strconv.Itoa(machine.VCPU), paramAllowed: allowed,
+	}, fmt.Errorf("%w: role %q: %s has no machine of %d vCPU, only %s", ErrMachine, role, family, machine.VCPU, allowed))
 }
 
 // bindRole is a role's count machines — as many as it counts on the inputs, each

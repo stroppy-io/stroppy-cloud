@@ -121,6 +121,9 @@ type Provider struct {
 	// Platform is the machine family a created machine is ordered as when
 	// the launch names none.
 	Platform string
+	// VCPUs are the vCPU counts each machine family comes in; a family
+	// that is not here is not checked.
+	VCPUs map[string][]int
 }
 
 // Host evaluates packages from one closure with one ABI.
