@@ -226,24 +226,41 @@ func (n Names) Rule(kind string, i int) string { return fmt.Sprintf("%s-%s-%d", 
 func xpReady(c xpv1.Condition) bool { return c.Status == corev1.ConditionTrue }
 
 // failedOn ends a resource's declaration at once when the cloud refuses it
-// for good (cloudRefusal): a quota or a permission does not change while
-// the run waits out the convergence timeout.
+// for good (cloudRefusal): a quota, a permission or a wrong request does not
+// change while the run waits out the convergence timeout.
 func failedOn[T any, PT interface {
 	*T
 	GetCondition(xpv1.ConditionType) xpv1.Condition
 }]() k8slib.Option[T] {
-	return k8slib.WithFailed(func(live *T) error { return cloudRefusal(PT(live).GetCondition(xpv1.TypeSynced)) })
+	return k8slib.WithFailed(func(live *T) error { return refusedForGood(PT(live)) })
 }
 
-// Refusals by what the cloud says. Permanent: an exhausted quota or missing
-// rights, which do not change while the run waits. Throttled: the API's
+// refusedForGood is the cloud's lasting refusal of an object, nil otherwise.
+func refusedForGood(live interface {
+	GetCondition(condition xpv1.ConditionType) xpv1.Condition
+},
+) error {
+	if err := cloudRefusal(live.GetCondition(xpv1.TypeSynced)); err != nil {
+		return err
+	}
+
+	return cloudRefusal(live.GetCondition(lastAsyncOperation))
+}
+
+// lastAsyncOperation is the condition in which a provider that creates in the
+// background puts the cloud's answer.
+const lastAsyncOperation xpv1.ConditionType = "LastAsyncOperation"
+
+// Refusals by what the cloud says. Permanent: an exhausted quota, missing
+// rights or a request that is wrong in itself, which do not change while the
+// run waits. Throttled: the API's
 // request rate (Yandex Cloud answers it with ResourceExhausted "Request quota
 // exceeded", AWS with RequestLimitExceeded or Throttling) and Yandex Cloud's
 // limit on operations under way at once; the controller retries the call on
 // its own, so it is not a refusal. Capacity shortages
 // (InsufficientInstanceCapacity) match neither and do recover.
 const (
-	permanentRefusal = quotaRefusal + `|` + rightsRefusal
+	permanentRefusal = quotaRefusal + `|` + rightsRefusal + `|` + wrongRequest
 	throttledRequest = `Request quota exceeded|number of active operations|` +
 		`RequestLimitExceeded|Throttling|[Rr]ate exceeded`
 )
@@ -254,6 +271,7 @@ var permanentPattern = regexp.MustCompile(permanentRefusal)
 const (
 	quotaRefusal  = `ResourceExhausted|Quota limit|[Qq]uota exceeded|LimitExceeded`
 	rightsRefusal = `PermissionDenied|[Pp]ermission denied|UnauthorizedOperation|AccessDenied`
+	wrongRequest  = `code = InvalidArgument`
 )
 
 var (
@@ -273,17 +291,25 @@ func passing(message string) bool {
 	return throttled.MatchString(message) && !yandexQuota.MatchString(message)
 }
 
-// cloudRefusal is the controller's sync failure when the cloud refused the
-// object for good, nil otherwise.
-func cloudRefusal(synced xpv1.Condition) error {
-	if synced.Status != corev1.ConditionFalse || synced.Reason != xpv1.ReasonReconcileError {
+// errCloudRefused is an object the cloud will not make however often it is asked.
+var errCloudRefused = errors.New("the cloud refused")
+
+// cloudRefusal is the controller's failure to sync or to create in the
+// background when the cloud refused the object for good, nil otherwise.
+func cloudRefusal(failure xpv1.Condition) error {
+	if failure.Status != corev1.ConditionFalse {
 		return nil
 	}
 
-	if passing(synced.Message) || !permanentPattern.MatchString(synced.Message) {
+	if failure.Type == xpv1.TypeSynced && failure.Reason != xpv1.ReasonReconcileError {
 		return nil
 	}
-	return errors.New(synced.Message)
+
+	if passing(failure.Message) || !permanentPattern.MatchString(failure.Message) {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %s", errCloudRefused, failure.Message)
 }
 
 // QuotaRefused says whether a readiness error is the cloud refusing a

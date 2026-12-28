@@ -18,8 +18,10 @@ func TestYandexZonalSubnets(t *testing.T) {
 			{Zone: "ru-central1-b", CIDR: "10.128.0.16/28"},
 		}},
 		Machines: []spec.Machine{
-			{Name: "a", Location: "ru-central1-a"}, {Name: "b", Location: "ru-central1-b"},
-			{Name: "d", Location: "ru-central1-d"}, {Name: "runner"},
+			{Name: "a", Location: "ru-central1-a"},
+			{Name: "b", Location: "ru-central1-b"},
+			{Name: "d", Location: "ru-central1-d"},
+			{Name: "runner"},
 		},
 	}
 	subnets, err := yandexSubnets(run, "test-subnet")

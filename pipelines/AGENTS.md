@@ -461,7 +461,9 @@ activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
   SG → (свой шлюз → маршруты) → подсети → VM/диски (managed YDB — под
   подсетями), сеть профиля вне дерева; AWS VPC → IGW → маршруты → подсеть →
   SG → VM. Каждый облачный ресурс объявляется с `failedOn[T]()`:
-  отказ облака по квоте/правам завершает объявление сразу. Лимит частоты
+  отказ облака по квоте, правам или из-за неверного запроса (InvalidArgument)
+  завершает объявление сразу, в каком бы условии он ни пришёл — `Synced` или
+  `LastAsyncOperation`. Лимит частоты
   запросов к API (YC `ResourceExhausted … Request quota exceeded`, AWS
   `RequestLimitExceeded`/`Throttling`) и предел YC на одновременные операции
   (`… maximum number of active operations …`) отказом не считаются:

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	xpv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
+	"github.com/stretchr/testify/require"
+	compute "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/compute/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -13,6 +15,12 @@ func TestCloudRefusalOnlyForGood(t *testing.T) {
 	synced := func(status corev1.ConditionStatus, reason xpv1.ConditionReason, msg string) xpv1.Condition {
 		return xpv1.Condition{Type: xpv1.TypeSynced, Status: status, Reason: reason, Message: msg}
 	}
+	background := func(status corev1.ConditionStatus, msg string) xpv1.Condition {
+		return xpv1.Condition{Type: lastAsyncOperation, Status: status, Reason: "ApplyFailure", Message: msg}
+	}
+	// What Yandex Cloud answered to four machines of run 649a86ad.
+	const noSuchCores = `apply failed: Error while requesting API to create instance: rpc error: code = InvalidArgument desc = software accelerated network ` +
+		`is not available for the specified number of cores with 100% core fraction on platform "highfreq-v3"; supported core number: 2, 4, 6, 8: `
 	for _, tc := range []struct {
 		name string
 		c    xpv1.Condition
@@ -31,12 +39,37 @@ func TestCloudRefusalOnlyForGood(t *testing.T) {
 		{"aws throttling", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "api error Throttling: Rate exceeded"), false},
 		// A quota on how often something is created is a quota: its room comes back in hours, not between two retries.
 		{"yandex creation rate quota", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: apply failed: Error while requesting API to create instance: rpc error: code = ResourceExhausted desc = Quota vpc.externalAddressesCreation.rate exceeded: "), true},
+		{"yandex wrong request", synced(corev1.ConditionFalse, xpv1.ReasonReconcileError, "create failed: "+noSuchCores), true},
+		{"wrong request in the background", background(corev1.ConditionFalse, noSuchCores), true},
+		{"rights in the background", background(corev1.ConditionFalse, "rpc error: code = PermissionDenied desc = Permission denied"), true},
+		{"request rate in the background", background(corev1.ConditionFalse, "rpc error: code = ResourceExhausted desc = Request quota exceeded: "), false},
+		{"another object still being created", background(corev1.ConditionFalse, "rpc error: code = NotFound desc = Subnet not found"), false},
+		{"created in the background", background(corev1.ConditionTrue, ""), false},
+		{"no background operation", xpv1.Condition{Type: lastAsyncOperation, Status: corev1.ConditionUnknown}, false},
 		{"synced", synced(corev1.ConditionTrue, xpv1.ReasonReconcileSuccess, ""), false},
 	} {
 		if got := cloudRefusal(tc.c) != nil; got != tc.fail {
 			t.Errorf("%s: refusal %v, want %v", tc.name, got, tc.fail)
 		}
 	}
+}
+
+// A machine whose creation failed in the background ends its declaration,
+// whichever of the two conditions carries the cloud's answer.
+func TestEitherConditionRefuses(t *testing.T) {
+	t.Parallel()
+
+	const denied = "rpc error: code = PermissionDenied desc = Permission denied"
+
+	var background, foreground, fine compute.Instance
+
+	background.SetConditions(xpv1.ReconcileSuccess(), xpv1.Condition{Type: lastAsyncOperation, Status: corev1.ConditionFalse, Message: denied})
+	foreground.SetConditions(xpv1.ReconcileError(errors.New(denied)))
+	fine.SetConditions(xpv1.ReconcileSuccess())
+
+	require.ErrorContains(t, refusedForGood(&background), denied)
+	require.ErrorContains(t, refusedForGood(&foreground), denied)
+	require.NoError(t, refusedForGood(&fine))
 }
 
 func TestQuotaRefused(t *testing.T) {
