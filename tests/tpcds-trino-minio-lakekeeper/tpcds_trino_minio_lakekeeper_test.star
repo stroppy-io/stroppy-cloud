@@ -1,4 +1,5 @@
 load("@testing", "t")
+load("stroppy/iceberg-load@v1", "writers")
 load("test.star", "tpcds_trino_minio_lakekeeper")
 
 REPORT = json.encode({"metrics": {}, "errors": {"terminal_errors": 0}, "workload_reports": [
@@ -25,3 +26,7 @@ def test_loads_then_gathers_statistics_then_asks():
 def test_no_span_for_every_read():
     st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
     t.eq("tracing.enabled" in st.trino.files(st.engine.first())["/etc/trino/config.properties"], False)
+
+def test_as_many_files_at_once_as_the_generator_bears():
+    at_once = lambda cpu, ram: writers(t.stand(tpcds_trino_minio_lakekeeper, machines = {"runner": {"vcpu": cpu, "ram_gb": ram}}).runner.first())
+    t.eq([at_once(4, 8), at_once(32, 64), at_once(16, 16), at_once(2, 1)], [4, 32, 8, 1])
