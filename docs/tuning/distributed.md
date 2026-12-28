@@ -13,7 +13,7 @@
 | прозрачные huge pages | `madvise` (`kernel` пакета) | так просит документация; тест передаёт в `database_host` |
 | `--max-offset` | 500ms | значение CockroachDB; часы держит `host.clock_sync` (на стендах расходятся не больше чем на 2 мс). При 2s узел принимает запросы не дальше 1 с вперёд своих часов, и `CREATE INDEX` получает `request timestamp too far in future` |
 | `kv.snapshot_rebalance.max_rate` | 128MiB | в гайде 256, сеть и диск облачной ВМ слабее |
-| `sql.txn.repeatable_read_isolation.enabled` | true | stroppy просит REPEATABLE READ; иначе транзакция повышается до SERIALIZABLE |
+| `sql.txn.repeatable_read_isolation.enabled` | true, кроме 24.1 | stroppy просит REPEATABLE READ; иначе транзакция повышается до SERIALIZABLE. В 24.1 такой настройки нет, и без лицензии там всегда SERIALIZABLE |
 | `gc.ttlseconds` | 600 (`gc_seconds`) | меньше старых версий строк; долгой загрузке нужно больше |
 
 Число узлов нечётное. Один узел пишет без кворума, три — с кворумом 2 из 3:

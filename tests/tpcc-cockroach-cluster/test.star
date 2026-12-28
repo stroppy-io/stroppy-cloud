@@ -39,7 +39,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_cockroach_cluster = test(
-    "stroppy/tpcc-cockroach-cluster", "1.0.3",
+    "stroppy/tpcc-cockroach-cluster", "1.0.4",
     inputs = [cockroach_fields.version, nodes, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors], score = tpmc,

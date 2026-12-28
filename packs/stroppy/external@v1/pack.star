@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/external",
-    version = "1.0.3",
+    version = "1.0.4",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/protocols@v1": "1.0.3",
+        "stroppy/protocols@v1": "1.0.4",
     },
 )

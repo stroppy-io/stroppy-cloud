@@ -89,8 +89,10 @@ def cockroach(on, key = "cockroach", version = "25.4", data = None, settings = {
         script += ["until %s -e 'SELECT 1'; do sleep 3; done" % sql, "%s -f %s" % (sql, _settings)]
         return ["-c", "\n".join(script)]
 
-    own = dict({"diagnostics.reporting.enabled": "false", "kv.snapshot_rebalance.max_rate": "'128MiB'",
-                "sql.txn.repeatable_read_isolation.enabled": "true"}, **settings)
+    own = {"diagnostics.reporting.enabled": "false", "kv.snapshot_rebalance.max_rate": "'128MiB'"}
+    if version != "24.1":  # it has no such setting: without a licence it runs REPEATABLE READ as SERIALIZABLE
+        own["sql.txn.repeatable_read_isolation.enabled"] = "true"
+    own.update(settings)
     form = job(key + "_init", on = on.first(), after = [server], image = image, entrypoint = ["/bin/sh"], cmd = init, files = {
         _settings: "".join(["SET CLUSTER SETTING %s = %s;\n" % (name, own[name]) for name in sorted(own)]) +
                    "ALTER RANGE default CONFIGURE ZONE USING gc.ttlseconds = %d;\n" % gc_seconds})
