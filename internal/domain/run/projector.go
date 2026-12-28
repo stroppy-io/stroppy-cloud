@@ -314,6 +314,9 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 			return
 		}
 	}
+
+	p.observeRefusal(ctx, sctx, &r)
+
 	state, status, lastID := r.State, r.Status, r.LastEventID
 	finished := false
 	stream, stopStream := context.WithTimeout(sctx, p.window)
@@ -393,6 +396,42 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 		r.State = state
 		p.finish(ctx, sctx, r, final, reason, time.Now().UTC())
+	}
+}
+
+// observeRefusal notes what a run whose machines are being created waits for
+// when the cloud refuses it, once a window; past that phase the note goes.
+func (p *Projector) observeRefusal(ctx, sctx context.Context, followed *Run) {
+	var pending *PendingActivity
+
+	if followed.Phase == PhaseProvisioning {
+		refused, found, err := p.graphene.Refused(sctx, followed.GrapheneID())
+		if err != nil {
+			p.log.Debug("projector: refusal", xlog.String("run", followed.ID.String()), xlog.Error("error", err))
+
+			return
+		}
+
+		if found {
+			pending = &refused
+		}
+	}
+
+	before := followed.State.Pending
+	if pending == nil && before == nil {
+		return
+	}
+
+	if pending != nil {
+		pending.Since = time.Now().UTC()
+		if before != nil && before.Activity == pending.Activity {
+			pending.Since = before.Since
+		}
+	}
+
+	followed.State.Pending = pending
+	if err := p.repo.SetProjection(ctx, followed.ID, followed.State, followed.LastEventID); err != nil {
+		p.log.Warn("projector: refusal", xlog.String("run", followed.ID.String()), xlog.Error("error", err))
 	}
 }
 

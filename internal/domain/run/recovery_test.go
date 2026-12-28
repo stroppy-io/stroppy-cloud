@@ -97,6 +97,7 @@ type recoveryGraphene struct {
 	raw                                                 json.RawMessage
 	held                                                []Holding
 	secretErr                                           error
+	refused                                             PendingActivity
 }
 
 func (g *recoveryGraphene) StartRun(_ context.Context, id, _ string, params any, _ map[string]string) error {
@@ -123,6 +124,10 @@ func (g *recoveryGraphene) Events(_ context.Context, _ string, after int64, _ bo
 
 func (g *recoveryGraphene) RunStatus(context.Context, string) (string, error) {
 	return g.status, g.statusErr
+}
+
+func (g *recoveryGraphene) Refused(context.Context, string) (PendingActivity, bool, error) {
+	return g.refused, g.refused.Activity != "", nil
 }
 
 func (g *recoveryGraphene) RunClose(context.Context, string) (json.RawMessage, string, error) {

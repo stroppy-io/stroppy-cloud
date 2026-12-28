@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
+	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 )
@@ -84,4 +85,40 @@ func TestHasRunSecretReadsTheRecordsPhase(t *testing.T) {
 			}
 		})
 	}
+}
+
+type pendingRunsAPI struct {
+	managementv1connect.RunsAPIClient
+	notes []string
+}
+
+func (g pendingRunsAPI) RunStatus(context.Context, *connect.Request[managementv1.RunStatusRequest]) (
+	*connect.Response[managementv1.RunStatusResponse], error,
+) {
+	out := &managementv1.RunStatusResponse{Status: "running"}
+	for _, note := range g.notes {
+		out.Pending = append(out.Pending, &managementv1.PendingActivity{ActivityType: "declare", Attempt: 1, HeartbeatDetail: note})
+	}
+
+	return connect.NewResponse(out), nil
+}
+
+// The refused resource is found among the steps that only wait.
+func TestRefusedReadsTheStepsNote(t *testing.T) {
+	t.Parallel()
+
+	const kind = "k8s.compute.yandex-cloud.jet.crossplane.io.v1alpha1.Instance/"
+
+	const refusal = "LastAsyncOperation=False (ApplyFailure: rpc error: code = ResourceExhausted, not enough resources in zone)"
+
+	waiting := []string{"", kind + "db-1: creating", "doing something else"}
+
+	_, found, err := (&Client{Runs: pendingRunsAPI{notes: waiting}}).Refused(context.Background(), "r")
+	require.NoError(t, err)
+	require.False(t, found)
+
+	refused, found, err := (&Client{Runs: pendingRunsAPI{notes: append(waiting, kind+"db-2: creating, "+refusal)}}).Refused(context.Background(), "r")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, run.PendingActivity{Activity: "db-2", Attempt: 1, LastFailure: refusal}, refused)
 }

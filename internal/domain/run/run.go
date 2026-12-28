@@ -474,6 +474,9 @@ type Graphene interface {
 	// when it failed) and the failure message.
 	RunClose(ctx context.Context, runID string) (json.RawMessage, string, error)
 	RunStatus(ctx context.Context, runID string) (string, error)
+	// Refused is the machine or another resource the run waits for because
+	// the cloud refuses it for now; false when nothing is refused.
+	Refused(ctx context.Context, runID string) (PendingActivity, bool, error)
 	// Events streams the run's Graphene events after an id; follow keeps
 	// the stream open until the run finishes or ctx ends.
 	Events(ctx context.Context, runID string, afterID int64, follow bool, fn func(RawEvent) error) error

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 )
 
 // lateRepo records whether a projection write got a live context.
@@ -67,4 +68,37 @@ func TestFollowWindowEndsReadingNotWriting(t *testing.T) {
 	if graphene.statusCalls != 0 {
 		t.Fatalf("a window that ended normally asked the run status %d times", graphene.statusCalls)
 	}
+}
+
+// A run whose machines are being created names the one the cloud refuses,
+// since when, and forgets it once there is no refusal or the phase is over.
+func TestFollowNotesTheRefusal(t *testing.T) {
+	t.Parallel()
+
+	base, g, p := recoveryFixture()
+	g.events = nil
+	g.status = "running"
+	base.r.Status, base.r.Phase = StatusRunning, PhaseProvisioning
+	p.window, p.grace = 20*time.Millisecond, time.Second
+
+	follow := func() *PendingActivity {
+		p.follow(context.Background(), Live{ID: base.r.ID})
+
+		return base.r.State.Pending
+	}
+
+	require.Nil(t, follow())
+
+	g.refused = PendingActivity{Activity: "db-1", LastFailure: "not enough resources in zone"}
+	first := follow()
+	require.Equal(t, "db-1", first.Activity)
+	require.Equal(t, "not enough resources in zone", first.LastFailure)
+	require.False(t, first.Since.IsZero())
+	require.Equal(t, first.Since, follow().Since)
+
+	g.refused.Activity = "db-2"
+	require.Equal(t, "db-2", follow().Activity)
+
+	base.r.Phase = PhaseDeploying
+	require.Nil(t, follow())
 }

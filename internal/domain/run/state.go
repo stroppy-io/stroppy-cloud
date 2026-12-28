@@ -92,7 +92,8 @@ type ContainerState struct {
 	ID      string `json:"id,omitempty"`
 }
 
-// PendingActivity is what the run is stuck on.
+// PendingActivity is what the run is stuck on: a resource the cloud refuses
+// for now, and its answer.
 type PendingActivity struct {
 	Activity    string    `json:"activity"`
 	Attempt     int       `json:"attempt"`

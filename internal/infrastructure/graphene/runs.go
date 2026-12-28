@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
@@ -147,6 +149,27 @@ func (c *Client) RunStatus(ctx context.Context, runID string) (string, error) {
 		return "", fmt.Errorf("graphene: get %s: %w", runID, err)
 	}
 	return resp.Msg.GetStatus(), nil
+}
+
+// Refused is the first resource the run waits for that the cloud refuses for
+// now. The step says it in its note, "<kind>/<name>: <phase>, <refusal>"; a
+// resource that is only being created has no refusal there.
+func (c *Client) Refused(ctx context.Context, runID string) (run.PendingActivity, bool, error) {
+	resp, err := c.Runs.RunStatus(ctx, connect.NewRequest(&managementv1.RunStatusRequest{RunId: runID}))
+	if err != nil {
+		return run.PendingActivity{}, false, fmt.Errorf("graphene: status of %s: %w", runID, err)
+	}
+
+	for _, step := range resp.Msg.GetPending() {
+		resource, progress, _ := strings.Cut(step.GetHeartbeatDetail(), ": ")
+		if _, refusal, refused := strings.Cut(progress, ", "); refused {
+			return run.PendingActivity{
+				Activity: path.Base(resource), Attempt: int(step.GetAttempt()), LastFailure: refusal,
+			}, true, nil
+		}
+	}
+
+	return run.PendingActivity{}, false, nil
 }
 
 // CancelRun asks for a graceful cancel.
