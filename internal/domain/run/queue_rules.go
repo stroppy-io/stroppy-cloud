@@ -89,6 +89,44 @@ func (g *going) wait(systems []string) Queue {
 	return Queue{}
 }
 
+// creating counts the machines being created: those of every admitted run
+// whose stand is not up yet.
+type creating struct {
+	// limit of 0 holds nothing.
+	limit    int
+	machines int
+	// waited: a stand already waits for its turn, the ones behind it do too.
+	waited bool
+}
+
+// wait holds a stand that does not fit the limit whole. One over the limit
+// is created when no other is, or it would wait forever.
+func (c *creating) wait(demand *pipelinespec.Run) Queue {
+	machines := orderedMachines(demand)
+	if c.limit == 0 || machines == 0 {
+		return Queue{}
+	}
+
+	if c.waited || (c.machines > 0 && c.machines+machines > c.limit) {
+		c.waited = true
+
+		return Queue{WaitingFor: WaitCreating}
+	}
+
+	return Queue{}
+}
+
+func (c *creating) add(demand *pipelinespec.Run) { c.machines += orderedMachines(demand) }
+
+// orderedMachines is how many machines a run has the provider create.
+func orderedMachines(demand *pipelinespec.Run) int {
+	if demand.Resume != nil {
+		return 0
+	}
+
+	return len(demand.Machines)
+}
+
 // systemsOf is what a run has under test.
 func systemsOf(r *Run) []string {
 	if r.Snapshot.Pack == nil || r.Snapshot.Pack.Topology == nil {

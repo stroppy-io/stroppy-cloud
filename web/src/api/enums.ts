@@ -56,7 +56,7 @@ export const runPhaseValues = ["queued", "provisioning", "deploying", "workload"
 
 export const runStatusValues = ["pending", "running", "cancelling", "completed", "failed", "cancelled"] as const satisfies readonly Schemas['RunStatus'][]
 
-export const runWaitReasonValues = ["pipelines", "quota", "quota_unknown", "provider", "suspended", "subnets", "stand_leased", "paused", "failures", "spare_machines", "at_once"] as const satisfies readonly Schemas['RunWaitReason'][]
+export const runWaitReasonValues = ["pipelines", "quota", "quota_unknown", "provider", "suspended", "subnets", "stand_leased", "paused", "failures", "spare_machines", "at_once", "creating_at_once"] as const satisfies readonly Schemas['RunWaitReason'][]
 
 export const scheduleTargetKindValues = ["preset", "matrix"] as const satisfies readonly Schemas['ScheduleTargetKind'][]
 

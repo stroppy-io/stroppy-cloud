@@ -392,6 +392,8 @@
     },
     "spare_machines": "Machines to leave free",
     "spare_machines_hint": "The queue never takes this many machines of the provider's instance quota, so other systems in the same cloud have room to grow.",
+    "creating_at_once": "Machines created at once",
+    "creating_at_once_hint": "A run waits in the queue until all its machines fit this number. A run that needs more is created when no other is. 0 means no limit.",
     "stop_after_failures": "Stop after failures in a row",
     "stop_after_failures_hint": "The queue pauses once this many runs in a row have failed. 0 means never.",
     "atOnce": "Runs at the same time",

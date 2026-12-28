@@ -17,6 +17,7 @@ type queueView struct {
 		Paused            bool   `json:"paused"`
 		PauseReason       string `json:"pause_reason"`
 		SpareMachines     int    `json:"spare_machines"`
+		CreatingAtOnce    int    `json:"creating_at_once"`
 		StopAfterFailures int    `json:"stop_after_failures"`
 		AtOnce            []struct {
 			System string `json:"system"`
@@ -93,12 +94,14 @@ func TestE2EQueueRules(t *testing.T) {
 	e.want(e.req(http.MethodGet, base+"/settings", nil, tok), http.StatusOK, &st)
 	require.False(t, st.Queue.Paused)
 	require.Zero(t, st.Queue.SpareMachines)
+	require.Zero(t, st.Queue.CreatingAtOnce)
 	require.Empty(t, st.Queue.AtOnce)
 
 	limit := func(system string) map[string]any { return map[string]any{"system": system, "runs": 1} }
-	rules := map[string]any{"spare_machines": 5, "at_once": []any{limit("YDB")}}
+	rules := map[string]any{"spare_machines": 5, "creating_at_once": 40, "at_once": []any{limit("YDB")}}
 	e.want(e.req(http.MethodPatch, base+"/settings", map[string]any{"queue": rules}, tok), http.StatusOK, &st)
 	require.Equal(t, 5, st.Queue.SpareMachines)
+	require.Equal(t, 40, st.Queue.CreatingAtOnce)
 	require.Len(t, st.Queue.AtOnce, 1)
 	require.Equal(t, "YDB", st.Queue.AtOnce[0].System)
 

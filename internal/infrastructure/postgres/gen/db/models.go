@@ -97,6 +97,7 @@ type TenantSettings struct {
 	UpdatedAt              time.Time
 	QueuePause             string
 	QueueSpareMachines     int32
+	QueueCreatingAtOnce    int32
 	QueueStopAfterFailures int32
 	QueueAtOnce            json.RawMessage
 	QueueCountsFrom        time.Time

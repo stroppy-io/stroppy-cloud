@@ -94,6 +94,7 @@ function QueueRules({ queue, canEdit }: { queue: Schemas['QueueSettings']; canEd
     }
     return z.object({
       spare_machines: whole(0, 10_000),
+      creating_at_once: whole(0, 10_000),
       stop_after_failures: whole(0, 100),
       at_once: z
         .array(
@@ -120,6 +121,7 @@ function QueueRules({ queue, canEdit }: { queue: Schemas['QueueSettings']; canEd
   const form = useForm({
     defaultValues: {
       spare_machines: queue.spare_machines,
+      creating_at_once: queue.creating_at_once,
       stop_after_failures: queue.stop_after_failures,
       at_once: queue.at_once,
     },
@@ -145,7 +147,7 @@ function QueueRules({ queue, canEdit }: { queue: Schemas['QueueSettings']; canEd
         void form.handleSubmit()
       }}
     >
-      {(['spare_machines', 'stop_after_failures'] as const).map((name) => (
+      {(['spare_machines', 'creating_at_once', 'stop_after_failures'] as const).map((name) => (
         <form.Field key={name} name={name}>
           {(field) => (
             <Field

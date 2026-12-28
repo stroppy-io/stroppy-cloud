@@ -252,20 +252,9 @@ func (s *Service) decideWithImage(
 		return decisionOut, nil
 	}
 
-	starting, err := s.repo.Starting(ctx, tenantID)
+	held, created, err := s.startingRoom(ctx, tenantID, rules.CreatingAtOnce)
 	if err != nil {
 		return decisionOut, err
-	}
-	held := map[uuid.UUID][]pipelinespec.Run{}
-	for _, st := range starting {
-		spec, err := s.startingDemand(ctx, st)
-		if err != nil {
-			return decisionOut, err
-		}
-
-		if spec.Resume == nil {
-			held[st.ProfileID] = append(held[st.ProfileID], spec)
-		}
 	}
 
 	systems, err := s.repo.GoingSystems(ctx, tenantID)
@@ -276,7 +265,7 @@ func (s *Service) decideWithImage(
 	room := queueRoom{
 		pools: map[uuid.UUID]*subnetPool{},
 		held:  held, quotas: quotas,
-		going: newGoing(rules.AtOnce, systems), spare: rules.SpareMachines,
+		going: newGoing(rules.AtOnce, systems), spare: rules.SpareMachines, creating: created,
 	}
 
 	for i := range queued {
@@ -301,6 +290,36 @@ func (s *Service) decideWithImage(
 	}
 
 	return decisionOut, nil
+}
+
+// startingRoom is what the admitted runs whose machines may not exist yet
+// take: their demands by profile and the machines being created.
+func (s *Service) startingRoom(
+	ctx context.Context, tenantID uuid.UUID, limit int,
+) (map[uuid.UUID][]pipelinespec.Run, creating, error) {
+	created := creating{limit: limit}
+
+	starting, err := s.repo.Starting(ctx, tenantID)
+	if err != nil {
+		return nil, created, err
+	}
+
+	held := map[uuid.UUID][]pipelinespec.Run{}
+
+	for _, st := range starting {
+		demand, err := s.startingDemand(ctx, st)
+		if err != nil {
+			return nil, created, err
+		}
+
+		created.add(&demand)
+
+		if demand.Resume == nil {
+			held[st.ProfileID] = append(held[st.ProfileID], demand)
+		}
+	}
+
+	return held, created, nil
 }
 
 // queueWait checks the tenant again because admission can follow launch much later.
@@ -329,7 +348,8 @@ type queueRoom struct {
 	quotas map[uuid.UUID]quotaRead
 	going  *going
 	// spare is how many machines of the quota stay free.
-	spare int
+	spare    int
+	creating creating
 }
 
 func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReason) {
@@ -372,6 +392,10 @@ func (s *Service) decideOne(
 		return quota, nil, nil
 	}
 
+	if wait := room.creating.wait(&demand); wait.WaitingFor != "" {
+		return wait, nil, nil
+	}
+
 	rewritten, trial, wait, err := s.trialSubnet(ctx, tenantID, row, room, &demand)
 	if err != nil || wait.WaitingFor != "" {
 		return wait, nil, err
@@ -397,6 +421,7 @@ func (s *Service) decideOne(
 	}
 
 	room.going.add(systems)
+	room.creating.add(&demand)
 
 	return Queue{}, rewritten, nil
 }
@@ -492,7 +517,7 @@ func scheduledReservation(r Run, admitted bool, waiting WaitReason) (pipelinespe
 	switch waiting {
 	case WaitQuota, WaitSubnets, WaitSpareMachines:
 	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitStandLeased,
-		WaitPaused, WaitFailures, WaitAtOnce:
+		WaitPaused, WaitFailures, WaitAtOnce, WaitCreating:
 		// Nothing of the tenant starts on these, so there is nothing to keep.
 		return pipelinespec.Run{}, false
 	default:

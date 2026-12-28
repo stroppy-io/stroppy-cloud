@@ -331,11 +331,12 @@ components:
     QueueSettings:
       type: object
       description: What holds the run queue besides the provider's quotas.
-      required: [paused, spare_machines, stop_after_failures, at_once]
+      required: [paused, spare_machines, creating_at_once, stop_after_failures, at_once]
       properties:
         paused: { type: boolean, description: No queued run starts; the ones already started go on. }
         pause_reason: { $ref: '#/components/schemas/QueuePauseReason' }
         spare_machines: { $ref: '#/components/schemas/QueueSpareMachines' }
+        creating_at_once: { $ref: '#/components/schemas/QueueCreatingAtOnce' }
         stop_after_failures: { $ref: '#/components/schemas/QueueStopAfterFailures' }
         at_once: { $ref: '#/components/schemas/QueueAtOnce' }
     QueueSettingsPatch:
@@ -343,6 +344,7 @@ components:
       properties:
         paused: { type: boolean }
         spare_machines: { $ref: '#/components/schemas/QueueSpareMachines' }
+        creating_at_once: { $ref: '#/components/schemas/QueueCreatingAtOnce' }
         stop_after_failures: { $ref: '#/components/schemas/QueueStopAfterFailures' }
         at_once: { $ref: '#/components/schemas/QueueAtOnce' }
     QueuePauseReason:
@@ -354,6 +356,13 @@ components:
       minimum: 0
       maximum: 10000
       description: How many machines of the provider's instance quota the queue leaves free.
+    QueueCreatingAtOnce:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: >-
+        How many machines are created at the same time; 0 — any number. A run that does not fit
+        waits whole, and one that needs more than this is created when no other is.
     QueueStopAfterFailures:
       type: integer
       minimum: 0

@@ -28,6 +28,9 @@ type Queue struct {
 	Pause PauseReason
 	// SpareMachines of the provider's instance quota stay free.
 	SpareMachines int
+	// CreatingAtOnce is how many machines are created at the same time;
+	// 0 = any number.
+	CreatingAtOnce int
 	// StopAfterFailures pauses the queue once this many runs in a row,
 	// ended after CountsFrom, have failed; 0 = never.
 	StopAfterFailures int
@@ -45,6 +48,7 @@ type AtOnce struct {
 type QueuePatch struct {
 	Paused            *bool
 	SpareMachines     *int
+	CreatingAtOnce    *int
 	StopAfterFailures *int
 	AtOnce            []AtOnce
 }

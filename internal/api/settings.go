@@ -83,6 +83,10 @@ func queuePatchOf(req *oas.QueueSettingsPatch) settings.QueuePatch {
 		patch.SpareMachines = new(int(v))
 	}
 
+	if v, ok := req.CreatingAtOnce.Get(); ok {
+		patch.CreatingAtOnce = new(int(v))
+	}
+
 	if v, ok := req.StopAfterFailures.Get(); ok {
 		patch.StopAfterFailures = new(int(v))
 	}
@@ -100,6 +104,7 @@ func queuePatchOf(req *oas.QueueSettingsPatch) settings.QueuePatch {
 func queueSettingsOf(queue *settings.Queue) oas.QueueSettings {
 	out := oas.QueueSettings{
 		Paused: queue.Pause != settings.NotPaused, SpareMachines: oas.QueueSpareMachines(queue.SpareMachines),
+		CreatingAtOnce:    oas.QueueCreatingAtOnce(queue.CreatingAtOnce),
 		StopAfterFailures: oas.QueueStopAfterFailures(queue.StopAfterFailures),
 		AtOnce:            make(oas.QueueAtOnce, 0, len(queue.AtOnce)),
 	}

@@ -735,6 +735,7 @@
     "paused": "The queue is paused. Resume it in Settings",
     "failures": "The queue stopped after failed runs in a row. Resume it in Settings",
     "spare_machines": "Needs {{need}} machines, {{free}} are free: Settings tell the queue to leave the rest",
+    "creating_at_once": "Waiting while the machines of other runs are created: Settings limit how many are created at once",
     "at_once": "Waiting for another {{system}} run to end: Settings limit how many go at once",
     "stand_leased": "Waiting for another run to release the stand",
     "subnets": "No free addresses in the provider network range {{detail}}: waiting for other runs to end"

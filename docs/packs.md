@@ -1282,6 +1282,9 @@ identify package runs by `pack.test` and `pack.closure_sha256`.
 **Queue rules.** The tenant holds its queue with rules of its own, all off
 by default (`queue` in `/api/v1/t/{slug}/settings`, Settings → Queue): a pause;
 `spare_machines` of the provider's instance quota that the queue never takes;
+`creating_at_once`, how many machines are created at the same time (those of a
+started run count until its stand is up; a run waits whole, nobody overtakes
+it, and one that needs more than the limit is created alone);
 `at_once`, how many runs of a system go at the same time (its name as the
 test's `system` gives it, any letter case; every started and unfinished run
 counts); `stop_after_failures`, after which many failed runs in a row the

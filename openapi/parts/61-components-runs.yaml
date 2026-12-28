@@ -271,7 +271,7 @@ components:
         detail: { type: string, description: 'State behind pipelines, provider and quota_unknown; the address pool behind subnets.' }
     RunWaitReason:
       type: string
-      enum: [pipelines, quota, quota_unknown, provider, suspended, subnets, stand_leased, paused, failures, spare_machines, at_once]
+      enum: [pipelines, quota, quota_unknown, provider, suspended, subnets, stand_leased, paused, failures, spare_machines, at_once, creating_at_once]
       description: >-
         pipelines — the tenant's pipelines are not pushed at this server's revision yet;
         quota — a provider quota has no room; quota_unknown — the quotas could
@@ -280,7 +280,8 @@ components:
         free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use;
         paused — the queue is paused; failures — the queue paused itself after runs failed in a row;
         spare_machines — the run would take the machines the queue leaves free (need, free);
-        at_once — as many runs of the system (detail) go as the queue lets at the same time.
+        at_once — as many runs of the system (detail) go as the queue lets at the same time;
+        creating_at_once — as many machines are being created as the queue lets at the same time.
     RunSnapshot:
       type: object
       description: Definition frozen at launch.

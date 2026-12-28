@@ -915,7 +915,13 @@ const DEFAULT_SETTINGS: TenantSettings = {
   run_retention_days: 30,
   default_rating: { tenant: true, global: false },
   default_keep: '0s',
-  queue: { paused: false, spare_machines: 0, stop_after_failures: 0, at_once: [] },
+  queue: {
+    paused: false,
+    spare_machines: 0,
+    creating_at_once: 0,
+    stop_after_failures: 0,
+    at_once: [],
+  },
 }
 
 const PROV_ID = 'prov-yc-main'

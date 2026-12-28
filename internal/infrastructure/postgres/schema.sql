@@ -124,6 +124,7 @@ CREATE TABLE tenant_settings (
     updated_at          timestamptz NOT NULL DEFAULT now(),
     queue_pause         text        NOT NULL DEFAULT '' CHECK (queue_pause IN ('', 'user', 'failures')),
     queue_spare_machines int        NOT NULL DEFAULT 0,
+    queue_creating_at_once int      NOT NULL DEFAULT 0,
     queue_stop_after_failures int   NOT NULL DEFAULT 0,
     queue_at_once       jsonb       NOT NULL DEFAULT '[]'::jsonb,
     queue_counts_from   timestamptz NOT NULL DEFAULT now()

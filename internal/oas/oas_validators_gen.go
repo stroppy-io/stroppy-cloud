@@ -10235,6 +10235,24 @@ func (s *QueueAtOnceItem) Validate() error {
 	return nil
 }
 
+func (s QueueCreatingAtOnce) Validate() error {
+	alias := (int)(s)
+	if err := (validate.Int{
+		MinSet:        true,
+		Min:           0,
+		MaxSet:        true,
+		Max:           10000,
+		MinExclusive:  false,
+		MaxExclusive:  false,
+		MultipleOfSet: false,
+		MultipleOf:    0,
+		Pattern:       nil,
+	}).Validate(int64(alias)); err != nil {
+		return errors.Wrap(err, "int")
+	}
+	return nil
+}
+
 func (s QueuePauseReason) Validate() error {
 	switch s {
 	case "user":
@@ -10278,6 +10296,17 @@ func (s *QueueSettings) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "spare_machines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.CreatingAtOnce.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "creating_at_once",
 			Error: err,
 		})
 	}
@@ -10330,6 +10359,24 @@ func (s *QueueSettingsPatch) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "spare_machines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.CreatingAtOnce.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "creating_at_once",
 			Error: err,
 		})
 	}
@@ -12278,6 +12325,8 @@ func (s RunWaitReason) Validate() error {
 	case "spare_machines":
 		return nil
 	case "at_once":
+		return nil
+	case "creating_at_once":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

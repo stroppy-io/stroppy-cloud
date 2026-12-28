@@ -13939,6 +13939,52 @@ func (o OptQueryRunLogsDirection) Or(d QueryRunLogsDirection) QueryRunLogsDirect
 	return d
 }
 
+// NewOptQueueCreatingAtOnce returns new OptQueueCreatingAtOnce with value set to v.
+func NewOptQueueCreatingAtOnce(v QueueCreatingAtOnce) OptQueueCreatingAtOnce {
+	return OptQueueCreatingAtOnce{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueueCreatingAtOnce is optional QueueCreatingAtOnce.
+type OptQueueCreatingAtOnce struct {
+	Value QueueCreatingAtOnce
+	Set   bool
+}
+
+// IsSet returns true if OptQueueCreatingAtOnce was set.
+func (o OptQueueCreatingAtOnce) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueueCreatingAtOnce) Reset() {
+	var v QueueCreatingAtOnce
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueueCreatingAtOnce) SetTo(v QueueCreatingAtOnce) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueueCreatingAtOnce) Get() (v QueueCreatingAtOnce, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueueCreatingAtOnce) Or(d QueueCreatingAtOnce) QueueCreatingAtOnce {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptQueuePauseReason returns new OptQueuePauseReason with value set to v.
 func NewOptQueuePauseReason(v QueuePauseReason) OptQueuePauseReason {
 	return OptQueuePauseReason{
@@ -26286,6 +26332,8 @@ func (s *QueueAtOnceItem) SetRuns(val int) {
 	s.Runs = val
 }
 
+type QueueCreatingAtOnce int
+
 // User — somebody paused the queue; failures — runs failed in a row (stop_after_failures).
 // Ref: #/components/schemas/QueuePauseReason
 type QueuePauseReason string
@@ -26336,6 +26384,7 @@ type QueueSettings struct {
 	Paused            bool                   `json:"paused"`
 	PauseReason       OptQueuePauseReason    `json:"pause_reason"`
 	SpareMachines     QueueSpareMachines     `json:"spare_machines"`
+	CreatingAtOnce    QueueCreatingAtOnce    `json:"creating_at_once"`
 	StopAfterFailures QueueStopAfterFailures `json:"stop_after_failures"`
 	AtOnce            QueueAtOnce            `json:"at_once"`
 }
@@ -26353,6 +26402,11 @@ func (s *QueueSettings) GetPauseReason() OptQueuePauseReason {
 // GetSpareMachines returns the value of SpareMachines.
 func (s *QueueSettings) GetSpareMachines() QueueSpareMachines {
 	return s.SpareMachines
+}
+
+// GetCreatingAtOnce returns the value of CreatingAtOnce.
+func (s *QueueSettings) GetCreatingAtOnce() QueueCreatingAtOnce {
+	return s.CreatingAtOnce
 }
 
 // GetStopAfterFailures returns the value of StopAfterFailures.
@@ -26380,6 +26434,11 @@ func (s *QueueSettings) SetSpareMachines(val QueueSpareMachines) {
 	s.SpareMachines = val
 }
 
+// SetCreatingAtOnce sets the value of CreatingAtOnce.
+func (s *QueueSettings) SetCreatingAtOnce(val QueueCreatingAtOnce) {
+	s.CreatingAtOnce = val
+}
+
 // SetStopAfterFailures sets the value of StopAfterFailures.
 func (s *QueueSettings) SetStopAfterFailures(val QueueStopAfterFailures) {
 	s.StopAfterFailures = val
@@ -26394,6 +26453,7 @@ func (s *QueueSettings) SetAtOnce(val QueueAtOnce) {
 type QueueSettingsPatch struct {
 	Paused            OptBool                   `json:"paused"`
 	SpareMachines     OptQueueSpareMachines     `json:"spare_machines"`
+	CreatingAtOnce    OptQueueCreatingAtOnce    `json:"creating_at_once"`
 	StopAfterFailures OptQueueStopAfterFailures `json:"stop_after_failures"`
 	AtOnce            QueueAtOnce               `json:"at_once"`
 }
@@ -26406,6 +26466,11 @@ func (s *QueueSettingsPatch) GetPaused() OptBool {
 // GetSpareMachines returns the value of SpareMachines.
 func (s *QueueSettingsPatch) GetSpareMachines() OptQueueSpareMachines {
 	return s.SpareMachines
+}
+
+// GetCreatingAtOnce returns the value of CreatingAtOnce.
+func (s *QueueSettingsPatch) GetCreatingAtOnce() OptQueueCreatingAtOnce {
+	return s.CreatingAtOnce
 }
 
 // GetStopAfterFailures returns the value of StopAfterFailures.
@@ -26426,6 +26491,11 @@ func (s *QueueSettingsPatch) SetPaused(val OptBool) {
 // SetSpareMachines sets the value of SpareMachines.
 func (s *QueueSettingsPatch) SetSpareMachines(val OptQueueSpareMachines) {
 	s.SpareMachines = val
+}
+
+// SetCreatingAtOnce sets the value of CreatingAtOnce.
+func (s *QueueSettingsPatch) SetCreatingAtOnce(val OptQueueCreatingAtOnce) {
+	s.CreatingAtOnce = val
 }
 
 // SetStopAfterFailures sets the value of StopAfterFailures.
@@ -30275,22 +30345,24 @@ func (s *RunTriggerRef) SetParentRunID(val OptUUID) {
 // stand_leased — a bound stand is in use; paused — the queue is paused; failures — the queue
 // paused itself after runs failed in a row; spare_machines — the run would take the machines the
 // queue leaves free (need, free); at_once — as many runs of the system (detail) go as the queue
-// lets at the same time.
+// lets at the same time; creating_at_once — as many machines are being created as the queue lets
+// at the same time.
 // Ref: #/components/schemas/RunWaitReason
 type RunWaitReason string
 
 const (
-	RunWaitReasonPipelines     RunWaitReason = "pipelines"
-	RunWaitReasonQuota         RunWaitReason = "quota"
-	RunWaitReasonQuotaUnknown  RunWaitReason = "quota_unknown"
-	RunWaitReasonProvider      RunWaitReason = "provider"
-	RunWaitReasonSuspended     RunWaitReason = "suspended"
-	RunWaitReasonSubnets       RunWaitReason = "subnets"
-	RunWaitReasonStandLeased   RunWaitReason = "stand_leased"
-	RunWaitReasonPaused        RunWaitReason = "paused"
-	RunWaitReasonFailures      RunWaitReason = "failures"
-	RunWaitReasonSpareMachines RunWaitReason = "spare_machines"
-	RunWaitReasonAtOnce        RunWaitReason = "at_once"
+	RunWaitReasonPipelines      RunWaitReason = "pipelines"
+	RunWaitReasonQuota          RunWaitReason = "quota"
+	RunWaitReasonQuotaUnknown   RunWaitReason = "quota_unknown"
+	RunWaitReasonProvider       RunWaitReason = "provider"
+	RunWaitReasonSuspended      RunWaitReason = "suspended"
+	RunWaitReasonSubnets        RunWaitReason = "subnets"
+	RunWaitReasonStandLeased    RunWaitReason = "stand_leased"
+	RunWaitReasonPaused         RunWaitReason = "paused"
+	RunWaitReasonFailures       RunWaitReason = "failures"
+	RunWaitReasonSpareMachines  RunWaitReason = "spare_machines"
+	RunWaitReasonAtOnce         RunWaitReason = "at_once"
+	RunWaitReasonCreatingAtOnce RunWaitReason = "creating_at_once"
 )
 
 // AllValues returns all RunWaitReason values.
@@ -30307,6 +30379,7 @@ func (RunWaitReason) AllValues() []RunWaitReason {
 		RunWaitReasonFailures,
 		RunWaitReasonSpareMachines,
 		RunWaitReasonAtOnce,
+		RunWaitReasonCreatingAtOnce,
 	}
 }
 
@@ -30334,6 +30407,8 @@ func (s RunWaitReason) MarshalText() ([]byte, error) {
 	case RunWaitReasonSpareMachines:
 		return []byte(s), nil
 	case RunWaitReasonAtOnce:
+		return []byte(s), nil
+	case RunWaitReasonCreatingAtOnce:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -30375,6 +30450,9 @@ func (s *RunWaitReason) UnmarshalText(data []byte) error {
 		return nil
 	case RunWaitReasonAtOnce:
 		*s = RunWaitReasonAtOnce
+		return nil
+	case RunWaitReasonCreatingAtOnce:
+		*s = RunWaitReasonCreatingAtOnce
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

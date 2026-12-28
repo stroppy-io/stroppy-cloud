@@ -229,13 +229,16 @@ const (
 	// WaitAtOnce: as many runs of the system (Detail) go as the queue lets
 	// at the same time.
 	WaitAtOnce WaitReason = "at_once"
+	// WaitCreating: as many machines are being created as the queue lets at
+	// the same time.
+	WaitCreating WaitReason = "creating_at_once"
 )
 
 // WaitReasons lists every reason (the contract's enum mirrors it).
 func WaitReasons() []WaitReason {
 	return []WaitReason{
 		WaitPipelines, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets, WaitStandLeased,
-		WaitPaused, WaitFailures, WaitSpareMachines, WaitAtOnce,
+		WaitPaused, WaitFailures, WaitSpareMachines, WaitAtOnce, WaitCreating,
 	}
 }
 

@@ -86,6 +86,7 @@ func queueParams(params *db.UpdateSettingsParams, patch *settings.QueuePatch) er
 	}
 
 	params.QueueSpareMachines = int64Of(patch.SpareMachines)
+	params.QueueCreatingAtOnce = int64Of(patch.CreatingAtOnce)
 	params.QueueStopAfterFailures = int64Of(patch.StopAfterFailures)
 
 	if patch.AtOnce == nil {
@@ -108,6 +109,7 @@ func settingsRow(row db.UpdateSettingsRow) settings.Settings {
 		RatingGlobal: row.RatingGlobal, UpdatedAt: row.UpdatedAt, NotificationEmails: []string{},
 		Queue: settings.Queue{
 			Pause: settings.PauseReason(row.QueuePause), SpareMachines: int(row.QueueSpareMachines),
+			CreatingAtOnce:    int(row.QueueCreatingAtOnce),
 			StopAfterFailures: int(row.QueueStopAfterFailures), CountsFrom: row.QueueCountsFrom,
 		},
 	}

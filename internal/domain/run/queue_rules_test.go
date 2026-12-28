@@ -27,6 +27,15 @@ func queuedRun(profile uuid.UUID, system string, machines int) Run {
 	return r
 }
 
+// startingOn is one admitted run whose machines are still being created.
+func startingOn(profile uuid.UUID, machines int) []Starting {
+	input := map[string]any{
+		"provider": pipelinespec.Provider{Kind: pipelinespec.ProviderAWS}, "machines": make([]pipelinespec.Machine, machines),
+	}
+
+	return []Starting{{ID: uuid.New(), ProfileID: profile, Spec: mustJSON(input)}}
+}
+
 func TestQueueRules_Decide(t *testing.T) {
 	t.Parallel()
 
@@ -36,10 +45,11 @@ func TestQueueRules_Decide(t *testing.T) {
 	one := []settings.AtOnce{{System: "ydb", Runs: 1}}
 
 	for name, tc := range map[string]struct {
-		rules settings.Queue
-		going [][]string
-		runs  []Run
-		waits []WaitReason
+		rules    settings.Queue
+		going    [][]string
+		starting []Starting
+		runs     []Run
+		waits    []WaitReason
 	}{
 		"no rules": {runs: []Run{ydb(4), ydb(4)}, waits: []WaitReason{"", ""}},
 		"paused by a user": {
@@ -58,6 +68,21 @@ func TestQueueRules_Decide(t *testing.T) {
 		"spare machines stay free": {
 			rules: settings.Queue{SpareMachines: 5}, runs: []Run{postgres(6), postgres(4)}, waits: []WaitReason{WaitSpareMachines, ""},
 		},
+		"machines are created so many at once": {
+			rules: settings.Queue{CreatingAtOnce: 5}, runs: []Run{postgres(3), postgres(2), postgres(1)},
+			waits: []WaitReason{"", "", WaitCreating},
+		},
+		"nobody overtakes a stand that waits to be created": {
+			rules: settings.Queue{CreatingAtOnce: 5}, runs: []Run{postgres(3), postgres(4), postgres(1), postgres(0)},
+			waits: []WaitReason{"", WaitCreating, WaitCreating, ""},
+		},
+		"a stand over the limit is created alone": {
+			rules: settings.Queue{CreatingAtOnce: 5}, runs: []Run{postgres(7), postgres(1)}, waits: []WaitReason{"", WaitCreating},
+		},
+		"the machines of a started run count until its stand is up": {
+			rules: settings.Queue{CreatingAtOnce: 5}, starting: startingOn(profile, 4), runs: []Run{postgres(2)},
+			waits: []WaitReason{WaitCreating},
+		},
 		"the quota itself is named first": {
 			rules: settings.Queue{SpareMachines: 5}, runs: []Run{postgres(11)}, waits: []WaitReason{WaitQuota},
 		},
@@ -65,7 +90,7 @@ func TestQueueRules_Decide(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			svc := &Service{access: queueAccess{}, repo: queueRepo{going: tc.going}, pack: &PackAdmission{}}
+			svc := &Service{access: queueAccess{}, repo: queueRepo{going: tc.going, starting: tc.starting}, pack: &PackAdmission{}}
 			quotas := map[uuid.UUID]quotaRead{profile: {
 				profile: provider.Profile{Kind: provider.KindAWS, Status: provider.StatusReady, ConfigRevision: provider.ConfigRevision},
 				quotas:  []provider.Quota{{Name: instanceQuota, Limit: 128, Used: 118}},

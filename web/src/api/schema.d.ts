@@ -3016,12 +3016,14 @@ export interface components {
             paused: boolean;
             pause_reason?: components["schemas"]["QueuePauseReason"];
             spare_machines: components["schemas"]["QueueSpareMachines"];
+            creating_at_once: components["schemas"]["QueueCreatingAtOnce"];
             stop_after_failures: components["schemas"]["QueueStopAfterFailures"];
             at_once: components["schemas"]["QueueAtOnce"];
         };
         QueueSettingsPatch: {
             paused?: boolean;
             spare_machines?: components["schemas"]["QueueSpareMachines"];
+            creating_at_once?: components["schemas"]["QueueCreatingAtOnce"];
             stop_after_failures?: components["schemas"]["QueueStopAfterFailures"];
             at_once?: components["schemas"]["QueueAtOnce"];
         };
@@ -3032,6 +3034,8 @@ export interface components {
         QueuePauseReason: "user" | "failures";
         /** @description How many machines of the provider's instance quota the queue leaves free. */
         QueueSpareMachines: number;
+        /** @description How many machines are created at the same time; 0 — any number. A run that does not fit waits whole, and one that needs more than this is created when no other is. */
+        QueueCreatingAtOnce: number;
         /** @description The queue pauses itself once this many runs in a row have failed; 0 — never. */
         QueueStopAfterFailures: number;
         /** @description How many runs of a system under test go at the same time; a system not named has no limit. */
@@ -3972,10 +3976,10 @@ export interface components {
             detail?: string;
         };
         /**
-         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use; paused — the queue is paused; failures — the queue paused itself after runs failed in a row; spare_machines — the run would take the machines the queue leaves free (need, free); at_once — as many runs of the system (detail) go as the queue lets at the same time.
+         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use; paused — the queue is paused; failures — the queue paused itself after runs failed in a row; spare_machines — the run would take the machines the queue leaves free (need, free); at_once — as many runs of the system (detail) go as the queue lets at the same time; creating_at_once — as many machines are being created as the queue lets at the same time.
          * @enum {string}
          */
-        RunWaitReason: "pipelines" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased" | "paused" | "failures" | "spare_machines" | "at_once";
+        RunWaitReason: "pipelines" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased" | "paused" | "failures" | "spare_machines" | "at_once" | "creating_at_once";
         /** @description Definition frozen at launch. */
         RunSnapshot: {
             provider_profile: components["schemas"]["Ref"];
