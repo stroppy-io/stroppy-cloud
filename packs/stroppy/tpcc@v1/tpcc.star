@@ -63,7 +63,7 @@ def measure_rate(ctx, on, url, client, warehouses, vus, duration, step, procedur
     if terminals == STRICT:
         args += ["--terminal-model", STRICT, "--drain-timeout", "90s", "--delivery-results", OUT + "/delivery.jsonl"]
     elif terminals == PACED:
-        args += ["--pacing"]
+        args += ["--pacing=true"]
     return stroppy(ctx, on, _script(procedures), args, step, client, url, vus,
                    steps = _strict_steps if terminals == STRICT else (["warmup"] if warm else []) + ["workload"])
 
