@@ -401,7 +401,13 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 
 // observeRefusal notes what a run whose machines are being created waits for
 // when the cloud refuses it, once a window; past that phase the note goes.
+// Only a change is written: a write renews updated_at, which times a cancel
+// nobody answers, so a run whose cancel is under way is left alone.
 func (p *Projector) observeRefusal(ctx, sctx context.Context, followed *Run) {
+	if followed.Status == StatusCancelling {
+		return
+	}
+
 	var pending *PendingActivity
 
 	if followed.Phase == PhaseProvisioning {
@@ -417,22 +423,29 @@ func (p *Projector) observeRefusal(ctx, sctx context.Context, followed *Run) {
 		}
 	}
 
-	before := followed.State.Pending
-	if pending == nil && before == nil {
-		return
-	}
-
-	if pending != nil {
+	if before := followed.State.Pending; pending != nil {
 		pending.Since = time.Now().UTC()
 		if before != nil && before.Activity == pending.Activity {
 			pending.Since = before.Since
 		}
 	}
 
+	if samePending(followed.State.Pending, pending) {
+		return
+	}
+
 	followed.State.Pending = pending
 	if err := p.repo.SetProjection(ctx, followed.ID, followed.State, followed.LastEventID); err != nil {
 		p.log.Warn("projector: refusal", xlog.String("run", followed.ID.String()), xlog.Error("error", err))
 	}
+}
+
+func samePending(before, now *PendingActivity) bool {
+	if before == nil || now == nil {
+		return before == now
+	}
+
+	return *before == *now
 }
 
 // A release may finish after its HTTP caller disconnects, and expiry happens

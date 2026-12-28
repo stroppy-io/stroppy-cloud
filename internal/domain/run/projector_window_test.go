@@ -102,3 +102,30 @@ func TestFollowNotesTheRefusal(t *testing.T) {
 	base.r.Phase = PhaseDeploying
 	require.Nil(t, follow())
 }
+
+// Writing a projection renews updated_at, which times a cancel nobody
+// answers: a lasting refusal must neither be written again nor touch a run
+// whose cancel is under way.
+func TestALastingRefusalIsWrittenOnce(t *testing.T) {
+	t.Parallel()
+
+	base, g, p := recoveryFixture()
+	repo := &lateRepo{recoveryRepo: base}
+	p.repo = repo
+	g.events, g.status = nil, "running"
+	g.refused = PendingActivity{Activity: "db-1", LastFailure: "not enough resources in zone"}
+	base.r.Status, base.r.Phase = StatusRunning, PhaseProvisioning
+	p.window, p.grace = 20*time.Millisecond, time.Second
+
+	for range 3 {
+		p.follow(context.Background(), Live{ID: base.r.ID})
+	}
+
+	require.Equal(t, 1, repo.writes)
+
+	base.r.Status = StatusCancelling
+	g.refused.Activity = "db-2"
+
+	p.follow(context.Background(), Live{ID: base.r.ID})
+	require.Equal(t, 1, repo.writes)
+}
