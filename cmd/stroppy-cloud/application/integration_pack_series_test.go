@@ -48,16 +48,21 @@ func latencyPick(t *testing.T, ctx context.Context) string {
 	return ""
 }
 
-// pushHistogram writes one cumulative sample of the iteration histogram at
-// Victoria's own clock: `count` iterations fell in the bucket (1, 10] so
-// far, none below 1.
+// pushHistogram writes one cumulative sample of two transactions' histograms
+// at Victoria's own clock: `count` payments fell in the bucket (1, 10] so far
+// and as many new orders in (10, 100], none elsewhere.
 func pushHistogram(t *testing.T, base string, count int) {
 	t.Helper()
 
 	lines := []string{
-		`stroppy_iteration_duration_bucket{le="1"} 0`,
-		fmt.Sprintf(`stroppy_iteration_duration_bucket{le="10"} %d`, count),
-		fmt.Sprintf(`stroppy_iteration_duration_bucket{le="+Inf"} %d`, count),
+		`stroppy_tpcc_payment_duration_bucket{le="1"} 0`,
+		fmt.Sprintf(`stroppy_tpcc_payment_duration_bucket{le="10"} %d`, count),
+		fmt.Sprintf(`stroppy_tpcc_payment_duration_bucket{le="100"} %d`, count),
+		fmt.Sprintf(`stroppy_tpcc_payment_duration_bucket{le="+Inf"} %d`, count),
+		`stroppy_tpcc_new_order_duration_bucket{le="1"} 0`,
+		`stroppy_tpcc_new_order_duration_bucket{le="10"} 0`,
+		fmt.Sprintf(`stroppy_tpcc_new_order_duration_bucket{le="100"} %d`, count),
+		fmt.Sprintf(`stroppy_tpcc_new_order_duration_bucket{le="+Inf"} %d`, count),
 	}
 
 	res, err := http.Post(base+"/api/v1/import/prometheus", "text/plain", strings.NewReader(strings.Join(lines, "\n")+"\n"))
@@ -107,8 +112,9 @@ func querySeries(t *testing.T, base, expr string, want int) []struct {
 }
 
 // The latency pick answers one line per rank from a real Victoria, each
-// labelled with its rank and carrying the histogram's quantile: with every
-// iteration in the bucket (1, 10], the rank r is 1 + 9r.
+// labelled with its rank and carrying the quantile of all transactions
+// together: the payments fill the lower half up to 10, the new orders the
+// upper half, so a rank r from 0.5 up is 10 + 90(2r - 1).
 func TestIntegrationLatencySeries(t *testing.T) {
 	ctx := context.Background()
 	// A test writes and asks at once: the instance shows samples from a
@@ -117,7 +123,7 @@ func TestIntegrationLatencySeries(t *testing.T) {
 	require.NoError(t, err)
 
 	// A rank's rate needs two samples: the histogram at zero, then the same
-	// a few seconds on with the hundred iterations.
+	// a few seconds on with a hundred of each transaction.
 	pushHistogram(t, base, 0)
 
 	expr := latencyPick(t, ctx)
@@ -138,7 +144,7 @@ func TestIntegrationLatencySeries(t *testing.T) {
 		require.True(t, ok, "the value is a string in Victoria's JSON")
 		value, err := strconv.ParseFloat(text, 64)
 		require.NoError(t, err)
-		require.InDelta(t, 1+9*ranks[rank], value, 0.05, "rank %s", rank)
+		require.InDelta(t, 10+90*(2*ranks[rank]-1), value, 0.05, "rank %s", rank)
 
 		seen[rank] = true
 	}
