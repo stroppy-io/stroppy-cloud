@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
@@ -19,6 +20,10 @@ const (
 	pathJaeger = "/select/jaeger"
 
 	orderDesc = "desc"
+
+	// spellings is how many ways a store writes the scope's labels: with dots
+	// and with underscores.
+	spellings = 2
 )
 
 // Reader answers for archived runs exactly as Graphene's door does for the
@@ -136,11 +141,21 @@ func (r *Reader) Metrics(ctx context.Context, scope observe.Scope, req *manageme
 	}
 	defer cancel()
 
-	answer, err := r.metrics.Series(ctx, run, telemetry.MetricsQuery{
+	query := telemetry.MetricsQuery{
 		Start: unixTime(req.GetStartUnixNano()), End: unixTime(req.GetEndUnixNano()),
 		Step: time.Duration(req.GetStepSeconds()) * time.Second, Expr: req.GetQuery(),
-	}.WithWindow(time.Now()))
-	if err != nil {
+	}.WithWindow(time.Now())
+
+	var answer json.RawMessage
+
+	if err := settled(func() error {
+		var err error
+		if answer, err = r.metrics.Series(ctx, run, query); err != nil {
+			return fmt.Errorf("range: %w", err)
+		}
+
+		return nil
+	}); err != nil {
 		return nil, refusal(err)
 	}
 
@@ -156,11 +171,21 @@ func (r *Reader) MetricSeries(ctx context.Context, scope observe.Scope, req *man
 	}
 	defer cancel()
 
-	list, err := r.metrics.MetricSeries(ctx, run, telemetry.SeriesQuery{
+	query := telemetry.SeriesQuery{
 		Start: unixTime(req.GetStartUnixNano()), End: unixTime(req.GetEndUnixNano()),
 		By: req.GetBy(), Labels: req.GetLabels(), Limit: int(req.GetLimit()),
-	}.WithWindow(time.Now()))
-	if err != nil {
+	}.WithWindow(time.Now())
+
+	var list telemetry.SeriesList
+
+	if err := settled(func() error {
+		var err error
+		if list, err = r.metrics.MetricSeries(ctx, run, query); err != nil {
+			return fmt.Errorf("series: %w", err)
+		}
+
+		return nil
+	}); err != nil {
 		return nil, refusal(err)
 	}
 
@@ -190,6 +215,23 @@ func (r *Reader) Traces(ctx context.Context, scope observe.Scope, req *managemen
 	}
 
 	return answer, nil
+}
+
+// settled asks the metrics' index until it takes the read. The store starts
+// with the label it believes the cheapest, and a cold index can believe that of
+// the tenant, whose series are too many to walk: it answers 422 and remembers
+// what the label costs. Each spelling of the scope is learned separately.
+func settled(read func() error) error {
+	for range spellings {
+		err := read()
+
+		var refused *telemetry.BackendError
+		if !errors.As(err, &refused) || refused.Status != http.StatusUnprocessableEntity {
+			return err
+		}
+	}
+
+	return read()
 }
 
 // logQueryOf reads a selection as the door does.

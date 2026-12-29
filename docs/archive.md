@@ -78,7 +78,9 @@ authentication, and two of them delete on request.
   always asked about by its own id.
 - `-search.maxSeries` lets a machine with many series list them: the Metrics
   tab asks the index machine by machine, and the default of 30,000 refuses
-  the largest ones. The shared store needs the same.
+  the largest ones. The shared store needs the same. No value of it covers a
+  whole tenant: a cold index may start a read from the tenant's label and
+  answer 422 past fifty times this limit, so the server asks up to three times.
 - `-insert.maxLineSizeBytes` is above the largest row the store keeps
   (2 MiB); the default would drop long lines silently.
 - `-search.streamFieldsLookbehind` is how far back the traces' store looks for

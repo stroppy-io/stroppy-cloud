@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,6 +120,72 @@ func TestReaderListsSeries(t *testing.T) {
 	require.Equal(t, []string{"pg_up", "db-1"}, list.GetGroups()[0].GetValues())
 	require.EqualValues(t, 2, list.GetGroups()[0].GetSeries())
 	require.Contains(t, (*asked)["match[]"], `{"graphene.namespace"="t-acme","graphene.run"="r-1","graphene.agent"="db-1"}`)
+}
+
+// scanning is a metrics store that refuses its first reads the way a cold
+// index does, and counts all of them.
+func scanning(t *testing.T, refusals int32, status int) (*telemetryarchive.Reader, *atomic.Int32) {
+	t.Helper()
+
+	reads := &atomic.Int32{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if reads.Add(1) <= refusals {
+			w.WriteHeader(status)
+
+			return
+		}
+
+		if _, err := w.Write([]byte(`{"status":"success","data":[]}`)); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	return telemetryarchive.NewReader(telemetryarchive.Endpoints{MetricsURL: server.URL}, time.Minute), reads
+}
+
+func TestReaderAsksAColdIndexAgain(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name            string
+		refusals, reads int32
+		status          int
+		code            errs.Code
+	}{
+		{"a warm index", 0, 1, http.StatusOK, ""},
+		{"both spellings of the scope are cold", 2, 3, http.StatusUnprocessableEntity, ""},
+		{"a query it never takes", 9, 3, http.StatusUnprocessableEntity, errs.CodeInvalid},
+		{"a malformed query", 9, 1, http.StatusBadRequest, errs.CodeInvalid},
+		{"a broken store", 9, 1, http.StatusBadGateway, errs.CodeUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			for kind, read := range map[string]func(*telemetryarchive.Reader) error{
+				"series": func(reader *telemetryarchive.Reader) error {
+					_, err := reader.MetricSeries(t.Context(), scopeOfRun(), &managementv1.MetricSeriesRequest{By: []string{"__name__"}})
+
+					return err
+				},
+				"range": func(reader *telemetryarchive.Reader) error {
+					_, err := reader.Metrics(t.Context(), scopeOfRun(), &managementv1.MetricsRequest{Query: "up"})
+
+					return err
+				},
+			} {
+				reader, reads := scanning(t, tc.refusals, tc.status)
+				err := read(reader)
+				require.Equal(t, tc.reads, reads.Load(), kind)
+
+				if tc.code == "" {
+					require.NoError(t, err, kind)
+				} else {
+					require.Equal(t, tc.code, errs.CodeOf(err), "%s: %v", kind, err)
+				}
+			}
+		})
+	}
 }
 
 func TestReaderSearchesTraces(t *testing.T) {
