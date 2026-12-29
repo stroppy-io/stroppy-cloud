@@ -84,7 +84,7 @@ def analytic(m, version, queries, buffers_mb):
            "default_statistics_target": 500, "jit": "off"}
     return out
 
-def tuned(m, version, clients, disk = None, queries = 0):
+def tuned(m, version, clients, disk = None, queries = 0, wal = None):
     """What fits the machine (docs/tuning/postgres.md): a quarter of the
     memory as shared buffers, checkpoints by the timer, an SSD's planner
     costs, room for the clients, an autovacuum that keeps up. queries:
@@ -106,20 +106,23 @@ def tuned(m, version, clients, disk = None, queries = 0):
         "autovacuum_work_mem": "%dMB" % _least(1024, _most(64, ram // 64)),
         "max_parallel_maintenance_workers": _least(4, _most(2, cpu // 2)),
     }
-    if disk != None:
-        wal = _most(2048, _least(262144, int(m.disk(disk).gb) * 1024 // 10))
-        out.update({"max_wal_size": "%dMB" % wal, "min_wal_size": "%dMB" % (wal // 4)})
+    if wal or disk:
+        # A disk of its own is the journal's to fill: half of it, the rest is
+        # what a standby that fell behind still needs.
+        room = int(m.disk(wal).gb) * 1024 // 2 if wal else int(m.disk(disk).gb) * 1024 // 10
+        size = _most(2048, _least(262144, room))
+        out.update({"max_wal_size": "%dMB" % size, "min_wal_size": "%dMB" % (size // 4)})
     if version == "18":
         out["io_workers"] = _most(3, cpu // 4)
     if queries:
         out.update(analytic(m, version, queries, shared))
     return out
 
-def settings_of(m, version, clients, disk, given, queries = 0):
+def settings_of(m, version, clients, disk, given, queries = 0, wal = None):
     """The whole configuration: what fits the machine, the test's own over it."""
     out = {"listen_addresses": "'*'", "port": PORT, "timezone": "'UTC'", "lc_messages": "'C'",
            "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on", "track_wal_io_timing": "on"}
-    out.update(tuned(m, version, clients, disk, queries))
+    out.update(tuned(m, version, clients, disk, queries, wal))
     out.update(given)
     return out
 

@@ -71,7 +71,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_impala_ceph_polaris_ranger = test(
-    "stroppy/tpch-impala-ceph-polaris-ranger", "1.0.4",
+    "stroppy/tpch-impala-ceph-polaris-ranger", "1.0.5",
     inputs = [tpch_fields.scale_factor, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [pass_seconds, queries_per_hour, write_seconds, loaded_bytes], score = pass_seconds,

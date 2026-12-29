@@ -19,13 +19,16 @@ WRITES = 5000
 sync = input.int("sync", min = 0, max = 2, default = 1, facet = "option")
 
 def stand(i, env):
-    db     = role("db", count = 3, disks = [disk("data", need = gigabytes(i.warehouses) * 3 + 10, cls = "ssd", mount = "/data")])
+    # Every commit waits for the journal: on the disk of the tables it would
+    # wait for their reads and checkpoints too.
+    db     = role("db", count = 3, disks = [disk("data", need = gigabytes(i.warehouses) * 3 + 10, cls = "ssd", mount = "/data"),
+                                            disk("wal", need = gigabytes(i.warehouses) * 0.3 + 20, cls = "ssd", mount = "/wal")])
     quorum = role("quorum", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
     front  = role("front")
     runner = role("runner", generator = True)
 
     dcs     = etcd(on = quorum, data = "data")
-    cluster = patroni(on = db, etcd = dcs, version = i.version, sync = i.sync, data = "data", clients = i.vus)
+    cluster = patroni(on = db, etcd = dcs, version = i.version, sync = i.sync, data = "data", wal = "wal", clients = i.vus)
     writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
 
     return assemble([db, quorum, front, runner], [dcs, cluster, writes], generator = runner, talks = [to(writes, label = "transactions")],
@@ -47,7 +50,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_patroni = test(
-    "stroppy/tpcc-patroni", "1.0.5",
+    "stroppy/tpcc-patroni", "1.0.6",
     inputs = [postgres_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},

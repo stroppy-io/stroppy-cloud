@@ -18,9 +18,17 @@ def test_the_settings_the_test_fixed_reach_the_server():
     t.eq("max_connections = 200" in conf, True)
 
 def test_the_journal_fits_a_large_machine():
-    st = t.stand(tpcc_patroni, inputs = {"version": "18", "warehouses": 10000}, machines = {"db": {"vcpu": 52, "ram_gb": 208, "disks": {"data": 4092}}})
+    st = t.stand(tpcc_patroni, inputs = {"version": "18", "warehouses": 10000}, machines = {"db": {"vcpu": 52, "ram_gb": 208, "disks": {"data": 4092, "wal": 1302}}})
     conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
     t.eq([line in conf for line in ["wal_buffers = 256MB", "max_wal_size = 262144MB", "io_workers = 13"]], [True, True, True])
+
+def test_the_journal_lies_on_a_disk_of_its_own():
+    st = t.stand(tpcc_patroni, inputs = {}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 279, "wal": 93}}})
+    first = st.db.first()
+    text = st.postgres.files(first)["/etc/stroppy/patroni.yml"]
+    t.eq("  basebackup:\n  - waldir: /var/lib/postgresql/wal/pg_wal" in text, True)
+    t.eq("chown postgres:postgres /var/lib/postgresql/wal" in st.postgres.files(first)["/etc/stroppy/start.sh"], True)
+    t.eq("max_wal_size = 47616MB" in st.postgres.files(first)["/etc/stroppy/postgresql.conf"], True)
 
 REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {"tpm_c": 12397}}]})
 
