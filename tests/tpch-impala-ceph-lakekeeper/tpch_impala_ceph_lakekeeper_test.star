@@ -31,11 +31,14 @@ def test_the_whole_run_starts_from_the_report_of_the_load():
     t.eq([work["files"]["/stroppy/load.json"], ":21050/default" in str(work)], [REPORT, True])
 
 def test_queries_at_once_share_the_memory():
-    large = {"vcpu": 16, "ram_gb": 256}
-    shares = []
-    for inputs in [{"mode": "pass"}, {"mode": "full", "scale_factor": 30}]:
-        st = t.stand(tpch_impala_ceph_lakekeeper, machines = {"engine": large}, inputs = inputs)
-        line = str(st.impala.cmd(st.engine.first()))
-        limit = int(line.partition("-mem_limit=")[2].partition("gb")[0])
-        shares.append(int(line.partition(",mem_limit=")[2].partition("mb")[0]) * (1 if inputs == {"mode": "pass"} else 4) * 100 // ((limit - 16) * 1024))
-    t.eq([89 <= share and share <= 90 for share in shares], [True, True])
+    def share(size, inputs):
+        st = t.stand(tpch_impala_ceph_lakekeeper, machines = {"engine": size}, inputs = inputs)
+        node = st.engine.first()
+        limit = int(str(st.impala.cmd(node)).partition("-mem_limit=")[2].partition("gb")[0]) - (16 if size["ram_gb"] > 128 else size["ram_gb"] // 8)
+        most = st.impala.files(node)["/opt/impala/conf/llama-site.xml"].partition("max-query-mem-limit.root.default</name><value>")[2].partition("<")[0]
+        return (limit << 30) / int(most)
+
+    large, small = {"vcpu": 16, "ram_gb": 256}, {"vcpu": 8, "ram_gb": 32}
+    t.eq([share(large, {"mode": "pass"}), share(large, {"mode": "full", "scale_factor": 30})], [1.0, 4.0])
+    # A small node lets in fewer at once: the largest queries need 6 GB of it.
+    t.eq(share(small, {"mode": "full", "scale_factor": 30}) < 4, True)

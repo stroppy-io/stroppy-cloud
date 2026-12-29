@@ -44,14 +44,18 @@ def _healthy(port):
 def _least(a, b):
     return a if a < b else b
 
+def _most(a, b):
+    return a if a > b else b
+
 def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "impala", catalog_heap_gb = 2, scratch_gb = 15, queries = 1):
     """s3: the storage as every machine of `on` sees it, a product on each of
     them. metastore: a hive-metastore. bucket: where the tables of its own
     lie. beside_gb: the memory of a machine that everything else on the first
     one takes, Impala's own catalogue and state too; every node leaves as much,
     for a query is spread evenly. scratch_gb: how much of the system disk big
-    sorts and joins may take. queries: how many run at once. Without a limit of
-    its own a query may reserve nearly the whole node, and the next one fails."""
+    sorts and joins may take. queries: how many run at once. Each may
+    take its share of a node, and one that does not fit waits: without it a
+    query reserves nearly the whole node and the next one fails."""
     first = on.first()
 
     def files(m):
@@ -79,16 +83,39 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
     def heap(m):
         return _least(16, int(m.hardware.ram_gb) // 8)
 
+    def limit(m):
+        return (int(m.hardware.ram_gb) - beside_gb) * 9 // 10
+
+    def threads(m):
+        return _least(32, int(m.hardware.cpu) // 2)
+
+    def pool(m):
+        """What the queries of a node share. The largest ones do not start
+        under 1.5 GB for every thread, whatever the share."""
+        whole = (limit(m) - heap(m)) * 1024
+        share = _least(whole, _most(whole // queries, threads(m) * 1536))
+        return {
+            _conf + "fair-scheduler.xml": "\n".join([
+                '<?xml version="1.0" encoding="UTF-8"?>', "<allocations>", '  <queue name="root"><queue name="default">',
+                "    <maxResources>%d mb, 0 vcores</maxResources>" % (whole * on.count), "  </queue></queue>",
+                '  <queuePlacementPolicy><rule name="default"/></queuePlacementPolicy>', "</allocations>", ""]),
+            _conf + "llama-site.xml": hadoop_xml({
+                "impala.admission-control.max-query-mem-limit.root.default": share << 20,
+                "impala.admission-control.min-query-mem-limit.root.default": 1 << 30,
+                # As long as the query itself may take; a minute is the default.
+                "impala.admission-control.pool-queue-timeout-ms.root.default": 86400000,
+            }),
+        }
+
     def work(m):
         # A Java heap for the planner, inside the limit; parts of one query on
         # half of the threads, which is the machine's physical cores.
-        limit = (int(m.hardware.ram_gb) - beside_gb) * 9 // 10
         return daemon("impalad", [
             "-hostname=" + m.ip, "-state_store_host=%s" % state.on(first).ip, "-catalog_service_host=%s" % names.on(first).ip,
             "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
-            "-mem_limit=%dgb" % limit, "-scratch_dirs=/tmp:%dG" % scratch_gb, "-mt_dop_auto_fallback=true",
-            "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d,mem_limit=%dmb" % (
-                _least(32, int(m.hardware.cpu) // 2), (limit - heap(m)) * 1024 * 9 // 10 // queries),
+            "-mem_limit=%dgb" % limit(m), "-scratch_dirs=/tmp:%dG" % scratch_gb, "-mt_dop_auto_fallback=true",
+            "-fair_scheduler_allocation_path=" + _conf + "fair-scheduler.xml", "-llama_site_path=" + _conf + "llama-site.xml",
+            "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % threads(m),
         ])
 
     state = service(
@@ -105,7 +132,7 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
     )
     server = service(
         key, on = on, image = _image, entrypoint = _entry, cmd = work, ports = [PORT, _peers, _web, _state_reader], restart = "always", ulimits = {"nofile": 1048576},
-        after = [names, catalog.service], env = lambda m: env(heap(m)), files = files, ready = _healthy(_web),
+        after = [names, catalog.service], env = lambda m: env(heap(m)), files = lambda m: dict(files(m), **pool(m)), ready = _healthy(_web),
         scrape = ":%d/metrics_prometheus" % _web,
     )
     seen = to(catalog, label = "table metadata", local = catalog.local)
