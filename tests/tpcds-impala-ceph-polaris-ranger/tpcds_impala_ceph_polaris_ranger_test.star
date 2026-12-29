@@ -3,7 +3,9 @@ load("test.star", "tpcds_impala_ceph_polaris_ranger")
 
 REPORT = json.encode({"metrics": {}, "errors": {"terminal_errors": 0}, "workload_reports": [
     {"kind": "tpcds.s3_load", "status": "ok", "data": {"write_seconds": 12.5, "total_bytes": 4000}},
-    {"kind": "tpcds.benchmark", "status": "ok", "data": {"t_pt": 0.1, "t_tt": 0.2, "t_dm": 0.01}}]})
+    {"kind": "tpcds.benchmark", "status": "ok", "data": {"t_pt": 0.4, "t_tt": 0.2, "t_dm": 0.01, "phases": [
+        {"name": name, "status": "completed", "seconds": seconds}
+        for name, seconds in [("power", 360.0), ("throughput_1", 340.0), ("maintenance_1", 16.0), ("throughput_2", 380.0), ("maintenance_2", 20.0)]]}}]})
 
 def test_the_stand():
     st = t.stand(tpcds_impala_ceph_polaris_ranger, inputs = {})

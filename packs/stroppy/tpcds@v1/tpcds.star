@@ -66,7 +66,12 @@ def values(report):
     if data == None:
         spent = query_seconds(report, "tpcds_query_")
         return {pass_seconds: spent} if spent > 0 else {}
-    out = {power_seconds: data["t_pt"] * 3600.0, throughput_seconds: data["t_tt"] * 3600.0, maintenance_seconds: data["t_dm"] * 3600.0}
+    # The report's t_pt is not this time: the formula takes it once for every stream.
+    out = {}
+    for name, count, m in [("power", 1, power_seconds), ("throughput", 2, throughput_seconds), ("maintenance", 2, maintenance_seconds)]:
+        spent = [p["seconds"] for p in data.get("phases") or [] if p["name"].startswith(name) and p["status"] == "completed"]
+        if len(spent) == count:
+            out[m] = spent[0] if count == 1 else spent[0] + spent[1]
     if data.get("sequence_valid"):
         out[qphds] = data["qphds_at_sf"]
     return out

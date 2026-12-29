@@ -3,7 +3,9 @@ load("test.star", "tpcds_trino_s3r_lakekeeper")
 
 REPORT = json.encode({"metrics": {}, "errors": {"terminal_errors": 0}, "workload_reports": [
     {"kind": "tpcds.s3_load", "status": "ok", "data": {"write_seconds": 12.5, "total_bytes": 4000}},
-    {"kind": "tpcds.benchmark", "status": "ok", "data": {"t_pt": 0.1, "t_tt": 0.2, "t_dm": 0.01}}]})
+    {"kind": "tpcds.benchmark", "status": "ok", "data": {"t_pt": 0.4, "t_tt": 0.2, "t_dm": 0.01, "phases": [
+        {"name": name, "status": "completed", "seconds": seconds}
+        for name, seconds in [("power", 360.0), ("throughput_1", 340.0), ("maintenance_1", 16.0), ("throughput_2", 380.0), ("maintenance_2", 20.0)]]}}]})
 
 def test_the_stand():
     st = t.stand(tpcds_trino_s3r_lakekeeper, inputs = {})
@@ -21,3 +23,10 @@ def test_loads_then_gathers_statistics_then_asks():
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, False])
     t.eq(["ANALYZE store_sales" in calls[-2], "--benchmark=true" in calls[-1], ":8080?" in calls[-1]], [True, True, True])
+
+def test_a_phase_is_its_own_time():
+    # t_pt is the power phase taken once for each of the four streams.
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcds_trino_s3r_lakekeeper, ctx)
+    got = {str(measure): value for measure, value in t.calls(ctx, "record")[-1]["values"].items()}
+    t.eq([got['<measure "%s">' % key] for key in ["power_seconds", "throughput_seconds", "maintenance_seconds"]], [360.0, 720.0, 36.0])
