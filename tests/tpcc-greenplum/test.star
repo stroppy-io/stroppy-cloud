@@ -37,7 +37,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_greenplum = test(
-    "stroppy/tpcc-greenplum", "1.0.7",
+    "stroppy/tpcc-greenplum", "1.0.8",
     inputs = [fields.version, hosts, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

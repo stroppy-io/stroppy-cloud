@@ -39,7 +39,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_ydb_mirror = test(
-    "stroppy/tpcc-ydb-mirror", "1.0.4",
+    "stroppy/tpcc-ydb-mirror", "1.0.5",
     inputs = [ydb_fields.version, compute_nodes, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

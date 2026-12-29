@@ -3,7 +3,7 @@
 load("@source", "metric")
 load("@test", "failure", "input", "measure", "minutes", "pick", "progress")
 
-IMAGE = "ghcr.io/stroppy-io/stroppy:v6.8.0.80"
+IMAGE = "ghcr.io/stroppy-io/stroppy:v6.9.0.81"
 # Where a script leaves its files.
 OUT = "/out"
 _report, _config = "/report.json", "/stroppy/config.json"
