@@ -74,7 +74,7 @@ func loop(ctx context.Context, in io.Reader, out io.Writer) error {
 			return fmt.Errorf("pack worker: decode: %w", err)
 		}
 
-		raw, err := json.Marshal(run(ctx, req))
+		raw, err := json.Marshal(guarded(func() Response { return perform(ctx, req) }))
 		if err != nil {
 			return fmt.Errorf("pack worker: encode: %w", err)
 		}
@@ -118,12 +118,15 @@ func wrapFlush(writer *bufio.Writer) error {
 	return nil
 }
 
-// run performs one request, turning a panic into an error response.
-func run(ctx context.Context, req Request) Response {
+// guarded performs one request, turning a panic into an error response.
+func guarded(perform func() Response) Response {
 	resp := new(Response)
-	defer catchPanic(resp)
 
-	*resp = perform(ctx, req)
+	func() {
+		defer catchPanic(resp)
+
+		*resp = perform()
+	}()
 
 	return *resp
 }

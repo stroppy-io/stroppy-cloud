@@ -296,3 +296,13 @@ func TestRolesNameWhatTheLaunchHasToGive(t *testing.T) {
 	require.Empty(t, resp.Error)
 	require.Equal(t, []bind.RoleNeed{{Key: "db", Count: 1, Disks: []bind.DiskNeed{}}}, resp.Roles)
 }
+
+func TestAPanicIsAnswered(t *testing.T) {
+	t.Parallel()
+
+	var missing *Response
+
+	resp := guarded(func() Response { return *missing })
+	require.False(t, resp.OK)
+	require.Contains(t, resp.Error, "worker panic: ")
+}

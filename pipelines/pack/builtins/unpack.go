@@ -24,6 +24,7 @@ var (
 	errWant              = errors.New("want")
 	errNotOneOf          = errors.New("is not one of")
 	errWantDict          = errors.New("want dict")
+	errWantList          = errors.New("want list")
 	errWantPlain         = errors.New("want a plain value")
 )
 
@@ -404,16 +405,23 @@ func Int(value starlark.Value) (int, bool) {
 	return n, err == nil
 }
 
-// StrList reads a list of strings.
+// StrList reads a list of strings; None is an empty one.
 func StrList(value starlark.Value) ([]string, error) {
-	var out []string
+	if IsNone(value) {
+		return nil, nil
+	}
 
-	it := starlark.Iterate(value)
-	defer it.Done()
+	items := starlark.Iterate(value)
+	if items == nil {
+		return nil, fmt.Errorf("got %s, %w", value.Type(), errWantList)
+	}
+	defer items.Done()
+
+	var out []string
 
 	var e starlark.Value
 
-	for it.Next(&e) {
+	for items.Next(&e) {
 		text, ok := starlark.AsString(e)
 		if !ok {
 			return nil, fmt.Errorf("got %s, %w", e.Type(), errWantStr)

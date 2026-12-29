@@ -200,6 +200,11 @@ func TestConversions(t *testing.T) {
 	sl, err = StrList(starlarTuple(starlark.String("a")))
 	require.NoError(t, err)
 	require.Equal(t, []string{"a"}, sl)
+	sl, err = StrList(starlark.None)
+	require.NoError(t, err)
+	require.Empty(t, sl)
+	_, err = StrList(starlark.MakeInt(1))
+	require.ErrorContains(t, err, "got int, want list")
 }
 
 func TestModule(t *testing.T) {
