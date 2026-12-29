@@ -90,7 +90,7 @@ func (t *telemetry) buildPackageMetrics() {
 func (t *telemetry) addPackageGauge(name string, value func(time.Duration, int) float64, labels ...string) {
 	sample := &series{t: t}
 	sample.gauge(name, nil, value, 0, t.r.rec.Duration)
-	labels = append([]string{spec.AttrNamespace, t.namespace, spec.AttrRun, t.r.id}, labels...)
+	labels = append([]string{spec.AttrNamespace, t.namespace, spec.AttrRun, t.r.id, "graphene.role", "run"}, labels...)
 	t.metrics = append(t.metrics, &metrics.ResourceMetrics{
 		Resource: &resource.Resource{Attributes: attrs(labels...)},
 		ScopeMetrics: []*metrics.ScopeMetrics{{
