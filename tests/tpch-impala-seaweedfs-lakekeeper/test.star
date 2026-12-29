@@ -70,7 +70,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_impala_seaweedfs_lakekeeper = test(
-    "stroppy/tpch-impala-seaweedfs-lakekeeper", "1.0.7",
+    "stroppy/tpch-impala-seaweedfs-lakekeeper", "1.0.8",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],

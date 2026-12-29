@@ -37,7 +37,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_picodata_cluster = test(
-    "stroppy/banking-picodata-cluster", "1.0.5",
+    "stroppy/banking-picodata-cluster", "1.0.6",
     inputs = [picodata_fields.version, copies, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

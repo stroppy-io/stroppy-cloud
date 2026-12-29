@@ -10,6 +10,9 @@ load("stroppy/std@v1", "product")
 
 _data, _conf, _port_base, _mirror_base, _ssh_port = "/data/mpp", "/etc/stroppy/", 6000, 7000, 2222
 # legacy: the forks of Greenplum 6, on PostgreSQL 9.4.
+# share: how much of a segment's memory limit a query is promised, in percent;
+# 75 where not said. WarehousePG 7.6.1 goes past the promise by a third and
+# more: with 75 its q17 of TPC-H at SF 1000 ran into the limit and failed.
 ENGINES = {
     "greenplum": struct(name = "Greenplum", versions = {
         "7.1.0": struct(image = "greenplum:7.1.0@sha256:3dc3788f52cdad0e3b382719e4621d068bc9010cc5bc2a96d0b2eef4c47fa76a", legacy = False),
@@ -21,7 +24,7 @@ ENGINES = {
         "6.32.0": struct(image = "greengage:6.32.0@sha256:8825741d9d5bac20f774b3c341bd5cf8bf8975c9dbdd973d762b8a516c20ac49", legacy = True),
     }),
     "warehousepg": struct(name = "WarehousePG", versions = {
-        "7.6.1": struct(image = "warehousepg:7.6.1-whpg@sha256:b2422dbd9dd63a75afa005befb2790191e1159bb81aa0c9d7636c28175b52329", legacy = False),
+        "7.6.1": struct(image = "warehousepg:7.6.1-whpg@sha256:b2422dbd9dd63a75afa005befb2790191e1159bb81aa0c9d7636c28175b52329", legacy = False, share = 50),
         "6.27.7": struct(image = "warehousepg:6.27.7-whpg@sha256:369f735049b56e583a95673301f1461dfe82c823ddc40408443b9c5ec08c0017", legacy = True),
     }),
     "opengpdb": struct(name = "OpenGPDB", versions = {
@@ -148,11 +151,12 @@ def mpp(coordinator, segments, engine, version, standby = None, key = "mpp", dat
         primaries = count(one)
         # The coordinator sends its session's statement_mem to every segment.
         vmem = _least(_vmem(m, 1, queries), _vmem(one, primaries * copies, queries))
-        statement = _least(vmem * 9 // 10 - 1, _most(125, vmem * 3 // 4 // queries) if queries else 125)
+        share = getattr(chosen, "share", 75)
+        statement = _least(vmem * 9 // 10 - 1, _most(125, vmem * share // 100 // queries) if queries else 125)
         sessions = queries or clients
         connections = _most(250, (sessions + 99) // 50 * 50)
         # The queue lets in what the memory is enough for; the catalogue's own limit is 20.
-        active = _most(20, _least(queries, vmem * 3 // 4 // statement)) if queries else connections
+        active = _most(20, _least(queries, vmem * share // 100 // statement)) if queries else connections
         kind = "MASTER" if chosen.legacy else "COORDINATOR"
         directories = lambda name: "(%s)" % " ".join([_data + "/" + name] * primaries)
         return {

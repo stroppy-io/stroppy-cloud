@@ -112,9 +112,12 @@ def bounded(query_timeout):
     return ["--query-timeout", str(query_timeout)]
 
 def query_seconds(report, prefix):
-    """The time of one pass over a query set: tpch_q, tpcds_query_."""
+    """The time of one pass over a query set: tpch_q, tpcds_query_. 0 when a
+    query failed: without it the pass is no pass."""
     total = 0.0
     for name, one in report.data.get("metrics", {}).items():
+        if name.startswith(prefix) and name.endswith("_errors") and one.get("total", 0) > 0:
+            return 0
         if name.startswith(prefix) and name.endswith("_duration") and one.get("count", 0) > 0:
             total += one["average"]
     return total / 1000

@@ -50,7 +50,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_patroni = test(
-    "stroppy/tpcc-patroni", "1.0.8",
+    "stroppy/tpcc-patroni", "1.0.9",
     inputs = [postgres_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},
