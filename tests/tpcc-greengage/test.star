@@ -37,7 +37,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_greengage = test(
-    "stroppy/tpcc-greengage", "1.0.4",
+    "stroppy/tpcc-greengage", "1.0.5",
     inputs = [fields.version, hosts, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

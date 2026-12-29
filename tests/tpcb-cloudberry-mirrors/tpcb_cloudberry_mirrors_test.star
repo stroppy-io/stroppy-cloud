@@ -27,3 +27,10 @@ def test_the_standby_is_made_by_its_own_command():
     script = st.mpp.files(st.head.first())["/etc/stroppy/mpp-cluster.sh"]
     init = [line for line in script.splitlines() if line.startswith("gpinitsystem ")][0]
     t.eq(["STANDBY" in init, 'gpinitstandby -a -s "$STANDBY"' in script], [False, True])
+
+def test_only_a_cluster_whose_forming_broke_off_is_formed_anew():
+    st = t.stand(tpcb_cloudberry_mirrors, inputs = {})
+    files = st.mpp.files(st.head.first())
+    t.eq("if as_gpadmin test -f /data/mpp/.forming; then mode=again" in files["/etc/stroppy/mpp-init.sh"], True)
+    before, after = files["/etc/stroppy/mpp-cluster.sh"].split('if [ "$1" = again ]; then')
+    t.eq(['bash -c "$clear"' in before, 'bash -c "$clear"' in after, after.strip().endswith("rm /data/mpp/.forming")], [False, True, True])

@@ -39,8 +39,9 @@ done
 cat "$table" >/etc/hosts
 rm -f "$table"
 
-# 3. Restart an existing cluster without reinitializing its files.
-if as_gpadmin test -f /data/mpp/coordinator/gpseg-1/postgresql.conf; then mode=start; else mode=init; fi
+# 3. Restart an existing cluster without reinitializing its files. One whose
+# forming broke off is no cluster, and gpstart would fail on it for ever.
+if as_gpadmin test -f /data/mpp/.forming; then mode=again; elif as_gpadmin test -f /data/mpp/coordinator/gpseg-1/postgresql.conf; then mode=start; else mode=init; fi
 as_gpadmin ssh -T -o BatchMode=yes "$SELF" bash /etc/stroppy/mpp-cluster.sh "$mode"
 
 touch "$READY"
@@ -58,9 +59,26 @@ if [ "$1" = start ]; then
   exit 0
 fi
 
+STANDBY="${STANDBY}"
+# The mark stands while the cluster is being formed: only under it are data
+# directories ever removed. A server that died says why in its own log alone.
+clear='pkill -QUIT -x postgres; for i in $(seq 30); do pgrep -x postgres >/dev/null || break; sleep 1; done; pkill -KILL -x postgres; rm -rf /data/mpp/coordinator /data/mpp/primary /data/mpp/mirror; rm -f /tmp/.s.PGSQL.*'
+if [ "$1" = again ]; then
+  echo "the cluster was not formed to the end, forming it anew" >&2
+  bash -c "$clear"
+  for host in ${SEGMENTS} $STANDBY; do ssh "$host" "$clear"; done
+fi
+mkdir -p /data/mpp
+touch /data/mpp/.forming
+told() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then grep -hE 'PANIC|FATAL|terminated by signal' "$COORDINATOR_DATA_DIRECTORY"/log/*.csv "$COORDINATOR_DATA_DIRECTORY"/pg_log/*.csv 2>/dev/null | tail -n 40 >&2 || true; fi
+  exit "$rc"
+}
+trap told EXIT
+
 # 1. The data directories and the hostfile of the segment hosts.
 mkdir -p /data/mpp/coordinator
-STANDBY="${STANDBY}"
 for host in ${SEGMENTS}; do ssh "$host" 'mkdir -p /data/mpp/primary /data/mpp/mirror'; done
 if [ -n "$STANDBY" ]; then ssh "$STANDBY" 'mkdir -p /data/mpp/coordinator'; fi
 printf '%s\n' ${SEGMENTS} >"$HOME/hostfile_segments"
@@ -133,6 +151,7 @@ if [ -n "$STANDBY" ]; then
     sleep 2
   done
 fi
+rm /data/mpp/.forming
 '''
 
 def init_script(self_ip, peers):
