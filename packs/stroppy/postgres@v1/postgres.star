@@ -82,8 +82,6 @@ def analytic(m, version, queries, buffers_mb):
     work = _most(16, free // (2 * processes * 3 * 2) // 8 * 8)
     out = {"max_parallel_workers_per_gather": gather, "max_parallel_workers": cpu, "work_mem": "%dMB" % work,
            "default_statistics_target": 500, "jit": "off"}
-    if version == "18":
-        out["io_workers"] = _most(3, cpu // 4)
     return out
 
 def tuned(m, version, clients, disk = None, queries = 0):
@@ -97,6 +95,8 @@ def tuned(m, version, clients, disk = None, queries = 0):
     out = {
         "shared_buffers": "%dMB" % shared, "effective_cache_size": "%dMB" % (ram * 3 // 4), "work_mem": "16MB",
         "maintenance_work_mem": "%dMB" % _least(2048, _most(64, ram // 16)), "huge_pages": "try",
+        # At its own 16 MB sessions of a large machine wait for each other to empty it.
+        "wal_buffers": "%dMB" % _most(16, _least(256, shared // 32)),
         "checkpoint_timeout": 900, "checkpoint_completion_target": 0.9, "wal_compression": "lz4",
         "random_page_cost": 1.1, "effective_io_concurrency": depth, "maintenance_io_concurrency": depth,
         "max_connections": _most(100, clients + 30), "max_worker_processes": _most(8, cpu), "max_parallel_workers": _most(8, cpu),
@@ -107,8 +107,10 @@ def tuned(m, version, clients, disk = None, queries = 0):
         "max_parallel_maintenance_workers": _least(4, _most(2, cpu // 2)),
     }
     if disk != None:
-        wal = _most(2048, _least(65536, _least(2 * shared, int(m.disk(disk).gb) * 1024 // 10)))
+        wal = _most(2048, _least(262144, int(m.disk(disk).gb) * 1024 // 10))
         out.update({"max_wal_size": "%dMB" % wal, "min_wal_size": "%dMB" % (wal // 4)})
+    if version == "18":
+        out["io_workers"] = _most(3, cpu // 4)
     if queries:
         out.update(analytic(m, version, queries, shared))
     return out

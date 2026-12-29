@@ -35,7 +35,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mariadb_galera_proxysql = test(
-    "stroppy/tpcc-mariadb-galera-proxysql", "1.0.3",
+    "stroppy/tpcc-mariadb-galera-proxysql", "1.0.4",
     inputs = [mariadb_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

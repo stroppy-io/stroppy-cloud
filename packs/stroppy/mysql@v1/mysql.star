@@ -92,7 +92,7 @@ def _tuned(m, maria, clients, disk, iops, queries):
     iops = iops or _iops(m, disk)
     out = {"innodb_log_buffer_size": "64M", "innodb_io_capacity": iops // 2, "innodb_io_capacity_max": iops, "innodb_flush_neighbors": 0, "skip_name_resolve": "ON",
            "max_connections": _within(clients * 3 // 2 + 100, 300, 100000), "binlog_expire_logs_seconds": 86400, "sync_binlog": 1}
-    redo = _within(pool // 4, 2048, 16384 if maria else 32768)
+    redo = _within(pool // 4, 2048, 131072)
     if disk != None:
         redo = _within(redo, 128, int(m.disk(disk).gb) * 1024 // 10)
     if maria:
