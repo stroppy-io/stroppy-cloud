@@ -30,3 +30,8 @@ def test_no_span_for_every_read():
 def test_as_many_files_at_once_as_the_generator_bears():
     at_once = lambda cpu, ram: writers(t.stand(tpcds_trino_minio_lakekeeper, machines = {"runner": {"vcpu": cpu, "ram_gb": ram}}).runner.first())
     t.eq([at_once(4, 8), at_once(32, 64), at_once(16, 16), at_once(2, 1)], [4, 32, 8, 1])
+
+def test_asks_the_jvm_for_numbers_only():
+    st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
+    config = st.trino.files(st.engine.first())["/etc/trino/config.properties"]
+    t.eq(["java.lang:*" in config, "java.lang:type=GarbageCollector,*" in config, "type=Runtime" in config], [False, True, False])

@@ -23,6 +23,10 @@ def _rights(warehouse):
 
 _s3 = "JMX_io_trino_filesystem_s3_NAME_iceberg_TYPE_S3FileSystemStats_ATTRIBUTE_GetObject_"
 
+# The numbers of the JVM, by name: java.lang:* has the Runtime too, whose
+# properties are text, and Trino answers 500 to the whole page over one.
+_jvm = ["java.lang:type=%s" % one for one in ["Memory", "MemoryPool,*", "GarbageCollector,*", "Threading", "OperatingSystem", "ClassLoading"]]
+
 # What the Metrics tab of a run watches on it.
 metrics = [
     pick("trino_running", expr = " or ".join([_line("sum(trino_execution_name_QueryManager_%sQueries)" % kind, "queries", kind.lower()) for kind in ["Running", "Queued"]])),
@@ -49,7 +53,7 @@ def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 
         heap = (int(m.hardware.ram_gb) - beside_gb) * heap_percent // 100
         config = [
             "coordinator=%s" % ("true" if m.ip == lead else "false"), "http-server.http.port=%d" % PORT, "discovery.uri=http://%s:%d" % (lead, PORT),
-            "metrics.jmx-object-names=io.trino.filesystem.s3:*|io.trino.plugin.base.metrics:*|java.lang:*|java.nio:*",
+            "metrics.jmx-object-names=" + "|".join(["io.trino.filesystem.s3:*", "io.trino.plugin.base.metrics:*", "java.nio:*"] + _jvm),
             "query.max-memory-per-node=%dGB" % (heap * 40 // 100), "query.max-memory=%dGB" % (heap * 40 // 100 * on.count),
         ]
         if m.ip == lead:
