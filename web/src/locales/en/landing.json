@@ -115,7 +115,7 @@
   },
   "rating": {
     "title": "Public rating",
-    "sub": "Runs their authors made public. Numbers are compared only within one load scenario, and each row says what hardware produced it.",
+    "sub": "Runs their authors made public. Numbers are compared only within one load scenario, and each row says what hardware produced it. Tests named TPC-C, TPC-H and TPC-DS are based on the TPC specifications: nobody audited these runs, so they aren't official TPC results.",
     "join": "Get into the rating",
     "metric": "Throughput",
     "embedFooter": "Full rating on Stroppy Cloud",
