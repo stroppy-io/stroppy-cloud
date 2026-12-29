@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_cockroach = test(
-    "stroppy/banking-cockroach", "1.0.7",
+    "stroppy/banking-cockroach", "1.0.8",
     inputs = [cockroach_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

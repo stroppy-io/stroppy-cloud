@@ -11,7 +11,7 @@ load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
 load("stroppy/s3@v1", "access")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpcds@v1", "TABLES", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "throughput_seconds", "values",
+load("stroppy/tpcds@v1", "TABLES", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "qphds", "scored", "throughput_seconds", "values",
      tpcds_fields = "fields")
 load("stroppy/trino@v1", "client", "trino", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 
@@ -48,26 +48,28 @@ fill_report, work_report = file("fill_report"), file("work_report")
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.trino.first().ip, "tpcds")
 
-    loaded = load_iceberg(ctx, runner, "tpcds", WAREHOUSE, st.catalog.first().ip, "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill)
+    loaded = load_iceberg(ctx, runner, "tpcds", WAREHOUSE, st.catalog.first().ip, "http://127.0.0.1:%d" % S3, access, i.scale_factor, fill, verify = i.whole)
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
-    execute_once(ctx, runner, address, client, statistics("ANALYZE", TABLES), gather, name = "statistics")
-
-    done = on_loaded(ctx, runner, address, client, i.scale_factor, i.streams, i.whole, i.query_timeout, work)
+    if i.whole:
+        done = scored(ctx, runner, address, client, i.scale_factor, i.streams, i.query_timeout, work, loaded)
+    else:
+        execute_once(ctx, runner, address, client, statistics("ANALYZE", TABLES), gather, name = "statistics")
+        done = on_loaded(ctx, runner, address, client, i.scale_factor, i.query_timeout, work)
     ctx.save(work_report, m = runner, path = done.path)
     ctx.record(values(done))
 
 tpcds_trino_ceph_lakekeeper = test(
-    "stroppy/tpcds-trino-ceph-lakekeeper", "1.0.13",
+    "stroppy/tpcds-trino-ceph-lakekeeper", "1.0.14",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
-    measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [power_seconds, pass_seconds],
+    measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],
     system = lambda i: {"Trino": ENGINE, "Ceph RGW": STORAGE, "Lakekeeper": CATALOG},
-    ranks = [rank("best", power_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()]),
+    ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()]),
              rank("pass", pass_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor], partition = [hw_class()])],
     metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + postgres_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
-    pages = pages(results = section("results", grid(stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()),
+    pages = pages(results = section("results", grid(stat(qphds.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()),
                                                     stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
 )

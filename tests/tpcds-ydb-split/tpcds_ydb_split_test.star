@@ -1,21 +1,23 @@
 load("@testing", "t")
 load("test.star", "tpcds_ydb_split")
 
-REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.query_benchmark", "status": "ok", "data": {"phases": [
-    {"name": "power", "complete": True, "seconds": 40}, {"name": "throughput", "complete": False, "seconds": 9}]}}]})
+REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.benchmark", "status": "ok", "data": {
+    "sequence_valid": True, "qphds_at_sf": 1200, "phases": [{"name": "power", "status": "completed", "seconds": 40}]}}]})
 
 def test_the_stand():
     st = t.stand(tpcds_ydb_split, inputs = {})
     t.eq([st.ydb_storage.count, st.ydb.count], [1, 1])
 
 def test_the_load_goes_to_the_database():
-    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"whole": False})
     t.run(tpcds_ydb_split, ctx)
     call = t.calls(ctx, "container")[0]
     t.eq(["--mode" in call["args"], ":2136/" in str(call)], [True, True])
 
-def test_the_streams_follow_the_load():
+def test_the_whole_sequence_yields_the_score():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"streams": 6})
     t.run(tpcds_ydb_split, ctx)
     args = t.calls(ctx, "container")[-1]["args"]
-    t.eq(["--query-benchmark=true" in args, args[args.index("--streams") + 1]], [True, "6"])
+    t.eq(["--benchmark=true" in args, args[args.index("--streams") + 1]], [True, "6"])
+    got = {str(measure): value for measure, value in t.calls(ctx, "record")[-1]["values"].items()}
+    t.eq(got, {'<measure "power_seconds">': 40, '<measure "qphds">': 1200})

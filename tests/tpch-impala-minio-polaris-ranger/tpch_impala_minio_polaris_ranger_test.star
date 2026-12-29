@@ -16,8 +16,16 @@ def test_every_node_leaves_room_for_what_shares_the_first():
     t.eq(["-mem_limit=220gb" in one for one in flags], [True, True, True])
 
 def test_loads_then_gathers_statistics_then_asks():
-    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"mode": "pass"})
     t.run(tpch_impala_minio_polaris_ranger, ctx)
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3a://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, True])
     t.eq(["COMPUTE STATS lineitem" in calls[-2], "--query-timeout" in calls[-1], ":21050/" in calls[-1]], [True, True, True])
+
+def test_the_whole_run_starts_from_the_report_of_the_load():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpch_impala_minio_polaris_ranger, ctx)
+    work = t.calls(ctx, "container")[-1]
+    args = work["args"]
+    t.eq([args[args.index("--mode") + 1], args[args.index("--load-report") + 1], "--catalog-uri" in args], ["full", "/stroppy/load.json", True])
+    t.eq([work["files"]["/stroppy/load.json"], ":21050/default" in str(work)], [REPORT, True])

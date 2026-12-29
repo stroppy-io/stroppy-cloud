@@ -11,7 +11,7 @@ load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
 load("stroppy/s3@v1", "access")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpch@v1", "TABLES", "on_loaded", "pass_seconds", "values", tpch_fields = "fields")
+load("stroppy/tpch@v1", "TABLES", "on_loaded", "pass_seconds", "power_seconds", "qphh", "throughput_seconds", "values", tpch_fields = "fields", tpch_rules = "rules")
 load("stroppy/trino@v1", "client", "trino", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 
 S3 = 9000
@@ -55,18 +55,21 @@ def run(ctx, i, st):
 
     execute_once(ctx, runner, address, client, statistics("ANALYZE", TABLES), gather, name = "statistics")
 
-    done = on_loaded(ctx, runner, address, client, i.scale_factor, i.query_timeout, work)
+    done = on_loaded(ctx, runner, address, client, i.scale_factor, i.mode, i.query_timeout, work, loaded)
     ctx.save(work_report, m = runner, path = done.path)
     ctx.record(values(done))
 
 tpch_trino_garage_polaris = test(
-    "stroppy/tpch-trino-garage-polaris", "1.0.7",
-    inputs = [tpch_fields.scale_factor, stroppy_fields.query_timeout],
+    "stroppy/tpch-trino-garage-polaris", "1.0.8",
+    inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
+    rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],
-    measures = [pass_seconds, queries_per_hour, write_seconds, loaded_bytes], score = pass_seconds,
+    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphh, power_seconds, throughput_seconds, pass_seconds],
     system = lambda i: {"Trino": ENGINE, "Garage": STORAGE, "Polaris": CATALOG},
-    ranks = [rank("best", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor], partition = [hw_class()])],
+    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()])],
     metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + postgres_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
-    pages = pages(results = section("results", grid(stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
+    pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()),
+                                                    stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
 )

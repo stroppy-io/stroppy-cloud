@@ -1,11 +1,10 @@
 {
   "title": "TPC-DS on YDB Dedicated",
-  "about": "Ninety-nine analytic queries: first in one stream, then in several. The database is the cloud's, on machines of its own.",
-  "steps.bench": "Load and queries",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. The database is the cloud's, on machines of its own.",
+  "steps.bench": "Load and benchmark",
   "files.report": "stroppy report",
   "sections.results": "Results",
-  "needs.pass_seconds": "every query has to finish",
+  "needs.qphds": "every query has to finish",
   "ranks.best": "Best result",
-  "steps.streams": "Query streams",
-  "files.streams_report": "Report on the streams"
+  "ranks.pass": "Fastest pass"
 }

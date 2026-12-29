@@ -67,7 +67,7 @@ def progress_of(key):
 # The driver's names for the size of its pool, by the family of the driver.
 _pool = {"postgres": ["postgres.maxConns", "postgres.minConns"], "sql": ["sql.maxOpenConns", "sql.maxIdleConns"]}
 
-def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 0, steps = [], skip = [], env = {}, name = None):
+def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 0, steps = [], skip = [], env = {}, files = {}, name = None):
     """One invocation on the machine `on`. Answers struct(data, path): the
     report, and where the file lies on the machine for ctx.save. Its metrics
     go to the agent of the machine.
@@ -75,7 +75,8 @@ def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 
     client, url: the database's own, as its package gives them; connections:
     how many to hold, the driver's default without it. steps: the script's
     only steps. skip: those it leaves out, with the ones the client keeps
-    from every load (keeps = [...])."""
+    from every load (keeps = [...]). files: what the script reads, path ->
+    content."""
     how = []
     if client != None:
         how = ["-d", client.driver, "-D", "url=" + url]
@@ -97,7 +98,7 @@ def stroppy(ctx, on, script, args, step, client = None, url = "", connections = 
     if agent != "":
         config["global"] = {"exporter": {"name": "otlp", "otlpExport": {"otlpHttpEndpoint": agent.removeprefix("http://"), "otlpEndpointInsecure": True}}}
     result = ctx.container(on, IMAGE, args = ["run", script] + how + args + ["--log-mode", "production", "--no-save-report", "--report-file", OUT + _report] + ([] if managed else ["-f", _config]),
-                           files = {} if managed else {_config: json.encode(config)}, managed_ydb = managed, out = OUT, env = env, step = step, name = name)
+                           files = files if managed else dict(files, **{_config: json.encode(config)}), managed_ydb = managed, out = OUT, env = env, step = step, name = name)
     read = ctx.file.read(on, result.out + _report, omit = _heavy) if result.out else None
     data = json.decode(read.text, default = None) if read != None and read.ok else None
     if not result.ok:

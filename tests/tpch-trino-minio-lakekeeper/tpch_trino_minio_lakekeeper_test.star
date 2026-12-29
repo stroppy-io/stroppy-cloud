@@ -15,7 +15,7 @@ def test_every_node_leaves_room_for_what_shares_the_first():
     t.eq(["-Xmx202G" in st.trino.files(m)["/etc/trino/jvm.config"] for m in st.engine.all()], [True, True, True])
 
 def test_loads_then_gathers_statistics_then_asks():
-    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"mode": "pass"})
     t.run(tpch_trino_minio_lakekeeper, ctx)
     calls = [str(call["args"]) for call in t.calls(ctx, "container")]
     t.eq(["s3://warehouse" in calls[0], "--catalog-credential" in calls[0]], [True, False])
@@ -24,3 +24,11 @@ def test_loads_then_gathers_statistics_then_asks():
 def test_no_span_for_every_read():
     st = t.stand(tpch_trino_minio_lakekeeper, inputs = {})
     t.eq("tracing.enabled" in st.trino.files(st.engine.first())["/etc/trino/config.properties"], False)
+
+def test_the_whole_run_starts_from_the_report_of_the_load():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpch_trino_minio_lakekeeper, ctx)
+    work = t.calls(ctx, "container")[-1]
+    args = work["args"]
+    t.eq([args[args.index("--mode") + 1], args[args.index("--load-report") + 1], "--catalog-uri" in args], ["full", "/stroppy/load.json", True])
+    t.eq([work["files"]["/stroppy/load.json"], ":8080?" in str(work)], [REPORT, True])

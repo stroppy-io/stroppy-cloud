@@ -22,46 +22,41 @@ TABLES = [
     "time_dim", "warehouse", "web_page", "web_returns", "web_sales", "web_site",
 ]
 
-def _mode(whole, streams):
-    return ["--benchmark=true", "--streams", str(streams), "--refresh-set", "1"] if whole else ["--mode", "queries"]
+_whole = ["--benchmark=true", "--refresh-set", "1"]
+_once = ["--mode", "queries"]
 
-def attach(ctx, on, url, client, scale, whole, steps, step):
+def attach(ctx, on, url, client, scale, steps, step):
     """The first steps of on_loaded(...) alone, for an engine that has to know
     its tables before their statistics are gathered."""
-    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _mode(whole, 4), step, client, url, steps = steps, name = "attach")
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _once, step, client, url, steps = steps, name = "attach")
 
-def on_loaded(ctx, on, url, client, scale, streams, whole, query_timeout, step, skip = [], env = {}):
-    """On data that is there: power, throughput, maintenance, throughput,
-    maintenance when whole, every query once without it."""
-    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _mode(whole, streams) + bounded(query_timeout), step, client, url, skip = skip, env = env)
+def on_loaded(ctx, on, url, client, scale, query_timeout, step, skip = []):
+    """On data that is there: every query once."""
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale)] + _once + bounded(query_timeout), step, client, url, skip = skip)
+
+def scored(ctx, on, url, client, scale, streams, query_timeout, step, loaded, env = {}):
+    """The whole sequence on Iceberg tables load_iceberg(..., verify = True)
+    has just written: stroppy checks that they are that load, counts its time
+    into the score and gathers Trino's statistics itself. Impala needs an empty
+    database of its own in the url: its updates change copies made there."""
+    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--streams", str(streams)] + _whole + loaded.proof.args + bounded(query_timeout), step, client, url,
+                   env = dict(loaded.proof.env, **env), files = loaded.proof.files)
 
 def benchmark(ctx, on, url, client, scale, streams, query_timeout, step, dialect = None, workers = 16):
     """In a database that keeps its own tables: the load and the sequence, one
     invocation. dialect: the product's DIALECT, when it has one."""
     return stroppy(ctx, on, "tpcds", [
-        "--scale-factor", str(scale), "--benchmark=true", "--streams", str(streams), "--refresh-set", "1", "--load-workers", str(workers)] + bounded(query_timeout) + (
+        "--scale-factor", str(scale), "--streams", str(streams), "--load-workers", str(workers)] + _whole + bounded(query_timeout) + (
         ["--sql-dialect", dialect] if dialect else []), step, client, url, streams if streams > workers else workers)
 
 def one_pass(ctx, on, url, client, scale, query_timeout, step, dialect = None, workers = 16):
     """The load and every query once."""
     return stroppy(ctx, on, "tpcds", [
-        "--scale-factor", str(scale), "--mode", "queries", "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
+        "--scale-factor", str(scale), "--load-workers", str(workers)] + _once + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, workers)
 
-def query_streams(ctx, on, url, client, scale, streams, query_timeout, step):
-    """On data that is there, and none of it changed: every query in one
-    stream, then in `streams` at once. For a database the whole sequence
-    cannot refresh. The answers are checked by the pass that loads."""
-    return stroppy(ctx, on, "tpcds", ["--scale-factor", str(scale), "--query-benchmark=true", "--streams", str(streams)] + bounded(query_timeout), step,
-                   client, url, streams, skip = ["validate_answers"], name = "streams")
-
 def values(report):
-    """What benchmark(...), one_pass(...), on_loaded(...) or
-    query_streams(...) yields."""
-    read_only = part(report, "tpcds.query_benchmark")
-    if read_only != None:
-        seconds = {"power": power_seconds, "throughput": throughput_seconds}
-        return {seconds[one["name"]]: one["seconds"] for one in read_only.get("phases") or [] if one.get("complete") and one["name"] in seconds}
+    """What a run yields: ctx.record(values(report))."""
     data = part(report, "tpcds.benchmark")
     if data == None:
         spent = query_seconds(report, "tpcds_query_")

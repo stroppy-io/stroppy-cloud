@@ -19,6 +19,9 @@ throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
 pass_seconds = measure("pass_seconds", unit = "s", better = "lower")
 
 TABLES = ["customer", "lineitem", "nation", "orders", "part", "partsupp", "region", "supplier"]
+# Queries alone have no load to take their seed from; one for every stand, so
+# that all of them are asked the same.
+_seed = "19620718"
 _once = ["--executor", "shared-iterations", "--vus", "1", "--iterations", "1"]
 
 def streams(scale_factor):
@@ -51,9 +54,23 @@ def attach(ctx, on, url, client, scale, steps, step):
     its tables before their statistics are gathered."""
     return stroppy(ctx, on, "tpch/tx", ["--scale-factor", str(scale)] + _once, step, client, url, steps = steps, name = "attach")
 
-def on_loaded(ctx, on, url, client, scale, query_timeout, step, skip = []):
-    """On tables that are there: every query once."""
-    return stroppy(ctx, on, "tpch/tx", ["--scale-factor", str(scale)] + _once + bounded(query_timeout), step, client, url, skip = skip)
+def refreshes(mode):
+    """Whether the mode changes the tables: only such one yields a score."""
+    return mode in ["full", "power", "throughput"]
+
+def on_loaded(ctx, on, url, client, scale, mode, query_timeout, step, loaded, skip = [], env = {}):
+    """On the Iceberg tables load_iceberg(...) has just written. A mode with
+    updates takes them by the report of the load: stroppy compares the tables
+    with it but not their rows, which one thread would read for hours. On
+    Impala it works on copies of its own."""
+    args = ["--scale-factor", str(scale)] + bounded(query_timeout)
+    if mode == "pass":
+        return stroppy(ctx, on, "tpch/tx", args + _once, step, client, url, skip = skip)
+    args += ["--mode", mode, "--streams", str(streams(scale))]
+    if not refreshes(mode):
+        return stroppy(ctx, on, "tpch/tx", args + ["--query-seed", _seed], step, client, url, at_once(scale, mode), skip = skip)
+    return stroppy(ctx, on, "tpch/tx", args + loaded.proof.args + ["--skip-load-verification=true"], step, client, url, at_once(scale, mode) + 1,
+                   env = dict(loaded.proof.env, **env), files = loaded.proof.files)
 
 def values(report):
     """What a run yields: ctx.record(values(report))."""

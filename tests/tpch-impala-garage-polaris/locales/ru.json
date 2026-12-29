@@ -7,6 +7,7 @@
   "files.fill_report": "Отчёт о загрузке",
   "files.work_report": "Отчёт о замере",
   "sections.results": "Результаты",
-  "needs.pass_seconds": "каждый запрос должен дойти до конца",
-  "ranks.best": "Лучший результат"
+  "needs.qphh": "каждый запрос должен дойти до конца",
+  "ranks.best": "Лучший результат",
+  "ranks.pass": "Самый быстрый проход"
 }

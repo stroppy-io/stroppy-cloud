@@ -30,7 +30,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_ydb_dedicated = test(
-    "stroppy/tpcc-ydb-dedicated", "1.0.5",
+    "stroppy/tpcc-ydb-dedicated", "1.0.6",
     inputs = [ydb_fields.preset, ydb_fields.nodes, ydb_fields.storage_groups, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

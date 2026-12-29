@@ -7,6 +7,7 @@
   "files.fill_report": "Load report",
   "files.work_report": "Benchmark report",
   "sections.results": "Results",
-  "needs.pass_seconds": "every query has to finish",
-  "ranks.best": "Best result"
+  "needs.qphh": "every query has to finish",
+  "ranks.best": "Best result",
+  "ranks.pass": "Fastest pass"
 }

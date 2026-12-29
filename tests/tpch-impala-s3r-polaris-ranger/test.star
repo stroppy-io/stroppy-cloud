@@ -15,7 +15,7 @@ load("stroppy/s3@v1", "access")
 load("stroppy/s3r@v1", "s3r", STORAGE = "VERSION", storage_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpch@v1", "TABLES", "attach", "on_loaded", "pass_seconds", "values", tpch_fields = "fields")
+load("stroppy/tpch@v1", "TABLES", "attach", "on_loaded", "pass_seconds", "power_seconds", "qphh", "refreshes", "throughput_seconds", "values", tpch_fields = "fields", tpch_rules = "rules")
 
 S3 = 9000
 DISKS = ["d1", "d2", "d3", "d4"]
@@ -58,26 +58,32 @@ def run(ctx, i, st):
     ctx.save(fill_report, m = runner, path = loaded.report.path)
     ctx.record(loaded.values)
 
-    # Impala learns the tables of the catalog first.
-    execute_once(ctx, runner, url(st.impala.first().ip, "default"), client, {
-        "database": "CREATE DATABASE IF NOT EXISTS tpch LOCATION '%s://%s/impala'" % (WAREHOUSE.scheme, WAREHOUSE.bucket),
-    }, gather, name = "database")
+    # A mode with updates works on copies in a database stroppy makes itself.
+    # Any other asks the catalog's tables, which Impala has to learn first.
     first = ["create_schema", "refresh_schema"]
-    attach(ctx, runner, address, client, i.scale_factor, first, gather)
-    execute_once(ctx, runner, address, client, statistics("COMPUTE STATS", TABLES), gather, name = "statistics")
+    if not refreshes(i.mode):
+        execute_once(ctx, runner, url(st.impala.first().ip, "default"), client, {
+            "database": "CREATE DATABASE IF NOT EXISTS tpch LOCATION '%s://%s/impala'" % (WAREHOUSE.scheme, WAREHOUSE.bucket),
+        }, gather, name = "database")
+        attach(ctx, runner, address, client, i.scale_factor, first, gather)
+        execute_once(ctx, runner, address, client, statistics("COMPUTE STATS", TABLES), gather, name = "statistics")
 
-    done = on_loaded(ctx, runner, address, client, i.scale_factor, i.query_timeout, work, skip = first)
+    done = on_loaded(ctx, runner, url(st.impala.first().ip, "default") if refreshes(i.mode) else address, client,
+                     i.scale_factor, i.mode, i.query_timeout, work, loaded, skip = first)
     ctx.save(work_report, m = runner, path = done.path)
     ctx.record(values(done))
 
 tpch_impala_s3r_polaris_ranger = test(
-    "stroppy/tpch-impala-s3r-polaris-ranger", "1.0.6",
-    inputs = [tpch_fields.scale_factor, stroppy_fields.query_timeout],
+    "stroppy/tpch-impala-s3r-polaris-ranger", "1.0.7",
+    inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
+    rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],
-    measures = [pass_seconds, queries_per_hour, write_seconds, loaded_bytes], score = pass_seconds,
+    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphh, power_seconds, throughput_seconds, pass_seconds],
     system = lambda i: {"Impala": ENGINE, "Picodata S3R": STORAGE, "Polaris": CATALOG, "Ranger": RANGER},
-    ranks = [rank("best", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor], partition = [hw_class()])],
+    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()])],
     metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + ranger_metrics + metastore_metrics + postgres_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
-    pages = pages(results = section("results", grid(stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
+    pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()),
+                                                    stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),
 )
