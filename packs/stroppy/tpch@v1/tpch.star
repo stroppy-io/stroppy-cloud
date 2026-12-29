@@ -63,7 +63,7 @@ def values(report):
         return {pass_seconds: spent} if spent > 0 else out
     if data.get("qphh_at_size", 0):
         out[qphh] = data["qphh_at_size"]
-    for run in data.get("runs", []):
+    for run in data.get("runs") or []:
         if data.get("selected_run") in [None, run.get("number")]:
             for name, m in [("power", power_seconds), ("throughput", throughput_seconds)]:
                 phase = run.get(name) or {}

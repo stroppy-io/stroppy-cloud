@@ -120,7 +120,7 @@ def query_seconds(report, prefix):
 
 def part(report, kind):
     """What one benchmark wrote into the report; None without it."""
-    for one in report.data.get("workload_reports", []):
+    for one in report.data.get("workload_reports") or []:
         if one.get("kind") == kind and one.get("status") == "ok":
             return one.get("data")
     return None
@@ -130,11 +130,11 @@ def at_rate(ctx, on, script, args, url, client, vus, duration, step):
     `duration`."""
     return stroppy(ctx, on, script, args + ["--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step, client, url, vus)
 
-def _p99(report):
+def p99_of(report, metric):
     """Within the bucket the 99th percentile falls into, as
-    histogram_quantile reads it; None without iterations."""
-    found = report.data.get("metrics", {}).get("iteration_duration", {})
-    edges, counts = found.get("bounds", []), found.get("bucket_counts", [])
+    histogram_quantile reads it; None without samples."""
+    found = report.data.get("metrics", {}).get(metric, {})
+    edges, counts = found.get("bounds") or [], found.get("bucket_counts") or []
     total = 0
     for count in counts:
         total += count
@@ -155,7 +155,7 @@ def values(report):
         found = report.data.get("metrics", {}).get(name)
         if found != None:
             out[m] = found["total"]
-    p99 = _p99(report)
+    p99 = p99_of(report, "iteration_duration")
     if p99:
         out[latency] = p99
     return out

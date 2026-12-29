@@ -66,6 +66,21 @@ def test_a_paced_run_answers_by_its_transactions():
     got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
     t.eq([got['<measure "%s">' % key] for key in ["tpmc", "latency_p99_ms", "ceiling_percent"]], [123000, 41, 95.0])
 
+# What stroppy 6.8 writes for strict terminals: no transactions, no tpm_c, the
+# rate in `pacing`; an iteration is a worker's whole life.
+STRICT = json.encode({"errors": {"terminal_errors": 2}, "metrics": {
+    "iteration_duration": {"count": 256, "bounds": [30000, 60000], "bucket_counts": [0, 0, 256], "percentiles": {"p99": 60000}},
+    "tpcc_new_order_duration": {"count": 100, "bounds": [10, 20, 40], "bucket_counts": [50, 48, 2, 0], "percentiles": {"p99": 40}},
+}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {
+    "paced": True, "tpm_c": 0, "transactions": None, "pacing": {"measured_tpmc": 48712.6, "ceiling_fraction": 0.379},
+}}]})
+
+def test_strict_terminals_answer_by_their_pacing():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": STRICT}, inputs = {"terminals": "strict"})
+    t.run(tpcc_patroni, ctx)
+    got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
+    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "latency_p99_ms", "ceiling_percent", "errors"]], [48712.6, 30.0, 37.9, 2])
+
 def test_without_pauses_the_load_is_what_it_was():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"warmup": minutes(5)})
     t.run(tpcc_patroni, ctx)

@@ -61,7 +61,7 @@ def values(report):
     read_only = part(report, "tpcds.query_benchmark")
     if read_only != None:
         seconds = {"power": power_seconds, "throughput": throughput_seconds}
-        return {seconds[one["name"]]: one["seconds"] for one in read_only["phases"] if one.get("complete") and one["name"] in seconds}
+        return {seconds[one["name"]]: one["seconds"] for one in read_only.get("phases") or [] if one.get("complete") and one["name"] in seconds}
     data = part(report, "tpcds.benchmark")
     if data == None:
         spent = query_seconds(report, "tpcds_query_")

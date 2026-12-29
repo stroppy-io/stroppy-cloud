@@ -2,7 +2,7 @@
 # When to do either, and which number is the result, the test says.
 load("@source", "metric")
 load("@test", "input", "measure", "minutes")
-load("stroppy/stroppy@v1", "OUT", "part", "stroppy", "transaction_metrics_of", iteration_latency = "latency", load_values = "values")
+load("stroppy/stroppy@v1", "OUT", "p99_of", "part", "stroppy", "transaction_metrics_of", iteration_latency = "latency", load_values = "values")
 
 # How the terminals of a warehouse work. stress: `vus` users without pauses.
 # strict: ten terminals a warehouse with the pauses of the standard; `vus` is
@@ -76,15 +76,20 @@ def values(report):
     compliance = part(report, "tpcc.compliance")
     if compliance == None:
         return out
-    if compliance.get("tpm_c", 0) > 0:
-        out[tpmc] = compliance["tpm_c"]
+    pacing = compliance.get("pacing") or {}
+    # Strict terminals leave the first at zero and answer in `pacing`.
+    rate = compliance.get("tpm_c") or pacing.get("measured_tpmc")
+    if rate:
+        out[tpmc] = rate
     if compliance.get("paced"):
-        # New-Order's own: its response time, without the pauses.
+        # New-Order's own: its response time, without the pauses. Strict
+        # terminals list no transactions: theirs is the histogram's, warm-up included.
         out.pop(latency, None)
-        for one in compliance.get("transactions", []):
-            if one["name"] == "new_order" and one.get("p99_ms"):
-                out[latency] = one["p99_ms"]
-        share = (compliance.get("pacing") or {}).get("ceiling_fraction")
+        listed = [one["p99_ms"] for one in compliance.get("transactions") or [] if one["name"] == "new_order" and one.get("p99_ms")]
+        p99 = listed[0] if listed else p99_of(report, "tpcc_new_order_duration")
+        if p99:
+            out[latency] = p99
+        share = pacing.get("ceiling_fraction")
         if share:
             out[ceiling] = share * 100
     return out

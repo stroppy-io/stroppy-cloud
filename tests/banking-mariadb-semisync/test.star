@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mariadb_semisync = test(
-    "stroppy/banking-mariadb-semisync", "1.0.3",
+    "stroppy/banking-mariadb-semisync", "1.0.4",
     inputs = [mariadb_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,
