@@ -38,6 +38,10 @@ func (s *exploreStore) Series(_ context.Context, _ Scope, query *IndexQuery) ([]
 
 	s.asked = append(s.asked, query)
 
+	if role := query.Labels["graphene.role"]; role != "" {
+		return s.series[role], nil
+	}
+
 	return s.series[query.Labels["graphene.agent"]], nil
 }
 
@@ -89,6 +93,7 @@ func TestMetricNamesGroupEveryStoredName(t *testing.T) {
 			group(2, "docker.container.cpu.percent", "fa7f5b0c-db-1", node, "", ""),
 		},
 		"fa7f5b0c-runner-1": {group(1, "stroppy_iterations_total", "fa7f5b0c-runner-1", "", "workload", "stroppy")},
+		"run":               {group(114, "graphene.activity.duration", "", "run/fa7f5b0c", "run", "graphene-pipeline")},
 	}}
 	r := exploreRun(t)
 	svc := NewService(exploreRuns{r}, nil, store)
@@ -99,6 +104,17 @@ func TestMetricNamesGroupEveryStoredName(t *testing.T) {
 	by := map[string]MetricName{}
 	for _, n := range names {
 		by[n.Name] = n
+	}
+	// What runs on no machine is asked for by what it has, never by a label it lacks.
+	for _, q := range store.asked {
+		for label, value := range q.Labels {
+			if value == "" {
+				t.Fatalf("a read asks for series without %s", label)
+			}
+		}
+	}
+	if by["graphene.activity.duration"].Series != 114 {
+		t.Fatalf("the pipeline's own %+v", by["graphene.activity.duration"])
 	}
 	cpu := by["node_cpu_seconds_total"]
 	if cpu.Origin != OriginExporter || cpu.Kind != KindCounter || cpu.Series != 16 || len(cpu.Machines) != 1 || cpu.Machines[0] != "db-1" || cpu.Roles[0] != "db" || cpu.Containers[0] != "db-1-node-exporter" {

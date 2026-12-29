@@ -101,9 +101,12 @@ type SeriesResult struct {
 	Series    []LabeledSeries
 }
 
-// attrRole is the pipeline's role of a series: machine (scraped) or
-// workload (stroppy's own).
-const attrRole = "graphene.role"
+// attrRole is the pipeline's role of a series: machine (scraped),
+// workload (stroppy's own) or run (the pipeline itself, on no machine).
+const (
+	attrRole = "graphene.role"
+	roleRun  = "run"
+)
 
 // maxSeries bounds a drawn name: the highest averages win.
 const maxSeries = 100
@@ -309,7 +312,9 @@ const namesReads = 8
 
 // nameReads split the run's series into one read per machine and one for
 // what belongs to none: a node of YDB alone has 14 thousand names, and the
-// store refuses a list over too many series.
+// store refuses a list over too many series. The latter are asked for by their
+// role: for a label that is absent the store walks every series that has it, of
+// all the runs it holds, and refuses that too.
 func nameReads(agents []string) []map[string]string {
 	if len(agents) == 0 {
 		return []map[string]string{nil}
@@ -320,7 +325,7 @@ func nameReads(agents []string) []map[string]string {
 		out = append(out, map[string]string{spec.AttrAgent: agent})
 	}
 
-	return append(out, map[string]string{spec.AttrAgent: ""})
+	return append(out, map[string]string{attrRole: roleRun})
 }
 
 // nameGroups counts the run's series by name and where they are, from the
