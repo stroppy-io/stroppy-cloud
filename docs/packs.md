@@ -164,7 +164,11 @@ is the trend. The value comes from what the run recorded, the series is only
 the live trend. A score not every run gets has the word
 `needs.<measure>`: what a run must do to get it ("one worker has to finish
 every query of the set without errors"). A completed run without the score
-shows it as the reason.
+shows it as the reason. A test whose modes yield different results gives a
+list, `score = [qphh, power_seconds, pass_seconds]`: the first one the run
+recorded is its score, so that a single pass of the queries heads its row
+with its own time. A rating takes one measure, so each of them has a `rank`
+of its own.
 
 Every run of a line is shown with the declarations and the words of the
 line's newest stable release, so a change of either reaches the history too;

@@ -22398,7 +22398,8 @@ type PackRunCard struct {
 	Workload []PackCardChip `json:"workload"`
 	// The test's steps in the order the run takes them.
 	Steps []PackRunCardStepsItem `json:"steps"`
-	// The measure that is the test's score; missing when the test names none.
+	// The measure that is the run's score: the first of the test's scores the run recorded, the main one
+	// while it recorded none; missing when the test names none.
 	Score OptPackRunCardScore `json:"score"`
 	// The measure the trend shows, and the current result while the run goes: the score when it is
 	// measured over time, otherwise the first measure of the test that is; missing when none is.
@@ -22638,7 +22639,8 @@ func (s *PackRunCardPrevious) SetValue(val float64) {
 	s.Value = val
 }
 
-// The measure that is the test's score; missing when the test names none.
+// The measure that is the run's score: the first of the test's scores the run recorded, the main one
+// while it recorded none; missing when the test names none.
 type PackRunCardScore struct {
 	Measure string                 `json:"measure"`
 	Label   string                 `json:"label"`

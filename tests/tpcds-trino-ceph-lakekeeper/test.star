@@ -59,12 +59,13 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_trino_ceph_lakekeeper = test(
-    "stroppy/tpcds-trino-ceph-lakekeeper", "1.0.8",
+    "stroppy/tpcds-trino-ceph-lakekeeper", "1.0.9",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
-    measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = power_seconds,
+    measures = [power_seconds, queries_per_hour, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [power_seconds, pass_seconds],
     system = lambda i: {"Trino": ENGINE, "Ceph RGW": STORAGE, "Lakekeeper": CATALOG},
-    ranks = [rank("best", power_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()])],
+    ranks = [rank("best", power_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor], partition = [hw_class()])],
     metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + postgres_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
     pages = pages(results = section("results", grid(stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()),

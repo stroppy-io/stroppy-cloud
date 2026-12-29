@@ -65,9 +65,11 @@ type TestManifest struct {
 	// System is the name of the system under test in the run list.
 	System string `json:"system,omitempty"`
 	// Score is the key of the measure that is the test's score.
-	Score       string `json:"score,omitempty"`
-	HasRun      bool   `json:"has_run"`
-	HasRefusals bool   `json:"-"`
+	Score string `json:"score,omitempty"`
+	// OtherScores stand for it, in this order, in a run that did not record it.
+	OtherScores []string `json:"other_scores,omitempty"`
+	HasRun      bool     `json:"has_run"`
+	HasRefusals bool     `json:"-"`
 }
 
 // PickM is a metric the Metrics tab of a run opens with.

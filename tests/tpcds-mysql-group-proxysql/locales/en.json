@@ -4,6 +4,7 @@
   "steps.bench": "Load and benchmark",
   "files.report": "stroppy report",
   "sections.results": "Results",
-  "needs.qphds": "the whole sequence",
-  "ranks.best": "Best result"
+  "needs.qphds": "every query has to finish",
+  "ranks.best": "Best result",
+  "ranks.pass": "Fastest pass"
 }

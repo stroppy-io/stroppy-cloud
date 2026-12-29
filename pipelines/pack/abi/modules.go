@@ -217,8 +217,9 @@ func Modules() []*Module {
 						opt("metrics", List(Ref(TPick)), "[]",
 							"What the Metrics tab of a run opens with: the metrics that matter, in order."),
 						opt("rules", List(Ref(TRule)), "[]", "Form-wide CEL rules over the inputs."),
-						opt("score", Ref(TMeasure), "None",
-							"The measure that is the test's score: its result heads the run list, its series is the trend."),
+						opt("score", Union(Ref(TMeasure), List(Ref(TMeasure))), "None",
+							"The measure that is the test's score: its result heads the run list, its series is the trend. "+
+								"A test whose modes yield different results gives a list: the first one the run recorded is its score."),
 						opt("system", Union(typ.str, Dict(typ.str, typ.str), fnT([]*Type{typ.i}, Dict(typ.str, typ.str))), "None",
 							"What is under test, in the run list: {name: version} with the main part first, or a function of "+
 								"the inputs that answers one. A plain name goes over the value of the first system input. "+

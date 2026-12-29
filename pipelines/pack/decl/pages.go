@@ -210,8 +210,13 @@ func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
 		Pack: test.Pack, HasRun: test.Run != nil,
 		System: test.System,
 	}
-	if test.Score != nil {
-		manifest.Score = test.Score.Key
+
+	for place, score := range test.Scores {
+		if place == 0 {
+			manifest.Score = score.Key
+		} else {
+			manifest.OtherScores = append(manifest.OtherScores, score.Key)
+		}
 	}
 
 	raw, err := SchemaJSON(test)

@@ -436,8 +436,9 @@ type Test struct {
 	Ranks    []*Rank
 	Rules    []*Rule
 	Pages    Pages
-	// Score is the measure that is the test's score; nil when it has none.
-	Score *Measure
+	// Scores are the measures that may be the score of a run, the main one
+	// first: the first one the run recorded is. None when the test has no score.
+	Scores []*Measure
 	// System is the name of the system under test in the run list; "" when
 	// an input names it.
 	System string

@@ -4355,7 +4355,7 @@ export interface components {
                 key: string;
                 label: string;
             }[];
-            /** @description The measure that is the test's score; missing when the test names none. */
+            /** @description The measure that is the run's score: the first of the test's scores the run recorded, the main one while it recorded none; missing when the test names none. */
             score?: {
                 measure: string;
                 label: string;

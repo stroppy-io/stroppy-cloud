@@ -33,13 +33,14 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_external = test(
-    "stroppy/tpch-external", "1.0.7",
+    "stroppy/tpch-external", "1.0.8",
     inputs = [protocol, outside.dsn, outside.drop_tables, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],
-    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds], score = qphh,
+    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds], score = [qphh, power_seconds, throughput_seconds, pass_seconds],
     system = lambda i: {NAMES[i.protocol]: "external"},
-    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, protocol])],
+    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, protocol]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, protocol])],
     metrics = query_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(pass_seconds.value())), chart(queries_per_hour.series()))),

@@ -38,12 +38,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcds_mysql_semisync_proxysql = test(
-    "stroppy/tpcds-mysql-semisync-proxysql", "1.0.4",
+    "stroppy/tpcds-mysql-semisync-proxysql", "1.0.5",
     inputs = [mysql_fields.version, acks, tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
-    measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = qphds,
+    measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = [qphds, power_seconds, pass_seconds],
     system = lambda i: {"MySQL": i.version, "ProxySQL": PROXYSQL},
-    ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams, acks], partition = [hw_class()])],
+    ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams, acks], partition = [hw_class()]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, acks], partition = [hw_class()])],
     metrics = query_metrics + mysql_metrics + lag_metrics + proxysql_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(qphds.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()), stat(pass_seconds.value())), chart(queries_per_hour.series()))),

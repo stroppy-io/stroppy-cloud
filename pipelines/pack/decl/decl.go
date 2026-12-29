@@ -61,8 +61,8 @@ var (
 	errAtPath           = errors.New("at: one path")
 	errAtWantStr        = errors.New("at: path: want str")
 	errWantNumber       = errors.New("want a number")
-	errWantMeasure      = errors.New("want a measure")
 	errScoreNotMeasured = errors.New("the score is not among the test's measures")
+	errScoreTwice       = errors.New("the score is named twice")
 	errFmtParamsDict    = errors.New("fmt: params: want dict")
 	errReferenceKind    = errors.New("want an input, measure, source or label")
 	errTabsList         = errors.New("tabs: want a list of (key, widget)")
@@ -741,7 +741,7 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
-	if err := setScore(test, args["score"]); err != nil {
+	if err := setScores(test, args["score"]); err != nil {
 		return nil, err
 	}
 
@@ -791,27 +791,33 @@ func setPages(test *abi.Test, value starlark.Value) error {
 	return nil
 }
 
-// setScore names the test's score: one of its own measures, or none.
-func setScore(test *abi.Test, value starlark.Value) error {
+// setScores name the measures that may be a run's score, the main one first:
+// one of the test's own, a list of them, or none.
+func setScores(test *abi.Test, value starlark.Value) error {
 	if builtins.IsNone(value) {
 		return nil
 	}
 
-	declared, ok := builtins.AsObject(value, abi.TMeasure)
-	if !ok {
-		return fmt.Errorf("score: got %s: %w", value.Type(), errWantMeasure)
+	if _, one := builtins.AsObject(value, abi.TMeasure); one {
+		value = starlark.NewList([]starlark.Value{value})
 	}
 
-	score, err := builtins.PayloadAs[*abi.Measure](declared)
+	scores, err := list[*abi.Measure](value, abi.TMeasure)
 	if err != nil {
-		return err
+		return fmt.Errorf("score: %w", err)
 	}
 
-	if !slices.Contains(test.Measures, score) {
-		return fmt.Errorf("score %q: %w", score.Key, errScoreNotMeasured)
+	for place, score := range scores {
+		if !slices.Contains(test.Measures, score) {
+			return fmt.Errorf("score %q: %w", score.Key, errScoreNotMeasured)
+		}
+
+		if slices.Contains(scores[:place], score) {
+			return fmt.Errorf("score %q: %w", score.Key, errScoreTwice)
+		}
 	}
 
-	test.Score = score
+	test.Scores = scores
 
 	return nil
 }

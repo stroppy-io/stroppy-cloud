@@ -36,13 +36,14 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_ydb_split = test(
-    "stroppy/tpch-ydb-split", "1.0.3",
+    "stroppy/tpch-ydb-split", "1.0.4",
     inputs = [ydb_fields.version, compute_nodes, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],
-    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds], score = qphh,
+    measures = [qphh, queries_per_hour, power_seconds, throughput_seconds, pass_seconds], score = [qphh, power_seconds, throughput_seconds, pass_seconds],
     system = lambda i: {"YDB": i.version},
-    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, compute_nodes], partition = [hw_class()])],
+    ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, compute_nodes], partition = [hw_class()]),
+             rank("pass", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode, compute_nodes], partition = [hw_class()])],
     metrics = query_metrics + ydb_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(pass_seconds.value())), chart(queries_per_hour.series()))),

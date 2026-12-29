@@ -114,11 +114,11 @@ func TestFaceCard(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tc.system, shown.card(tc.inputs, nil).System)
+			require.Equal(t, tc.system, shown.card(tc.inputs, nil, "").System)
 		})
 	}
 
-	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "length": "5400s", "tuning": "auto"}, nil)
+	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "length": "5400s", "tuning": "auto"}, nil, "tps")
 	require.Equal(t, "Smoke on PostgreSQL", card.Title)
 	require.Equal(t, []CardChip{{"warehouses", "Warehouses", "100"}}, card.Scale)
 	require.Equal(t, []CardChip{{"streams", "streams", "4"}, {"length", "length", "1h30m"}}, card.Workload)
@@ -130,11 +130,36 @@ func TestFaceCard(t *testing.T) {
 		"runs of other topologies are not compared")
 }
 
+func TestTheScoreIsTheFirstTheRunRecorded(t *testing.T) {
+	t.Parallel()
+
+	shown := face{test: &abi.TestManifest{
+		Pack: &abi.Manifest{Name: smokeName}, Score: "qphh", OtherScores: []string{"power", "pass"},
+		Measures: []abi.MeasureM{{Key: "qphh"}, {Key: "power"}, {Key: "pass"}},
+	}}
+
+	recorded := func(keys ...string) *run.Run {
+		row := &run.Run{}
+		row.Summary.PackageMeasures = map[string]run.PackMeasureResult{}
+
+		for _, key := range keys {
+			row.Summary.PackageMeasures[key] = run.PackMeasureResult{Value: 1}
+		}
+
+		return row
+	}
+
+	require.Equal(t, "qphh", shown.score(recorded("pass", "power", "qphh")))
+	require.Equal(t, "power", shown.score(recorded("pass", "power")))
+	require.Equal(t, "pass", shown.score(recorded("pass", "loaded")))
+	require.Equal(t, "qphh", shown.score(recorded("loaded")), "the main one is told as missing")
+}
+
 func TestFaceCardWithoutASystemNameNamesTheInput(t *testing.T) {
 	t.Parallel()
 
 	shown := face{test: &abi.TestManifest{Pack: &abi.Manifest{Name: "acme/x"}, Inputs: []abi.InputM{{Key: "storage", Facet: abi.FacetSystem}}}}
-	card := shown.card(map[string]string{"storage": "minio"}, nil)
+	card := shown.card(map[string]string{"storage": "minio"}, nil, "")
 	require.Equal(t, []CardChip{{"storage", "storage", "minio"}}, card.System)
 	require.Equal(t, "acme/x", card.Title, "a test without a title goes by its name")
 	require.Nil(t, card.Score)

@@ -4,6 +4,7 @@
   "steps.bench": "Загрузка и бенчмарк",
   "files.report": "Отчёт stroppy",
   "sections.results": "Результаты",
-  "needs.qphh": "полный режим",
-  "ranks.best": "Лучший результат"
+  "needs.qphh": "каждый запрос должен дойти до конца",
+  "ranks.best": "Лучший результат",
+  "ranks.pass": "Самый быстрый проход"
 }

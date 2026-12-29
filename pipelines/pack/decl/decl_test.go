@@ -114,6 +114,19 @@ primary = service("postgres", on = db.first(), image = "postgres:17", ports = [5
 other = service("other", on = db.rest(), image = "x")
 `
 
+func TestScoresGoInTheOrderOfTheList(t *testing.T) {
+	t.Parallel()
+	g := exec(t, `
+power, full = measure("power", unit = "s", better = "lower"), measure("full", unit = "x", better = "higher")
+t = test("acme/t", "0.1.0", inputs = [], stand = lambda i: [], run = lambda ctx, i, st: None, measures = [power, full], score = [full, power])
+`)
+	declared, ok := TestOf(g["t"])
+	require.True(t, ok)
+	m, err := ManifestOf(declared)
+	require.NoError(t, err)
+	require.Equal(t, []string{"full", "power"}, append([]string{m.Score}, m.OtherScores...))
+}
+
 func TestModuleEvaluates(t *testing.T) {
 	t.Parallel()
 	g := exec(t, tpccSrc)
@@ -500,6 +513,11 @@ func TestErrors(t *testing.T) {
 			"score not among the measures",
 			"m = measure(\"m\", unit = \"x\", better = \"higher\")\ntest(\"acme/t\", \"0.1.0\", inputs = [], stand = role, run = role, score = m)",
 			`score "m": the score is not among the test's measures`,
+		},
+		{
+			"score named twice",
+			"m = measure(\"m\", unit = \"x\", better = \"higher\")\ntest(\"acme/t\", \"0.1.0\", inputs = [], stand = role, run = role, measures = [m], score = [m, m])",
+			`score "m": the score is named twice`,
 		},
 		{"facet unknown", `input.int("w", facet = "size")`, "facet"},
 	}

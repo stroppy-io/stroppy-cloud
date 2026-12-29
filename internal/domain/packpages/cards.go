@@ -215,7 +215,7 @@ func (s *Service) ListCards(ctx context.Context, tenantID uuid.UUID, rows []run.
 			continue
 		}
 
-		card := shown.card(row.Snapshot.Pack.VisibleInputs, systemParts(row))
+		card := shown.card(row.Snapshot.Pack.VisibleInputs, systemParts(row), shown.score(row))
 		card.Previous, card.Trend = previous[row.ID], trends[row.ID]
 		card.Failure, card.FailureText = shown.failure(row)
 		cards[row.ID] = card
@@ -361,12 +361,25 @@ func durationText(value string) string {
 
 func (f face) word(key, fallback string) string { return cmp.Or(f.words[key], fallback) }
 
-// card is the run's card out of its test's declarations and its inputs.
-func (f face) card(inputs map[string]string, parts []decl.SystemPart) Card {
+// score is the measure that is the run's score: the first of the test's that
+// the run recorded, the main one while it recorded none.
+func (f face) score(row *run.Run) string {
+	for _, key := range append([]string{f.test.Score}, f.test.OtherScores...) {
+		if _, has := row.Summary.PackageMeasures[key]; has {
+			return key
+		}
+	}
+
+	return f.test.Score
+}
+
+// card is the run's card out of its test's declarations, its inputs and the
+// measure that is its score.
+func (f face) card(inputs map[string]string, parts []decl.SystemPart, score string) Card {
 	card := Card{
 		Title: f.word(check.TextTitle, f.test.Pack.Name), System: partChips(parts), Scale: []CardChip{},
 		Workload: []CardChip{}, Steps: make([]CardStep, 0, len(f.test.Steps)),
-		Score: f.measure(f.test.Score), Live: f.measure(f.live()),
+		Score: f.measure(score), Live: f.measure(f.live()),
 	}
 
 	for _, input := range f.test.Inputs {
@@ -525,11 +538,11 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 		row := &rows[i]
 
 		shown, ok := faces[pinnedTest(row)]
-		if !ok || shown.measure(shown.test.Score) == nil {
+		if !ok {
 			continue
 		}
 
-		if _, has := row.Summary.PackageMeasures[shown.test.Score]; !has {
+		if _, has := row.Summary.PackageMeasures[shown.score(row)]; !has {
 			continue
 		}
 
@@ -567,7 +580,7 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 // earlier, of the same test, with a score, and with the same under test at
 // the same scale.
 func newestComparable(candidates []ScoredRun, row *run.Run, shown face) (PreviousRun, bool) {
-	keys, score := shown.compared(), shown.test.Score
+	keys, score := shown.compared(), shown.score(row)
 
 	index := slices.IndexFunc(candidates, func(earlier ScoredRun) bool {
 		_, has := earlier.Measures[score]

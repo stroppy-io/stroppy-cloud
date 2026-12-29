@@ -564,6 +564,7 @@ export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
         ) : value !== undefined ? (
           <>
             <span className={s.score}>{formatMetric(value, score.unit)}</span>
+            <span className={s.note}>{score.label}</span>
             {delta && previous && (
               <Link
                 className={cx(s.delta, s[delta.trend])}
