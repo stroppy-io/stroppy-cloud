@@ -29,3 +29,13 @@ def test_the_whole_run_starts_from_the_report_of_the_load():
     args = work["args"]
     t.eq([args[args.index("--mode") + 1], args[args.index("--load-report") + 1], "--catalog-uri" in args], ["full", "/stroppy/load.json", True])
     t.eq([work["files"]["/stroppy/load.json"], ":21050/default" in str(work)], [REPORT, True])
+
+def test_queries_at_once_share_the_memory():
+    large = {"vcpu": 16, "ram_gb": 256}
+    shares = []
+    for inputs in [{"mode": "pass"}, {"mode": "full", "scale_factor": 30}]:
+        st = t.stand(tpch_impala_s3r_polaris_ranger, machines = {"engine": large}, inputs = inputs)
+        line = str(st.impala.cmd(st.engine.first()))
+        limit = int(line.partition("-mem_limit=")[2].partition("gb")[0])
+        shares.append(int(line.partition(",mem_limit=")[2].partition("mb")[0]) * (1 if inputs == {"mode": "pass"} else 4) * 100 // ((limit - 16) * 1024))
+    t.eq([89 <= share and share <= 90 for share in shares], [True, True])

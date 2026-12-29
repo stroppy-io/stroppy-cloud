@@ -41,7 +41,7 @@ def stand(i, env):
     # stroppy gives its credential to an address of its own machine only.
     door    = haproxy(on = runner, target = catalog, port = WAREHOUSE.port, key = "catalog_runner", check = catalog.healthy, metrics_port = 8406)
     hms     = metastore(on = head, s3 = near, bucket = WAREHOUSE.bucket)
-    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 11)
+    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 11, queries = i.streams if i.whole else 1)
 
     return assemble([nodes, engine, runner], [objects, near, loader, db, rights, catalog, door, hms, sql], generator = runner,
                     talks = [to(sql, label = "queries"), to(door, label = "commits", local = True), to(loader, label = "parquet files and updates", local = True)],
@@ -76,7 +76,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_minio_polaris_ranger = test(
-    "stroppy/tpcds-impala-minio-polaris-ranger", "1.0.16",
+    "stroppy/tpcds-impala-minio-polaris-ranger", "1.0.17",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],

@@ -33,3 +33,13 @@ def test_the_whole_run_starts_from_the_report_of_the_load():
     t.eq(["--benchmark=true" in args, args[args.index("--load-report") + 1], "--catalog-uri" in args], [True, "/stroppy/load.json", True])
     # Only a load read back to the end counts, and stroppy gathers the statistics.
     t.eq([calls[-1]["files"]["/stroppy/load.json"], "verify" in str(calls[0]), "ANALYZE" in str(calls), "COMPUTE STATS" in str(calls)], [REPORT, False, False, False])
+
+def test_queries_at_once_share_the_memory():
+    large = {"vcpu": 16, "ram_gb": 256}
+    shares = []
+    for inputs in [{"whole": False}, {"streams": 4}]:
+        st = t.stand(tpcds_impala_minio_polaris_ranger, machines = {"engine": large}, inputs = inputs)
+        line = str(st.impala.cmd(st.engine.first()))
+        limit = int(line.partition("-mem_limit=")[2].partition("gb")[0])
+        shares.append(int(line.partition(",mem_limit=")[2].partition("mb")[0]) * (1 if inputs == {"whole": False} else 4) * 100 // ((limit - 16) * 1024))
+    t.eq([89 <= share and share <= 90 for share in shares], [True, True])

@@ -36,7 +36,7 @@ def stand(i, env):
     db      = postgres(on = head, databases = ["lakekeeper"], settings = modest)
     catalog = lakekeeper(on = head, db = db, s3 = near, access = access, warehouse = WAREHOUSE)
     hms     = metastore(on = head, s3 = near, bucket = WAREHOUSE.bucket)
-    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 7)
+    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 7, queries = i.streams if i.whole else 1)
 
     return assemble([nodes, engine, runner], [objects, near, loader, db, catalog, hms, sql], generator = runner,
                     talks = [to(sql, label = "queries"), to(catalog, label = "commits"), to(loader, label = "parquet files and updates", local = True)],
@@ -71,7 +71,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_s3r_lakekeeper = test(
-    "stroppy/tpcds-impala-s3r-lakekeeper", "1.0.16",
+    "stroppy/tpcds-impala-s3r-lakekeeper", "1.0.17",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],

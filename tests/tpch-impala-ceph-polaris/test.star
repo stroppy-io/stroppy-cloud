@@ -13,7 +13,7 @@ load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
 load("stroppy/s3@v1", "access")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpch@v1", "TABLES", "attach", "on_loaded", "pass_seconds", "power_seconds", "qphh", "refreshes", "throughput_seconds", "values", tpch_fields = "fields", tpch_rules = "rules")
+load("stroppy/tpch@v1", "TABLES", "at_once", "attach", "on_loaded", "pass_seconds", "power_seconds", "qphh", "refreshes", "throughput_seconds", "values", tpch_fields = "fields", tpch_rules = "rules")
 
 S3 = 9000
 DISKS = ["d1", "d2", "d3", "d4"]
@@ -37,7 +37,7 @@ def stand(i, env):
     # stroppy gives its credential to an address of its own machine only.
     door    = haproxy(on = runner, target = catalog, port = WAREHOUSE.port, key = "catalog_runner", check = catalog.healthy, metrics_port = 8406)
     hms     = metastore(on = head, s3 = near, bucket = WAREHOUSE.bucket)
-    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 9)
+    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 9, queries = at_once(i.scale_factor, i.mode))
 
     return assemble([nodes, engine, runner], [objects, near, loader, db, catalog, door, hms, sql], generator = runner,
                     talks = [to(sql, label = "queries"), to(door, label = "commits", local = True), to(loader, label = "parquet files", local = True)],
@@ -71,7 +71,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_impala_ceph_polaris = test(
-    "stroppy/tpch-impala-ceph-polaris", "1.0.8",
+    "stroppy/tpch-impala-ceph-polaris", "1.0.9",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],
