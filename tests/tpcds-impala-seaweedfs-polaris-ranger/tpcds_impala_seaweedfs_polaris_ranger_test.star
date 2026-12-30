@@ -44,5 +44,5 @@ def test_queries_at_once_share_the_memory():
 
     large, small = {"vcpu": 16, "ram_gb": 256}, {"vcpu": 8, "ram_gb": 32}
     t.eq([share(large, {"whole": False}), share(large, {"streams": 4})], [1.0, 4.0])
-    # A small node lets in fewer at once: the largest queries need 6 GB of it.
+    # A small node lets in fewer at once: the largest queries are given 8 GB of it.
     t.eq(share(small, {"streams": 4}) < 4, True)

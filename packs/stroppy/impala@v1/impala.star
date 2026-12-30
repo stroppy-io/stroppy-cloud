@@ -91,9 +91,9 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
 
     def pool(m):
         """What the queries of a node share. The largest ones do not start
-        under 1.5 GB for every thread, whatever the share."""
+        without 1.6 GB for every thread, whatever the share and the scale."""
         whole = (limit(m) - heap(m)) * 1024
-        share = _least(whole, _most(whole // queries, threads(m) * 1536))
+        share = _least(whole, _most(whole // queries, threads(m) * 2048))
         return {
             _conf + "fair-scheduler.xml": "\n".join([
                 '<?xml version="1.0" encoding="UTF-8"?>', "<allocations>", '  <queue name="root"><queue name="default">',
