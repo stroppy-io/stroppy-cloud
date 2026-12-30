@@ -47,7 +47,7 @@ def number(text, before):
     return float(rest.split(" ")[0]) if found else 0.0
 
 pgbench = test(
-    "stroppy/pgbench", "1.0.2",
+    "stroppy/pgbench", "1.0.3",
     inputs = [postgres_fields.version, scale, clients, length], stand = stand, run = run, steps = [fill, work],
     measures = [tps, latency], score = tps, system = lambda i: {"PostgreSQL": i.version},
     metrics = postgres_metrics, files = [output], failures = [pgbench_failed],

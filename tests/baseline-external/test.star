@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 baseline_external = test(
-    "stroppy/baseline-external", "1.0.11",
+    "stroppy/baseline-external", "1.0.12",
     inputs = [protocol, outside.dsn, outside.drop_tables, baseline_fields.rows, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

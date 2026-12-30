@@ -20,7 +20,7 @@ def test_the_settings_the_test_fixed_reach_the_server():
 def test_the_journal_fits_a_large_machine():
     st = t.stand(tpcc_patroni, inputs = {"version": "18", "warehouses": 10000}, machines = {"db": {"vcpu": 52, "ram_gb": 208, "disks": {"data": 4092, "wal": 1302}}})
     conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
-    t.eq([line in conf for line in ["wal_buffers = 256MB", "max_wal_size = 262144MB", "io_workers = 13"]], [True, True, True])
+    t.eq([line in conf for line in ["wal_buffers = 256MB", "max_wal_size = 666624MB", "checkpoint_timeout = 1800", "io_workers = 13"]], [True, True, True, True])
 
 def test_the_journal_lies_on_a_disk_of_its_own():
     st = t.stand(tpcc_patroni, inputs = {}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 279, "wal": 93}}})
