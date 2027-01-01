@@ -91,12 +91,16 @@ vCPU и 30 МБ/с диска на vCPU. У 52 vCPU это 1,5 ГБ/с — бо�
 ## MPP
 
 `tpch-<движок>-mirrors`, `tpcds-…`, `tpcb-…`, `tpcc-…`: координатор 16/64,
-резервный координатор 16/64, четыре машины сегментов 32/256. На машине 16
-основных сегментов — по одному на физическое ядро — и столько же зеркал
-соседей.
+резервный координатор 16/64, четыре машины сегментов 32/256. На машине 8
+основных сегментов — по одному на 4 vCPU — и столько же зеркал соседей.
+Yandex советует для Greenplum 3 vCPU на сегмент, а при многих запросах сразу
+больше; от числа сегментов зависит и то, хватит ли предела соединений машины
+(`docs/tuning/mpp.md`).
 
 ## Источники
 
+- https://yandex.cloud/en/docs/managed-greenplum/concepts/calculate-specs,
+  https://yandex.cloud/en/docs/vpc/concepts/limits
 - Patroni: https://patroni.readthedocs.io/en/latest/replication_modes.html;
   Percona HA: https://docs.percona.com/postgresql/18/solutions/high-availability.html
 - https://dev.mysql.com/doc/refman/8.4/en/group-replication.html,

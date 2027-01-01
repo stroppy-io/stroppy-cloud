@@ -71,12 +71,13 @@ def metrics_relay(key, on, server, address, port):
 # image boots them. --
 _THP = "/sys/kernel/mm/transparent_hugepage/"
 # Swap only under pressure, writeback in small batches, room for mappings,
-# files, async I/O and connections, a dead peer noticed in minutes.
+# files, async I/O and connections, a dead peer noticed in minutes. The cloud
+# forgets a connection that was silent for 180 seconds: keepalive comes sooner.
 _PROFILE = {
     "vm.swappiness": 1, "vm.dirty_ratio": 20, "vm.dirty_background_ratio": 10, "vm.max_map_count": 262144,
     "fs.file-max": 2097152, "fs.aio-max-nr": 1048576, "net.core.somaxconn": 4096,
     "net.core.rmem_max": 16777216, "net.core.wmem_max": 16777216,
-    "net.ipv4.tcp_keepalive_time": 300, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
+    "net.ipv4.tcp_keepalive_time": 60, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
 }
 
 # The kernel reads 128 KB ahead. A standby that fell behind the load is sent

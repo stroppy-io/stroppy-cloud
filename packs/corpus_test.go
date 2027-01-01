@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -177,6 +178,7 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 					requireOrdered(t, loaded)
 					requireObserved(t, bound)
 					requireReadAhead(t, bound)
+					requireKeptAlive(t, loaded.Thread, bound)
 					requireWritten(t, loaded.Thread, bound)
 				})
 			}
@@ -296,6 +298,44 @@ func requireReadAhead(t *testing.T, bound *bind.Bound) {
 			require.True(t, slices.ContainsFunc(bound.Stand.Hosts, func(setting *abi.HostSetting) bool {
 				return setting.Kind == "unit" && setting.On.Role == role && strings.Contains(setting.Content, "--target "+disk.Mount+" ")
 			}), "the journal disk %s of %s is not read ahead", disk.Mount, role.Key)
+		}
+	}
+}
+
+// idleLimit is how long Yandex Cloud remembers a silent TCP connection of a
+// machine in a security group; a run's machines are all in one.
+const idleLimit = 180
+
+// requireKeptAlive holds the machines tuned for a server to speaking up on a
+// silent connection before the cloud forgets it: what comes later is dropped,
+// and the connection dies under a query that runs long. One end is enough, so
+// proxies and runners are left as they boot.
+func requireKeptAlive(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
+	t.Helper()
+
+	const knob = "net.ipv4.tcp_keepalive_time"
+
+	for _, setting := range bound.Stand.Hosts {
+		if setting.Kind != "sysctl" {
+			continue
+		}
+
+		for _, machine := range decl.Select(bound.Roles[setting.On.Role.Key], setting.On) {
+			values := setting.Values
+
+			if setting.ValuesFn != nil {
+				result, err := starlark.Call(thread, setting.ValuesFn, starlark.Tuple{decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)}, nil)
+				require.NoError(t, err)
+
+				values, err = decl.SysctlValues(result)
+				require.NoError(t, err)
+			}
+
+			if written, isSet := values[knob]; isSet {
+				seconds, err := strconv.Atoi(written)
+				require.NoError(t, err)
+				require.Less(t, seconds, idleLimit, "%s of %s", knob, machine.Name)
+			}
 		}
 	}
 }

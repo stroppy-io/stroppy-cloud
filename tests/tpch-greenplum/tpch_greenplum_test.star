@@ -19,6 +19,6 @@ def test_the_memory_of_a_host_is_shared_by_all_it_may_run():
     st = t.stand(tpch_greenplum, machines = {"head": large, "segments": large})
     files = st.mpp.files(st.head.first())
     config, gucs = files["/etc/stroppy/gpinitsystem_config"], files["/etc/stroppy/mpp-gucs-segments.conf"]
-    t.eq([config.count("/data/mpp/primary"), config.count("/data/mpp/mirror")], [16, 0])
+    t.eq([config.count("/data/mpp/primary"), config.count("/data/mpp/mirror")], [8, 0])
     limit = int(gucs.partition("gp_vmem_protect_limit = ")[2].partition("\n")[0])
-    t.eq(100 * 1024  < limit * 16 and limit * 16 < 128 * 1024, True)
+    t.eq(100 * 1024  < limit * 8 and limit * 8 < 128 * 1024, True)

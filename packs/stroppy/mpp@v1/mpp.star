@@ -126,21 +126,23 @@ def _kernel(m, instances, queries):
         "vm.dirty_ratio": 10 if small else _most(1, 409600 // ram), "vm.dirty_background_ratio": 3 if small else _most(1, 153600 // ram),
         "vm.max_map_count": 262144, "vm.nr_hugepages": 0, "vm.min_free_kbytes": ram * 1024 * 3 // 100, "kernel.sem": "250 32000 100 128",
         "fs.file-max": 2097152, "fs.aio-max-nr": 1048576, "net.core.somaxconn": 4096, "net.core.rmem_max": 16777216, "net.core.wmem_max": 16777216,
-        "net.ipv4.tcp_keepalive_time": 300, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
+        "net.ipv4.tcp_keepalive_time": 60, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
     }
 
 def mpp(coordinator, segments, engine, version, standby = None, key = "mpp", data = "data", per_host = 0, clients = 100, queries = 0, settings = {}):
     """coordinator: one machine. segments: a role of alike hosts. standby: a
     machine like the coordinator's; with it every segment has a mirror on
     another host, so there are two of them at the least. data: the disk of
-    all. per_host: segments on a host; without it one per two vCPU, and one
-    per eight for transactions, which come to a segment many at once. queries:
+    all. per_host: segments on a host; without it one per four vCPU, and one
+    per eight for transactions, which come to a segment many at once. More of
+    them exchange more: every pair of segments is a UDP connection to the
+    cloud, which limits how many a machine may have. queries:
     analytic ones at once, they share the memory; 0 is transactions of
     `clients`. settings: the test's own, set on every instance alike."""
     chosen = ENGINES[engine].versions[version]
     shape = dict(image = "registry.stroppy.io/stroppy-io/" + chosen.image, env = {"MPP_SSH_PORT": str(_ssh_port)}, mounts = {_data: data + "/mpp"},
                  restart = "always", ulimits = {"nofile": 1048576}, ssh_group = key, ssh_dir = "/etc/mpp/ssh")
-    count = lambda m: per_host or _most(1, int(m.hardware.cpu) // (2 if queries else 8))
+    count = lambda m: per_host or _most(1, int(m.hardware.cpu) // (4 if queries else 8))
     # When a host dies its neighbour runs the mirrors beside its own segments.
     copies = 2 if standby else 1
 

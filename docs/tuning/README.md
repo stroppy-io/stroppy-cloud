@@ -31,7 +31,8 @@
 `vm.swappiness = 1`, `vm.dirty_ratio = 20`, `vm.dirty_background_ratio = 10`,
 `vm.max_map_count = 262144`, `fs.file-max`, `fs.aio-max-nr = 1048576` (дефолта
 65536 мало нескольким потокам ввода-вывода InnoDB), `net.core.somaxconn =
-4096`, буферы сокетов 16 МБ, keepalive за минуты; прозрачные huge pages —
+4096`, буферы сокетов 16 МБ, keepalive через 60 секунд (облако забывает
+соединение, молчавшее 180); прозрачные huge pages —
 `never`. PostgreSQL добавляет `vm.nr_hugepages` под общую память
 (`huge_pages` продукта), YDB — `madvise` и `vm.overcommit_memory = 1`
 (`kernel` пакета).

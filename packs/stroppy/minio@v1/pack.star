@@ -1,10 +1,10 @@
 pack(
     name = "stroppy/minio",
-    version = "1.0.3",
+    version = "1.0.4",
     abi = 1,
     locales = "locales",
     deps = {
         "stroppy/s3@v1": "1.0.0",
-        "stroppy/std@v1": "1.0.1",
+        "stroppy/std@v1": "1.0.2",
     },
 )

@@ -1,10 +1,10 @@
 pack(
     name = "stroppy/trino",
-    version = "1.0.5",
+    version = "1.0.6",
     abi = 1,
     locales = "locales",
     deps = {
         "stroppy/iceberg@v1": "1.0.1",
-        "stroppy/std@v1": "1.0.1",
+        "stroppy/std@v1": "1.0.2",
     },
 )

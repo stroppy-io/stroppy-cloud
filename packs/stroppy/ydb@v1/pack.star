@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/ydb",
-    version = "1.0.2",
+    version = "1.0.3",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/std@v1": "1.0.1",
+        "stroppy/std@v1": "1.0.2",
     },
 )
