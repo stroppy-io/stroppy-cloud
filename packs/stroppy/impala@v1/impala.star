@@ -32,7 +32,7 @@ metrics = [
     pick("impala_running", expr = 'sum by ("graphene.agent") (impala_server_num_fragments_in_flight)'),
     pick("impala_memory", expr = 'sum by ("graphene.agent") (impala_memory_rss)'),
     pick("impala_spilled", expr = "sum(rate(impala_server_num_queries_spilled[5m]))"),
-    pick("impala_queue", expr = "sum(impala_admission_controller_local_num_queued_default_pool)"),
+    pick("impala_queue", expr = "sum(impala_admission_controller_local_num_queued_root_default)"),
     pick("impala_nodes", expr = "max(impala_statestore_live_backends)"),
     pick("impala_gc", expr = 'sum by ("graphene.agent") (rate(impala_jvm_gc_time_millis[1m]))'),
 ]

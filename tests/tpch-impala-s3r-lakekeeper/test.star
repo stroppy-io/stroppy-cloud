@@ -78,7 +78,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_impala_s3r_lakekeeper = test(
-    "stroppy/tpch-impala-s3r-lakekeeper", "1.0.15",
+    "stroppy/tpch-impala-s3r-lakekeeper", "1.0.16",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],
