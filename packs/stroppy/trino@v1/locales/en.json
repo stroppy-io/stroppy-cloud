@@ -6,7 +6,7 @@
   "metrics.trino_input": "Data read by Trino, bytes per second",
   "metrics.trino_memory": "Memory of Trino queries, bytes",
   "metrics.trino_blocked": "Share of Trino's work that waits",
-  "metrics.trino_gc": "Trino's long garbage collections, seconds per second",
+  "metrics.trino_gc": "Trino's garbage collection, seconds per second",
   "metrics.trino_s3_reads": "Trino's reads from the storage per second",
   "metrics.trino_s3_latency": "Trino's reads from the storage, 99th percentile"
 }

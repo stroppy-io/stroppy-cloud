@@ -34,7 +34,7 @@ metrics = [
     pick("trino_input", expr = 'sum by ("graphene.agent") (rate(trino_execution_name_SqlTaskManager_InputDataSize[1m]))'),
     pick("trino_memory", expr = 'sum by ("graphene.agent") (trino_memory_type_MemoryPool_name_general_ReservedBytes)'),
     pick("trino_blocked", expr = "sum(trino_execution_name_QueryManager_BlockedDrivers) / sum(trino_execution_name_QueryManager_RunningDrivers)"),
-    pick("trino_gc", expr = 'sum by ("graphene.agent") (rate(io_airlift_stats_name_GcMonitor_MajorGc_AllTime_sum[1m]))'),
+    pick("trino_gc", expr = "(%s) / 1000" % " + ".join(['sum by ("graphene.agent") (rate(JMX_java_lang_NAME_G1_%s_TYPE_GarbageCollector_ATTRIBUTE_CollectionTime[1m]))' % one for one in ["Young_Generation", "Old_Generation", "Concurrent_GC"]])),
     pick("trino_s3_reads", expr = "sum(rate(%sCalls_TotalCount[1m]))" % _s3),
     pick("trino_s3_latency", expr = 'max by ("graphene.agent") (%sLatency_OneMinute_P99)' % _s3),
 ]

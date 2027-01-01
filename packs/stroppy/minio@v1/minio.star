@@ -19,7 +19,8 @@ metrics = [
     pick("minio_ttfb", expr = "histogram_quantile(0.99, sum by (le, name) (rate(minio_api_requests_ttfb_seconds_distribution[1m])))"),
     pick("minio_bytes", expr = " or ".join([_line("sum(rate(minio_api_requests_traffic_received_bytes[1m]))", "way", "in"),
                                             _line("sum(rate(minio_api_requests_traffic_sent_bytes[1m]))", "way", "out")])),
-    pick("minio_waiting", expr = 'sum by ("graphene.agent") (minio_api_requests_waiting_total)'),
+    # MinIO names the waiting ones only while there are any.
+    pick("minio_waiting", expr = " or ".join([_line("sum(minio_api_requests_%s_total)" % kind, "requests", kind) for kind in ["inflight", "waiting"]])),
     pick("minio_drive", expr = 'max by ("graphene.agent", drive) (minio_system_drive_api_latency_micros)'),
     pick("minio_space", expr = 'sum by ("graphene.agent") (minio_system_drive_used_bytes)'),
 ]

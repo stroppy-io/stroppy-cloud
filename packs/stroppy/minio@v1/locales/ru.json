@@ -5,7 +5,7 @@
   "metrics.minio_errors": "Ошибки MinIO в секунду по операциям",
   "metrics.minio_ttfb": "Время до первого байта MinIO, 99-й процентиль, секунды",
   "metrics.minio_bytes": "Байты в MinIO и из него в секунду",
-  "metrics.minio_waiting": "Запросы, ждущие очереди в MinIO",
+  "metrics.minio_waiting": "Запросы в работе и в очереди MinIO",
   "metrics.minio_drive": "Задержка дисков MinIO, микросекунды",
   "metrics.minio_space": "Место, занятое MinIO, байты"
 }
