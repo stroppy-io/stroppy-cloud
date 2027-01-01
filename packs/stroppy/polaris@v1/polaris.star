@@ -13,6 +13,7 @@ _realm, _name = "POLARIS", "lakehouse"
 # The stand is disposable and private to its run.
 ROOT = "root"
 _secret, _scope = "stroppy-stand-polaris", "PRINCIPAL_ROLE:ALL"
+_signature = "stroppy-stand-polaris-signs-tokens-alike"
 _script = "/etc/stroppy/catalog.sh"
 
 # What the Metrics tab of a run watches on it.
@@ -40,8 +41,9 @@ def warehouse(bucket, prefix = "lakehouse", scheme = "s3"):
     return rest(PORT, "/api/catalog", bucket, prefix, scheme, name = _name, credential = ROOT + ":" + _secret, scope = _scope)
 
 def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", database = "polaris", heap_gb = 2):
-    """on: one machine. db: a postgres holding `database`. s3: the storage as
-    this machine sees it. warehouse: warehouse(...). authz: a ranger of the kind
+    """on: a role; every machine serves, and the first one makes the realm and
+    the warehouse. db: a postgres holding `database`, or a proxy to it on every
+    machine. s3: the storage as each of them sees it. warehouse: warehouse(...). authz: a ranger of the kind
     "polaris" that decides instead of Polaris's own grants."""
     near = db.on == on
 
@@ -54,6 +56,8 @@ def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", databa
 
     def env(m):
         out = dict(store(m), **access.env)
+        # Any of them takes a token another one gave out.
+        out.update({"polaris.authentication.token-broker.type": "symmetric-key", "polaris.authentication.token-broker.symmetric-key.secret": _signature})
         out.update({"polaris.realm-context.realms": _realm, "JAVA_OPTS_APPEND": "-Xms%dg -Xmx%dg" % (heap_gb, heap_gb)})
         if authz != None:
             ranger = "polaris.authorization.ranger."
@@ -67,7 +71,7 @@ def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", databa
             })
         return out
 
-    realm = job(key + "_bootstrap", on = on, after = [db.service], image = "apache/polaris-admin-tool:" + VERSION, env = store,
+    realm = job(key + "_bootstrap", on = on.first(), after = [db.service], image = "apache/polaris-admin-tool:" + VERSION, env = store,
                 cmd = ["bootstrap", "-r", _realm, "-c", "%s,%s,%s" % (_realm, ROOT, _secret)])
     server = service(
         key, on = on, after = [realm, s3.service] + ([authz.service] if authz != None else []), image = "apache/polaris:" + VERSION, ports = [PORT, _management],
@@ -75,7 +79,7 @@ def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", databa
         ready = ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:%d/q/health" % _management],
     )
     ready = job(
-        key + "_warehouse", on = on, after = [server], image = "curlimages/curl:8.23.0", entrypoint = ["sh"], cmd = [_script], files = {_script: _make},
+        key + "_warehouse", on = on.first(), after = [server], image = "curlimages/curl:8.23.0", entrypoint = ["sh"], cmd = [_script], files = {_script: _make},
         env = {
             "API": "http://127.0.0.1:%d/api" % PORT, "CLIENT": ROOT, "SECRET": _secret, "SCOPE": _scope, "NAME": _name,
             "CATALOG": json.encode({"catalog": {
@@ -90,6 +94,6 @@ def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", databa
         },
     )
     return product(server, PORT, protocol = "http", items = [realm, ready], on = on, healthy = struct(path = "/q/health", port = _management),
-                   warehouse = warehouse, ready = ready, local = False,
+                   warehouse = warehouse, ready = ready,
                    talks = [to(db, label = "catalog state", local = near), to(s3, label = "table metadata", local = True)] +
                            ([to(authz, label = "policies", local = authz.on == on)] if authz != None else []))

@@ -8,21 +8,24 @@ VERSION = "2.3.0"
 _image = "registry.stroppy.io/stroppy-io/s3r:" + VERSION + "@sha256:c3b1280a14775e1355936b37763879761d1d173422d4ab120a32e539af907619"
 _iproto, _http, _pgproto, _fragments = 3001, 5327, 4327, 8700
 _state = "/var/lib/picodata"
+# Of the records about objects; the objects themselves are coded.
+_copies = 3
 _password = "Stroppy-stand-s3r-1"
 
 def _config(ip, ips, memtx_gb):
-    n = ips.index(ip) + 1 if ip in ips else 1
+    n = ips.index(ip) if ip in ips else 0
+    group = n // _copies + 1
 
     def listen(port, pad):
         return ["%s%s" % (" " * pad, line) for line in [
             "enabled: true", 'listen: "0.0.0.0:%d"' % port, 'advertise: "%s:%d"' % (ip, port), "tls:", "    enabled: false"]]
 
     return "\n".join([
-        "cluster:", "    name: s3r-stand", "    tier:", "        default:", "            replication_factor: %d" % len(ips),
+        "cluster:", "    name: s3r-stand", "    tier:", "        default:", "            replication_factor: %d" % _copies,
         "            can_vote: true", "            bucket_count: 300", "            wal_mode: fsync",
-        "instance:", "    name: default_1_%d" % n, "    replicaset_name: default_1", "    tier: default",
+        "instance:", "    name: default_%d_%d" % (group, n % _copies + 1), "    replicaset_name: default_%d" % group, "    tier: default",
         "    peer: [%s]" % ", ".join(['"%s:%d"' % (p, _iproto) for p in ips]), "    share_dir: /usr/share/picodata",
-        "    failure_domain:", "        host: node%d" % n, "    memtx:", "        memory: %d" % (memtx_gb << 30),
+        "    failure_domain:", "        host: node%d" % (n + 1), "    memtx:", "        memory: %d" % (memtx_gb << 30),
         "    http:"] + listen(_http, 8) + ["    pgproto:"] + listen(_pgproto, 8) + [
         "    iproto:", "        enabled: true", '        listen: "0.0.0.0:%d"' % _iproto, '        advertise: "%s:%d"' % (ip, _iproto),
         "    plugin:", "        s3r:", "            service:", "                s3r_api:", "                    listener:"] + listen(PORT, 24) + [
@@ -61,6 +64,9 @@ def s3r(on, disks, buckets = [], key = "s3r", erasure = (2, 2)):
     buckets: created once the cluster serves."""
     if on.count < erasure[0] + erasure[1]:
         fail("s3r codes objects %d+%d and needs %d machines, the role has %d" % (erasure[0], erasure[1], erasure[0] + erasure[1], on.count))
+
+    if on.count % _copies != 0:
+        fail("s3r keeps its records on three machines each: the role has %d, which three does not divide" % on.count)
 
     server = service(
         key, on = on, image = _image, ports = [PORT, _iproto, _http, _pgproto, _fragments], restart = "always",

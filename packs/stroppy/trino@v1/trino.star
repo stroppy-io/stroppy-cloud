@@ -1,5 +1,5 @@
-# Trino: one cluster over every machine of a role. Its catalog and its
-# storage are handed to it.
+# Trino: a coordinator on a machine of its own and workers over a role. Its
+# catalog and its storage are handed to it.
 load("@stand", "service")
 load("@test", "pick")
 load("stroppy/iceberg@v1", "address_of")
@@ -39,26 +39,29 @@ metrics = [
     pick("trino_s3_latency", expr = 'max by ("graphene.agent") (%sLatency_OneMinute_P99)' % _s3),
 ]
 
-def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 80, traces = False):
-    """The first machine is the coordinator and works too. s3: the storage as
-    every machine of `on` sees it, a product on each of them. beside_gb: the
-    memory of a machine that other products on the first one take; every node
-    leaves as much, for a query is spread evenly. traces: a span for every
-    query and its stages, sent to the machine's agent, and for
-    every read of the storage too: millions in minutes on large tables."""
-    first = on.first()
+def trino(head, on, catalog, s3, access, key = "trino", heap_percent = 80, traces = False):
+    """head: a role of one machine, the coordinator, which plans the queries and
+    works on none. on: a role, the workers. catalog: as the head sees it. s3:
+    doors(...) to the storage on both roles. traces: a span for every query
+    and its stages, sent to the machine's agent, and for every read of the
+    storage too: millions in minutes on large tables."""
+    lead = head.first()
 
-    def files(m):
-        lead = server.on(first).ip
-        heap = (int(m.hardware.ram_gb) - beside_gb) * heap_percent // 100
+    def heap(m):
+        return int(m.hardware.ram_gb) * heap_percent // 100
+
+    def files(m, leads):
+        address = "http://%s:%d" % (server.on(lead).ip, PORT)
+        workers = [p.machine for p in worker.on(on).instances()]
         config = [
-            "coordinator=%s" % ("true" if m.ip == lead else "false"), "http-server.http.port=%d" % PORT, "discovery.uri=http://%s:%d" % (lead, PORT),
+            "coordinator=%s" % ("true" if leads else "false"), "http-server.http.port=%d" % PORT, "discovery.uri=" + address,
             "metrics.jmx-object-names=" + "|".join(["io.trino.filesystem.s3:*", "io.trino.plugin.base.metrics:*", "java.nio:*"] + _jvm),
-            "query.max-memory-per-node=%dGB" % (heap * 40 // 100), "query.max-memory=%dGB" % (heap * 40 // 100 * on.count),
+            "query.max-memory-per-node=%dGB" % (heap(m) * 40 // 100),
+            "query.max-memory=%dGB" % (heap(workers[0] if workers else m) * 40 // 100 * on.count),
         ]
-        if m.ip == lead:
+        if leads:
             # A join's dynamic filters pass the 16 MB default at scale.
-            config += ["node-scheduler.include-coordinator=true", "scheduler.http-client.max-response-content-length=256MB"]
+            config += ["node-scheduler.include-coordinator=false", "scheduler.http-client.max-response-content-length=256MB"]
         if traces:
             # The agent's intake is in the environment of every container.
             config += ["tracing.enabled=true", "otel.exporter.protocol=http/protobuf",
@@ -67,10 +70,11 @@ def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 
             "/etc/trino/config.properties": "\n".join(config) + "\n",
             "/etc/trino/node.properties": "node.environment=stroppy\nnode.id=%s\nnode.data-dir=/data/trino\n" % m.name,
             "/etc/trino/jvm.config": "\n".join([
-                "-server", "-Xmx%dG" % heap, "-XX:+UseG1GC", "-XX:G1HeapRegionSize=32M", "-XX:+ExplicitGCInvokesConcurrent",
+                "-server", "-Xmx%dG" % heap(m), "-XX:+UseG1GC", "-XX:G1HeapRegionSize=32M", "-XX:+ExplicitGCInvokesConcurrent",
                 "-XX:+ExitOnOutOfMemoryError", "-XX:-OmitStackTraceInFastThrow", "-XX:ReservedCodeCacheSize=512M",
                 "-XX:PerMethodRecompilationCutoff=10000", "-XX:PerBytecodeRecompilationCutoff=10000", "--add-modules=jdk.incubator.vector",
                 "-Djdk.attach.allowAttachSelf=true", "-Djdk.nio.maxCachedBufferSize=2000000", "-Dfile.encoding=UTF-8", ""]),
+            # Every node holds the same file; the coordinator alone asks the catalog.
             "/etc/trino/catalog/iceberg.properties": "\n".join([
                 "connector.name=iceberg", "iceberg.catalog.type=rest", "iceberg.rest-catalog.uri=" + address_of(catalog),
                 "iceberg.rest-catalog.warehouse=" + catalog.warehouse.name, "iceberg.parquet-footer-cache.type=memory", "fs.s3.enabled=true",
@@ -78,15 +82,20 @@ def trino(on, catalog, s3, access, beside_gb = 0, key = "trino", heap_percent = 
                 "s3.region=" + access.region, "s3.path-style-access=true", "s3.aws-access-key=" + access.key, "s3.aws-secret-key=" + access.secret] + _rights(catalog.warehouse) + [""]),
         }
 
-    server = service(
-        key, on = on, image = "trinodb/trino:" + VERSION, ports = [PORT], files = files, restart = "always", ulimits = {"nofile": 1048576},
-        after = [catalog.ready, catalog.service], ready = ["/usr/lib/trino/bin/health-check"],
-        # Trino answers its metrics to a named user only.
-        scrape = "%s@:%d/metrics" % (_user, PORT),
-    )
+    def node(name, where, leads, after):
+        return service(
+            name, on = where, image = "trinodb/trino:" + VERSION, ports = [PORT], files = lambda m: files(m, leads), restart = "always", ulimits = {"nofile": 1048576},
+            after = after, ready = ["/usr/lib/trino/bin/health-check"],
+            # Trino answers its metrics to a named user only.
+            scrape = "%s@:%d/metrics" % (_user, PORT),
+        )
+
+    server = node(key, lead, True, [catalog.ready, catalog.service, s3.at(head).service])
+    worker = node(key + "_worker", on, False, [server, s3.at(on).service])
+    workers = product(worker, PORT, protocol = "http", on = on, cluster = struct(port = PORT, label = "exchange"), talks = [to(s3.at(on), label = "data", local = True)])
     return product(
-        server, PORT, protocol = "http", on = on, cluster = struct(port = PORT, label = "exchange"),
-        talks = [to(catalog, label = "table metadata", local = catalog.local), to(s3, label = "data", local = True)],
+        server, PORT, protocol = "http", on = head, items = workers.items,
+        talks = [to(workers, label = "parts of the queries"), to(catalog, label = "table metadata", local = True), to(s3.at(head), label = "table metadata", local = True)],
     )
 
 def url(host, schema, catalog = "iceberg"):

@@ -2,10 +2,12 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
 load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
-load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
+load("stroppy/haproxy@v1", "doors", haproxy_metrics = "metrics")
 load("stroppy/iceberg-load@v1", "load_iceberg", "loaded_bytes", "statistics", "write_seconds")
-load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
+load("stroppy/patroni@v1", "patroni", patroni_metrics = "metrics")
+load("stroppy/postgres@v1", "modest")
 load("stroppy/s3@v1", "access")
 load("stroppy/seaweedfs@v1", "own_catalog", "seaweedfs", "warehouse", STORAGE = "VERSION", storage_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
@@ -14,34 +16,37 @@ load("stroppy/tpcds@v1", "TABLES", "maintenance_seconds", "on_loaded", "pass_sec
      tpcds_fields = "fields")
 load("stroppy/trino@v1", "client", "trino", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 
-S3 = 9000
+S3, DB = 9000, 5000
 DISKS = ["d1", "d2", "d3", "d4"]
 WAREHOUSE = warehouse("warehouse")
 
 def stand(i, env):
-    # What the tables take on sixteen disks and room for the updates.
-    nodes  = role("storage", count = 4, disks = [disk(d, need = i.scale_factor * 2 / 16 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
+    # What the tables take on twenty-four disks and room for the updates.
+    nodes  = role("storage", count = 6, disks = [disk(d, need = i.scale_factor * 2 / 24 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
+    # The storage keeps the names of its files here.
+    meta   = role("meta", count = 3, disks = [disk("data", need = 30, cls = "ssd", mount = "/data")])
+    head   = role("head")  # plans the queries, works on none
     engine = role("engine", count = 3)
     runner = role("runner", generator = True)
 
-    names   = postgres(on = nodes.first(), key = "filer_db", data = "d1", databases = ["seaweedfs"], clients = 250, settings = modest)
-    objects = seaweedfs(on = nodes, disks = DISKS, db = names, table_buckets = [WAREHOUSE.bucket])
-    # Every client reaches the storage through a balancer of its own: no
-    # storage is measured through one node's network.
-    near    = haproxy(on = engine, target = objects, port = S3, key = "s3_engine", check = objects.healthy)
-    loader  = haproxy(on = runner, target = objects, port = S3, key = "s3_runner", check = objects.healthy)
+    # Whoever asks a service of several machines asks a proxy of its own: it
+    # outlives any of them, and none is measured through one node's network.
+    dcs     = etcd(on = meta, data = "data")
+    store   = patroni(on = meta, etcd = dcs, data = "data", databases = ["seaweedfs"], sync = 1, clients = 400, settings = modest)
+    db      = doors([nodes], store, port = DB, key = "db", check = store.primary, metrics_port = 8407)
 
-    asked   = haproxy(on = engine, target = objects.catalog, port = WAREHOUSE.port, key = "catalog_engine", check = objects.healthy, metrics_port = 8406)
-    catalog = own_catalog(objects, asked, WAREHOUSE)
-    # stroppy gives its credential to an address of its own machine only.
-    door    = haproxy(on = runner, target = objects.catalog, port = WAREHOUSE.port, key = "catalog_runner", check = objects.healthy, metrics_port = 8406)
-    sql     = trino(on = engine, catalog = catalog, s3 = near, access = access)
+    objects = seaweedfs(on = nodes, disks = DISKS, db = db.at(nodes), table_buckets = [WAREHOUSE.bucket])
+    s3      = doors([head, engine, runner], objects, port = S3, key = "s3", check = objects.healthy)
 
-    return assemble([nodes, engine, runner], [names, objects, near, loader, asked, door, sql], generator = runner,
-                    talks = [to(sql, label = "queries"), to(door, label = "commits", local = True), to(loader, label = "parquet files", local = True)],
+    asked   = doors([head, runner], objects.catalog, port = WAREHOUSE.port, key = "catalog", check = objects.healthy, metrics_port = 8406)
+    catalog = own_catalog(objects, asked.at(head), WAREHOUSE)
+    sql     = trino(head = head, on = engine, catalog = catalog, s3 = s3, access = access)
+
+    return assemble([nodes, meta, head, engine, runner], [dcs, store, db, objects, s3, asked, sql], generator = runner,
+                    talks = [to(sql, label = "queries"), to(asked.at(runner), label = "commits", local = True), to(s3.at(runner), label = "parquet files", local = True)],
                     extra = database_host(on = nodes, thp = "madvise", sysctl = {"vm.max_map_count": 524288, "net.core.somaxconn": 16384,
                                                                                  "net.ipv4.tcp_slow_start_after_idle": 0}) +
-                            database_host(on = engine, thp = "madvise"))
+                            database_host(on = meta, huge_pages = store.huge_pages) + database_host(on = head, thp = "madvise") + database_host(on = engine, thp = "madvise"))
 
 fill, gather, work = step("fill", progress = progress_of("fill")), step("gather"), step("work", progress = progress_of("work"))
 fill_report, work_report = file("fill_report"), file("work_report")
@@ -62,14 +67,14 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_trino_seaweedfs_catalog = test(
-    "stroppy/tpcds-trino-seaweedfs-catalog", "1.0.17",
+    "stroppy/tpcds-trino-seaweedfs-catalog", "1.0.18",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],
     system = lambda i: {"Trino": ENGINE, "SeaweedFS": STORAGE},
     ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()]),
              rank("pass", pass_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor], partition = [hw_class()])],
-    metrics = query_metrics + engine_metrics + storage_metrics + postgres_metrics + haproxy_metrics,
+    metrics = query_metrics + engine_metrics + storage_metrics + patroni_metrics + etcd_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
     pages = pages(results = section("results", grid(stat(qphds.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()),
                                                     stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),

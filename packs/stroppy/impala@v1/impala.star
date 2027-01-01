@@ -1,7 +1,7 @@
-# Impala: one cluster over every machine of a role. Every machine takes queries
-# and works on them, Impala's own default; coordinators apart from the workers
-# are for clusters of dozens. The first one also keeps the cluster's state and
-# its catalogue. Its catalog, its storage and its metastore are handed to it.
+# Impala: a coordinator on a machine of its own, which also keeps the cluster's
+# state and its catalogue, and executors over a role: one coordinator serves
+# ten of them and more. Its catalog, its storage and its metastore are handed
+# to it.
 load("@stand", "service")
 load("@test", "pick")
 load("stroppy/hive-metastore@v1", "site")
@@ -47,16 +47,17 @@ def _least(a, b):
 def _most(a, b):
     return a if a > b else b
 
-def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "impala", catalog_heap_gb = 2, scratch_gb = 15, queries = 1):
-    """s3: the storage as every machine of `on` sees it, a product on each of
-    them. metastore: a hive-metastore. bucket: where the tables of its own
-    lie. beside_gb: the memory of a machine that everything else on the first
-    one takes, Impala's own catalogue and state too; every node leaves as much,
-    for a query is spread evenly. scratch_gb: how much of the system disk big
-    sorts and joins may take. queries: how many run at once. Each may
-    take its share of a node, and one that does not fit waits: without it a
-    query reserves nearly the whole node and the next one fails."""
-    first = on.first()
+def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", catalog_heap_gb = 2, scratch_gb = 15, queries = 1):
+    """head: a role of one machine that plans the queries and hands out the
+    results. on: a role, the executors. catalog: as the head sees it. s3:
+    doors(...) to the storage on both roles. metastore: a hive-metastore on the
+    head. bucket: where the tables of its own lie. scratch_gb: how much of the
+    system disk big sorts and joins may take. queries: how many run at once.
+    Each may take its share of an executor, and one that does not fit waits:
+    without it a query reserves nearly the whole node and the next one fails."""
+    lead = head.first()
+    # What stands beside the daemon: Impala's own catalogue and state, the metastore.
+    beside_gb = catalog_heap_gb + 4
 
     def files(m):
         rest = {
@@ -80,24 +81,31 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
     def env(heap_gb):
         return dict(access.env, JAVA_TOOL_OPTIONS = "-Xmx%dg" % heap_gb, HADOOP_CONF_DIR = _conf.removesuffix("/"))
 
-    def heap(m):
-        return _least(16, int(m.hardware.ram_gb) // 8)
+    def heap(m, leads):
+        """Java plans the queries on the head; an executor opens files with it."""
+        return _least(16 if leads else 4, int(m.hardware.ram_gb) // 8)
 
-    def limit(m):
-        return (int(m.hardware.ram_gb) - beside_gb) * 9 // 10
+    def limit(m, leads):
+        return (int(m.hardware.ram_gb) - (beside_gb if leads else 0)) * 9 // 10
 
     def threads(m):
         return _least(32, int(m.hardware.cpu) // 2)
 
+    def example(m):
+        """An executor: the head sets limits and threads for them."""
+        workers = worker.on(on).instances()
+        return workers[0].machine if workers else m
+
     def pool(m):
         """What the queries of a node share. The largest ones do not start
         without 1.6 GB for every thread, whatever the share and the scale."""
-        whole = (limit(m) - heap(m)) * 1024
-        share = _least(whole, _most(whole // queries, threads(m) * 2048))
+        one = example(m)
+        whole = (limit(one, False) - heap(one, False)) * 1024
+        share = _least(whole, _most(whole // queries, threads(one) * 2048))
         return {
             _conf + "fair-scheduler.xml": "\n".join([
                 '<?xml version="1.0" encoding="UTF-8"?>', "<allocations>", '  <queue name="root"><queue name="default">',
-                "    <maxResources>%d mb, 0 vcores</maxResources>" % (whole * on.count), "  </queue></queue>",
+                "    <maxResources>%d mb, 0 vcores</maxResources>" % (whole * on.count + (limit(m, True) - heap(m, True)) * 1024), "  </queue></queue>",
                 '  <queuePlacementPolicy><rule name="default"/></queuePlacementPolicy>', "</allocations>", ""]),
             _conf + "llama-site.xml": hadoop_xml({
                 "impala.admission-control.max-query-mem-limit.root.default": share << 20,
@@ -107,40 +115,50 @@ def impala(on, catalog, s3, access, metastore, bucket, beside_gb = 4, key = "imp
             }),
         }
 
-    def work(m):
+    def work(m, leads):
         # A Java heap for the planner, inside the limit; parts of one query on
         # half of the threads, which is the machine's physical cores.
         return daemon("impalad", [
-            "-hostname=" + m.ip, "-state_store_host=%s" % state.on(first).ip, "-catalog_service_host=%s" % names.on(first).ip,
+            "-hostname=" + m.ip, "-state_store_host=%s" % state.on(lead).ip, "-catalog_service_host=%s" % names.on(lead).ip,
+            "-is_executor=false" if leads else "-is_coordinator=false",
             "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
-            "-mem_limit=%dgb" % limit(m), "-scratch_dirs=/tmp:%dG" % scratch_gb, "-mt_dop_auto_fallback=true",
-            "-fair_scheduler_allocation_path=" + _conf + "fair-scheduler.xml", "-llama_site_path=" + _conf + "llama-site.xml",
-            "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % threads(m),
-        ])
+            "-mem_limit=%dgb" % limit(m, leads), "-scratch_dirs=/tmp:%dG" % scratch_gb,
+        ] + ([
+            "-mt_dop_auto_fallback=true", "-fair_scheduler_allocation_path=" + _conf + "fair-scheduler.xml", "-llama_site_path=" + _conf + "llama-site.xml",
+            "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % threads(example(m)),
+        ] if leads else []))
 
     state = service(
-        key + "_statestore", on = first, image = _image, entrypoint = _entry, cmd = lambda m: daemon("statestored", ["-hostname=" + m.ip]), ports = [_state, _state_web],
+        key + "_statestore", on = lead, image = _image, entrypoint = _entry, cmd = lambda m: daemon("statestored", ["-hostname=" + m.ip]), ports = [_state, _state_web],
         restart = "always", ready = _healthy(_state_web), scrape = ":%d/metrics_prometheus" % _state_web,
     )
     names = service(
-        key + "_catalog", on = first, image = _image, entrypoint = _entry, ports = [_catalog_port, _catalog_web, _catalog_reader], restart = "always",
+        key + "_catalog", on = lead, image = _image, entrypoint = _entry, ports = [_catalog_port, _catalog_web, _catalog_reader], restart = "always",
         cmd = lambda m: daemon("catalogd", [
             "-hostname=" + m.ip, "-state_store_host=" + m.ip, "-catalog_topic_mode=minimal", "-hms_event_polling_interval_s=1",
             "-invalidate_tables_on_memory_pressure=true", "-invalidate_tables_timeout_s=999999"]),
         after = [state, metastore.service, catalog.ready], env = env(catalog_heap_gb), files = files, ready = _healthy(_catalog_web),
         scrape = ":%d/metrics_prometheus" % _catalog_web,
     )
-    server = service(
-        key, on = on, image = _image, entrypoint = _entry, cmd = work, ports = [PORT, _peers, _web, _state_reader], restart = "always", ulimits = {"nofile": 1048576},
-        after = [names, catalog.service], env = lambda m: env(heap(m)), files = lambda m: dict(files(m), **pool(m)), ready = _healthy(_web),
-        scrape = ":%d/metrics_prometheus" % _web,
-    )
-    seen = to(catalog, label = "table metadata", local = catalog.local)
+
+    def node(name, where, leads, after):
+        return service(
+            name, on = where, image = _image, entrypoint = _entry, cmd = lambda m: work(m, leads), ports = [PORT, _peers, _web, _state_reader] if leads else [_peers, _web, _state_reader],
+            restart = "always", ulimits = {"nofile": 1048576}, after = after, env = lambda m: env(heap(m, leads)),
+            files = lambda m: files(m) | (pool(m) if leads else {}), ready = _healthy(_web), scrape = ":%d/metrics_prometheus" % _web,
+        )
+
+    worker = node(key + "_worker", on, False, [names, s3.at(on).service])
+    # Ready last: a query finds every executor in place.
+    server = node(key, lead, True, [worker, catalog.service])
+    seen = to(catalog, label = "table metadata", local = True)
     keeper = product(state, _state)
     memory = product(names, _catalog_port, talks = [to(keeper, label = "cluster state", local = True), to(metastore, label = "table names", local = True), seen])
+    workers = product(worker, _peers, on = on, cluster = struct(port = _peers, label = "exchange"), talks = [to(keeper, label = "cluster state"), to(s3.at(on), label = "data", local = True)])
     return product(
-        server, PORT, items = keeper.items + memory.items, on = on, cluster = struct(port = _peers, label = "exchange"),
-        talks = [to(keeper, label = "cluster state"), to(memory, label = "table definitions"), seen, to(s3, label = "data", local = True)],
+        server, PORT, items = keeper.items + memory.items + workers.items, on = head,
+        talks = [to(workers, label = "parts of the queries"), to(keeper, label = "cluster state", local = True), to(memory, label = "table definitions", local = True), seen,
+                 to(s3.at(head), label = "table metadata", local = True)],
     )
 
 def url(host, database = DATABASE):

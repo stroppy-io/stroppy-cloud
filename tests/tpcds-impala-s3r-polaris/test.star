@@ -2,13 +2,16 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
 load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
-load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
+load("stroppy/haproxy@v1", "doors", haproxy_metrics = "metrics")
 load("stroppy/hive-metastore@v1", "metastore", metastore_metrics = "metrics")
+load("stroppy/iceberg@v1", "through")
 load("stroppy/iceberg-load@v1", "load_iceberg", "loaded_bytes", "statistics", "write_seconds")
 load("stroppy/impala@v1", "DATABASE", "client", "impala", "url", ENGINE = "VERSION", engine_metrics = "metrics")
 load("stroppy/polaris@v1", "polaris", "warehouse", CATALOG = "VERSION", catalog_metrics = "metrics")
-load("stroppy/postgres@v1", "modest", "postgres", postgres_metrics = "metrics")
+load("stroppy/patroni@v1", "patroni", patroni_metrics = "metrics")
+load("stroppy/postgres@v1", "modest")
 load("stroppy/s3@v1", "access")
 load("stroppy/s3r@v1", "s3r", STORAGE = "VERSION", storage_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
@@ -16,35 +19,39 @@ load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", s
 load("stroppy/tpcds@v1", "TABLES", "attach", "maintenance_seconds", "on_loaded", "pass_seconds", "power_seconds", "qphds", "scored", "throughput_seconds", "values",
      tpcds_fields = "fields")
 
-S3 = 9000
+S3, DB = 9000, 5000
 DISKS = ["d1", "d2", "d3", "d4"]
 WAREHOUSE = warehouse("warehouse", scheme = "s3a")
 
 def stand(i, env):
-    # What the tables take on sixteen disks, twice when Impala changes copies of its own, and room for the updates.
-    nodes  = role("storage", count = 4, disks = [disk(d, need = i.scale_factor * 2 * (2 if i.whole else 1) / 16 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
+    # What the tables take on twenty-four disks, twice when Impala changes copies of its own, and room for the updates.
+    nodes  = role("storage", count = 6, disks = [disk(d, need = i.scale_factor * 2 * (2 if i.whole else 1) / 24 + 20, cls = "ssd", mount = "/" + d, fs = "xfs") for d in DISKS])
+    # The catalog in three copies, its database in as many, and who leads it.
+    meta   = role("meta", count = 3, disks = [disk("data", need = 30, cls = "ssd", mount = "/data")])
+    head   = role("head")  # plans the queries, works on none
     engine = role("engine", count = 3)
     runner = role("runner", generator = True)
-    head   = engine.first()  # shares its machine with the catalog and what the catalog needs
+
+    # Whoever asks a service of several machines asks a proxy of its own: it
+    # outlives any of them, and none is measured through one node's network.
+    dcs     = etcd(on = meta, data = "data")
+    store   = patroni(on = meta, etcd = dcs, data = "data", databases = ["polaris"], sync = 1, clients = 100, settings = modest)
+    db      = doors([meta], store, port = DB, key = "db", check = store.primary, metrics_port = 8407)
 
     objects = s3r(on = nodes, disks = DISKS, buckets = [WAREHOUSE.bucket])
-    # Every client reaches the storage through a balancer of its own: no
-    # storage is measured through one node's network.
-    near    = haproxy(on = engine, target = objects, port = S3, key = "s3_engine", check = objects.healthy)
-    loader  = haproxy(on = runner, target = objects, port = S3, key = "s3_runner", check = objects.healthy)
+    s3      = doors([meta, head, engine, runner], objects, port = S3, key = "s3", check = objects.healthy)
 
-    db      = postgres(on = head, databases = ["polaris"], settings = modest)
-    catalog = polaris(on = head, db = db, s3 = near, access = access, warehouse = WAREHOUSE)
-    # stroppy gives its credential to an address of its own machine only.
-    door    = haproxy(on = runner, target = catalog, port = WAREHOUSE.port, key = "catalog_runner", check = catalog.healthy, metrics_port = 8406)
-    hms     = metastore(on = head, s3 = near, bucket = WAREHOUSE.bucket)
-    sql     = impala(on = engine, catalog = catalog, s3 = near, access = access, metastore = hms, bucket = WAREHOUSE.bucket, beside_gb = 9, queries = i.streams if i.whole else 1)
+    kept    = polaris(on = meta, db = db.at(meta), s3 = s3.at(meta), access = access, warehouse = WAREHOUSE)
+    asked   = doors([head, runner], kept, port = WAREHOUSE.port, key = "catalog", check = kept.healthy, metrics_port = 8406)
+    catalog = through(kept, asked.at(head))
+    hms     = metastore(on = head.first(), s3 = s3.at(head), bucket = WAREHOUSE.bucket)
+    sql     = impala(head = head, on = engine, catalog = catalog, s3 = s3, access = access, metastore = hms, bucket = WAREHOUSE.bucket, queries = i.streams if i.whole else 1)
 
-    return assemble([nodes, engine, runner], [objects, near, loader, db, catalog, door, hms, sql], generator = runner,
-                    talks = [to(sql, label = "queries"), to(door, label = "commits", local = True), to(loader, label = "parquet files and updates", local = True)],
+    return assemble([nodes, meta, head, engine, runner], [dcs, store, db, objects, s3, kept, asked, hms, sql], generator = runner,
+                    talks = [to(sql, label = "queries"), to(asked.at(runner), label = "commits", local = True), to(s3.at(runner), label = "parquet files", local = True)],
                     extra = database_host(on = nodes, thp = "madvise", sysctl = {"vm.max_map_count": 524288, "net.core.somaxconn": 16384,
                                                                                  "net.ipv4.tcp_slow_start_after_idle": 0}) +
-                            database_host(on = engine, thp = "madvise"))
+                            database_host(on = meta, huge_pages = store.huge_pages) + database_host(on = head, thp = "madvise") + database_host(on = engine, thp = "madvise"))
 
 fill, gather, work = step("fill", progress = progress_of("fill")), step("gather"), step("work", progress = progress_of("work"))
 fill_report, work_report = file("fill_report"), file("work_report")
@@ -73,14 +80,14 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_s3r_polaris = test(
-    "stroppy/tpcds-impala-s3r-polaris", "1.0.21",
+    "stroppy/tpcds-impala-s3r-polaris", "1.0.22",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],
     system = lambda i: {"Impala": ENGINE, "Picodata S3R": STORAGE, "Polaris": CATALOG},
     ranks = [rank("best", qphds, aggregate = "best", compare_by = [tpcds_fields.scale_factor, tpcds_fields.streams], partition = [hw_class()]),
              rank("pass", pass_seconds, aggregate = "best", compare_by = [tpcds_fields.scale_factor], partition = [hw_class()])],
-    metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + metastore_metrics + postgres_metrics + haproxy_metrics,
+    metrics = query_metrics + engine_metrics + storage_metrics + catalog_metrics + metastore_metrics + patroni_metrics + etcd_metrics + haproxy_metrics,
     files = [fill_report, work_report], failures = stroppy_failures + [statement_failed],
     pages = pages(results = section("results", grid(stat(qphds.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(maintenance_seconds.value()),
                                                     stat(pass_seconds.value()), stat(write_seconds.value())), chart(queries_per_hour.series()))),

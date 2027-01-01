@@ -57,6 +57,36 @@ vCPU и 30 МБ/с диска на vCPU. У 52 vCPU это 1,5 ГБ/с — бо�
 Состояние кластера хранят отдельные машины без данных (`voters`), иначе
 нагрузка мешает им вовремя отвечать.
 
+## Lakehouse
+
+Один стенд на все тесты `tpch-<движок>-<хранилище>-<каталог>` и `tpcds-…`:
+
+| Роль | Машины | Что на ней |
+|---|---|---|
+| `storage` | 6 × 16/64, четыре диска по 279 ГБ | хранилище S3 |
+| `meta` | 3 × 4/16, диск 93 ГБ | etcd, PostgreSQL под Patroni, каталог (Lakekeeper или Polaris) |
+| `head` | 16/64 | координатор Trino; у Impala ещё catalogd, statestored и Hive Metastore |
+| `engine` | 3 × 32/256 | только выполняют запросы |
+| `runner` | 32/64 | генератор |
+
+- **Шесть машин хранилища.** Код 2+2 требует четыре, пятая нужна, чтобы
+  восстановить потерянную; S3R держит записи об объектах в трёх копиях, и
+  машин должно быть кратно трём. MinIO, Ceph и S3R переживают две машины,
+  SeaweedFS хранит две копии и переживает одну.
+- **Координатор отдельно.** Так советуют и Trino, и Impala (один координатор
+  до десяти исполнителей). Он один: горячего резерва у Trino нет.
+- **Каталог в трёх копиях** с общей базой; базу ведёт Patroni, коммит ждёт
+  реплику. SeaweedFS держит имена файлов в той же базе.
+- Ranger и Hive Metastore — по одному: запросы в них не ходят, Ranger отдаёт
+  Polaris политики раз в 30 секунд.
+
+## MPP
+
+`tpch-<движок>-mirrors`, `tpcds-…`, `tpcb-…`, `tpcc-…`: координатор 16/64,
+резервный координатор 16/64, четыре машины сегментов 32/256. На машине 16
+основных сегментов — по одному на физическое ядро — и столько же зеркал
+соседей.
+
 ## Источники
 
 - Patroni: https://patroni.readthedocs.io/en/latest/replication_modes.html;
@@ -65,5 +95,9 @@ vCPU и 30 МБ/с диска на vCPU. У 52 vCPU это 1,5 ГБ/с — бо�
   https://proxysql.com/documentation/
 - https://www.cockroachlabs.com/docs/stable/recommended-production-settings
 - https://ydb.tech/docs/en/concepts/topology
+- https://trino.io/docs/current/installation/deployment.html,
+  https://impala.apache.org/docs/build/html/topics/impala_dedicated_coordinator.html
+- https://docs.lakekeeper.io/docs/latest/production/,
+  https://min.io/docs/minio/linux/operations/concepts/erasure-coding.html
 - https://docs.picodata.io/picodata/stable/basics/sync_replication/,
   https://docs.picodata.io/picodata/devel/architecture/raft_failover/

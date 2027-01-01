@@ -6,13 +6,17 @@ REPORT = json.encode({"metrics": {}, "errors": {"terminal_errors": 0}, "workload
 
 def test_the_stand():
     st = t.stand(tpch_trino_s3r_polaris, inputs = {})
-    t.eq([len(r.all()) for r in [st.storage, st.engine, st.runner]], [4, 3, 1])
-    t.eq([st.s3r.count, st.trino.count, st.s3_engine.count], [4, 3, 3])
+    t.eq([len(r.all()) for r in [st.storage, st.meta, st.head, st.engine, st.runner]], [6, 3, 1, 3, 1])
+    t.eq([st.s3r.count, st.trino.count, st.trino_worker.count, st.s3_engine.count], [6, 1, 3, 3])
+    # Any one machine of the catalog may be lost.
+    t.eq([st.catalog.count, st.postgres.count, st.etcd.count], [3, 3, 3])
 
-def test_every_node_leaves_room_for_what_shares_the_first():
-    large = {"vcpu": 16, "ram_gb": 256}
+def test_the_head_plans_and_the_workers_work():
+    large = {"vcpu": 32, "ram_gb": 256}
     st = t.stand(tpch_trino_s3r_polaris, machines = {"engine": large})
-    t.eq(["-Xmx200G" in st.trino.files(m)["/etc/trino/jvm.config"] for m in st.engine.all()], [True, True, True])
+    config, worker = st.trino.files(st.head.first())["/etc/trino/config.properties"], st.trino_worker.files(st.engine.first())
+    t.eq(["coordinator=true" in config, "include-coordinator=false" in config], [True, True])
+    t.eq(["coordinator=false" in worker["/etc/trino/config.properties"], "-Xmx204G" in worker["/etc/trino/jvm.config"]], [True, True])
 
 def test_loads_then_gathers_statistics_then_asks():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"mode": "pass"})

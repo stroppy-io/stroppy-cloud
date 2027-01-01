@@ -14,8 +14,12 @@ def address(host, warehouse):
     """The address of the API at a host: the catalog's own or a proxy's."""
     return "http://%s:%d%s" % (host, warehouse.port, warehouse.path)
 
+def through(catalog, door):
+    """The catalog as an engine is given it: behind a proxy on the machine that
+    asks. catalog: a product with the facts warehouse and ready, what finishes
+    before it serves."""
+    return struct(service = door.service, port = door.port, protocol = "http", on = door.on, warehouse = catalog.warehouse, ready = catalog.ready)
+
 def address_of(catalog):
-    """The same for an engine. A catalog is a product with the facts
-    warehouse, ready (what finishes before it serves) and local: every machine
-    that asks has a door to it of its own."""
-    return address("127.0.0.1" if catalog.local else catalog.service.on(catalog.on).ip, catalog.warehouse)
+    """The same for an engine, which asks its own machine."""
+    return address("127.0.0.1", catalog.warehouse)

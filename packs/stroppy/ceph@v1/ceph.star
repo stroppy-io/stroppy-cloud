@@ -16,7 +16,7 @@ _mon_key = "AgAxtyJr5ILEMCAAqu8Ymxa3U/E/THiGdCmRcUU0T5L3qS8INxHBmF4S/cM="
 
 _node_sh = """#!/bin/bash
 # One Ceph node of the stand: a monitor on the first three nodes, the manager
-# on the first, an OSD per data disk on a BlueStore file, and a RADOS
+# on the first and its standby on the second, an OSD per data disk on a BlueStore file, and a RADOS
 # gateway. The first node also lays out the erasure-coded data pool and the
 # stand's S3 user. Every step is skipped when its state is already on disk,
 # so a restarted container resumes the same cluster.
@@ -81,6 +81,13 @@ if [ "$NODE" = 0 ]; then
   ceph auth get-or-create mgr.x mon 'allow profile mgr' osd 'allow *' mds 'allow *' > /$FIRST/mgr/keyring
   ceph mgr module enable prometheus --force
   ceph-mgr -f -i x & pids+=($!)
+fi
+if [ "$NODE" = 1 ]; then
+  # The cluster's own numbers are read from the first node: its manager is the active one.
+  until ceph mgr stat -f json | grep -q '"active_name": *"x"'; do sleep 2; done
+  mkdir -p /$FIRST/mgr
+  ceph auth get-or-create mgr.y mon 'allow profile mgr' osd 'allow *' mds 'allow *' > /$FIRST/mgr/keyring
+  ceph-mgr -f -i y & pids+=($!)
 fi
 
 IFS=, read -r -a disks <<< "$DISK_KEYS"

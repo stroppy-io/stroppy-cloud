@@ -1,4 +1,4 @@
-# MinIO: one erasure set over every disk it is given. Its images have not
+# MinIO over every disk it is given, in erasure sets of up to sixteen. Its images have not
 # been published since October 2025: ours is built from the release tag.
 load("@stand", "service")
 load("@test", "pick")
@@ -24,16 +24,19 @@ metrics = [
     pick("minio_space", expr = 'sum by ("graphene.agent") (minio_system_drive_used_bytes)'),
 ]
 
-def minio(on, disks, buckets = [], key = "minio", parity = None):
+def minio(on, disks, buckets = [], key = "minio", parity = 4):
     """on: a role. disks: the keys of its disks, each mounted at /<key>.
-    parity: how many drives of the set may be lost; by default one machine's."""
+    parity: how many drives of a set may be lost, MinIO's own default for sets
+    of eight and more."""
     server = service(
         key, on = on, image = _image, ports = [PORT, 9001], restart = "always", ulimits = {"nofile": 1048576},
-        # Every drive of every machine, listed in one order: the addresses are not a range.
-        cmd = lambda m: ["server"] + ["http://%s:%d/%s" % (ip, PORT, d) for ip in in_order(server, on) for d in disks] +
+        # Every drive of every machine, listed in one order: the addresses are not a
+        # range. A set takes drives in a row, so machines take turns: six machines
+        # of four drives give two sets with two drives of each machine.
+        cmd = lambda m: ["server"] + ["http://%s:%d/%s" % (ip, PORT, d) for d in disks for ip in in_order(server, on)] +
                         ["--address", ":%d" % PORT, "--console-address", ":9001"],
         env = {"MINIO_ROOT_USER": access.key, "MINIO_ROOT_PASSWORD": access.secret, "MINIO_PROMETHEUS_AUTH_TYPE": "public",
-               "MINIO_STORAGE_CLASS_STANDARD": "EC:%d" % (parity if parity != None else len(disks))},
+               "MINIO_STORAGE_CLASS_STANDARD": "EC:%d" % parity},
         mounts = {"/" + d: d + "/minio" for d in disks},
         ready = ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:%d/minio/health/live" % PORT],
         scrape = ":%d/minio/metrics/v3" % PORT,

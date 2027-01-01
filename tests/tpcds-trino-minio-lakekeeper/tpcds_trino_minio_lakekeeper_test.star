@@ -10,13 +10,17 @@ REPORT = json.encode({"metrics": {}, "errors": {"terminal_errors": 0}, "workload
 
 def test_the_stand():
     st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
-    t.eq([len(r.all()) for r in [st.storage, st.engine, st.runner]], [4, 3, 1])
-    t.eq([st.minio.count, st.trino.count, st.s3_engine.count], [4, 3, 3])
+    t.eq([len(r.all()) for r in [st.storage, st.meta, st.head, st.engine, st.runner]], [6, 3, 1, 3, 1])
+    t.eq([st.minio.count, st.trino.count, st.trino_worker.count, st.s3_engine.count], [6, 1, 3, 3])
+    # Any one machine of the catalog may be lost.
+    t.eq([st.catalog.count, st.postgres.count, st.etcd.count], [3, 3, 3])
 
-def test_every_node_leaves_room_for_what_shares_the_first():
-    large = {"vcpu": 16, "ram_gb": 256}
+def test_the_head_plans_and_the_workers_work():
+    large = {"vcpu": 32, "ram_gb": 256}
     st = t.stand(tpcds_trino_minio_lakekeeper, machines = {"engine": large})
-    t.eq(["-Xmx202G" in st.trino.files(m)["/etc/trino/jvm.config"] for m in st.engine.all()], [True, True, True])
+    config, worker = st.trino.files(st.head.first())["/etc/trino/config.properties"], st.trino_worker.files(st.engine.first())
+    t.eq(["coordinator=true" in config, "include-coordinator=false" in config], [True, True])
+    t.eq(["coordinator=false" in worker["/etc/trino/config.properties"], "-Xmx204G" in worker["/etc/trino/jvm.config"]], [True, True])
 
 def test_loads_then_gathers_statistics_then_asks():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"whole": False})
@@ -27,7 +31,7 @@ def test_loads_then_gathers_statistics_then_asks():
 
 def test_no_span_for_every_read():
     st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
-    t.eq("tracing.enabled" in st.trino.files(st.engine.first())["/etc/trino/config.properties"], False)
+    t.eq("tracing.enabled" in st.trino.files(st.head.first())["/etc/trino/config.properties"], False)
 
 def test_as_many_files_at_once_as_the_generator_bears():
     at_once = lambda cpu, ram: writers(t.stand(tpcds_trino_minio_lakekeeper, machines = {"runner": {"vcpu": cpu, "ram_gb": ram}}).runner.first())
@@ -35,7 +39,7 @@ def test_as_many_files_at_once_as_the_generator_bears():
 
 def test_asks_the_jvm_for_numbers_only():
     st = t.stand(tpcds_trino_minio_lakekeeper, inputs = {})
-    config = st.trino.files(st.engine.first())["/etc/trino/config.properties"]
+    config = st.trino.files(st.head.first())["/etc/trino/config.properties"]
     t.eq(["java.lang:*" in config, "java.lang:type=GarbageCollector,*" in config, "type=Runtime" in config], [False, True, False])
 
 def test_the_whole_run_starts_from_the_report_of_the_load():

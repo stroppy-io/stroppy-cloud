@@ -38,7 +38,7 @@ def _text(port, metrics_port, check, peers):
 def doors(roles, target, port, key, check = None, metrics_port = 8405):
     """A proxy on every machine of every role that asks `target`, which reaches
     it at its own address and outlives any node behind it. Answers
-    struct(port, protocol, items, at): at(role) is the one on that role."""
+    struct(port, items, at): at(role) is the one on that role."""
     made = [(role, haproxy(role, target, port, key = "%s_%s" % (key, role.key), check = check, metrics_port = metrics_port)) for role in roles]
 
     def at(role):
@@ -47,7 +47,7 @@ def doors(roles, target, port, key, check = None, metrics_port = 8405):
                 return door
         fail("%s has no door on %s" % (key, role.key))
 
-    return struct(port = port, protocol = target.protocol, items = [item for _, door in made for item in door.items], at = at)
+    return struct(port = port, items = [item for _, door in made for item in door.items], at = at)
 
 def haproxy(on, target, port, key = "haproxy", check = None, metrics_port = 8405):
     """Listens on `port` of every machine of `on`, over every instance of
