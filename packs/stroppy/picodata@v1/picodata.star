@@ -19,7 +19,8 @@ client = struct(driver = "picodata", pool = "postgres", options = {})
 metrics = [
     pick("pico_queries", expr = "sum(rate(pico_sql_query_duration_count[1m]))"),
     pick("pico_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(pico_sql_query_duration_bucket[1m])))"),
-    pick("pico_errors", expr = "sum(rate(pico_sql_query_errors_total[1m]))"),
+    # The counter of errors is not there before the first one.
+    pick("pico_errors", expr = "sum(rate(pico_sql_query_errors_total[1m])) or sum(rate(pico_sql_query_total[1m])) * 0"),
     pick("pico_instances", expr = "sum by (instance_name) (rate(pico_sql_query_total[1m]))"),
     pick("pico_cpu", expr = "sum by (instance_name) (rate(tnt_cpu_user_time[1m]) + rate(tnt_cpu_system_time[1m]))"),
     pick("pico_loop", expr = "max by (instance_name) (tnt_ev_loop_time)"),
