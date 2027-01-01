@@ -60,13 +60,17 @@ audit_jaas_client_option_serviceName=
 audit_jaas_client_option_keyTab=
 audit_jaas_client_option_principal=
 """
-services = """# The service a product downloads its policies from. Ranger gives a new one
-# the policies that let its user do everything.
+# The name of the policy that lets the user do everything.
+everything = "everything"
+services = """# The service a product downloads its policies from, and the policy that lets
+# its user do everything. Ranger makes such policies itself only for resources
+# with every level mandatory, and a product may have none of those: Polaris.
 import time
 from apache_ranger.client.ranger_client import RangerClient
+from apache_ranger.model.ranger_policy import RangerPolicy
 from apache_ranger.model.ranger_service import RangerService
 
-name, kind, user = %s
+name, kind, user, everything = %s
 client = RangerClient("http://127.0.0.1:6080", ("admin", "rangerR0cks!"))
 for _ in range(60):
     try:
@@ -76,5 +80,17 @@ for _ in range(60):
         time.sleep(5)
 if client.get_service(name) is None:
     client.create_service(RangerService({"name": name, "type": kind, "configs": {"username": user, "password": user}}))
+if client.get_policy(name, everything) is None:
+    definition = client.get_service_def(kind)
+    parents = {r["name"]: r.get("parent") for r in definition.resources}
+
+    def path(level):
+        return dict(path(parents[level]) if parents[level] else {}, **{level: {"values": ["*"]}})
+
+    paths = [path(level) for level in parents]
+    client.create_policy(RangerPolicy({
+        "service": name, "name": everything, "resources": paths[0], "additionalResources": paths[1:],
+        "policyItems": [{"users": [user], "accesses": [{"type": a["name"], "isAllowed": True} for a in definition.accessTypes]}],
+    }))
 print("services", [s.name for s in client.find_services()])
 """

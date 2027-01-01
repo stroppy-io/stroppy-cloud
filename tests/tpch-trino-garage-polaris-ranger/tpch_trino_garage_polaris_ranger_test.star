@@ -11,6 +11,12 @@ def test_the_stand():
     # Any one machine of the catalog may be lost.
     t.eq([st.catalog.count, st.postgres.count, st.etcd.count], [3, 3, 3])
 
+def test_the_catalog_waits_for_the_rights_of_its_user():
+    st = t.stand(tpch_trino_garage_polaris_ranger, inputs = {})
+    script = st.ranger.files["/home/ranger/scripts/create-ranger-services.py"]
+    t.eq(['"stroppy_polaris", "polaris", "root"' in script.replace('","', '", "'), "create_policy" in script], [True, True])
+    t.eq(st.ranger.ready[-1].endswith("/service/stroppy_polaris/policy/everything"), True)
+
 def test_the_head_plans_and_the_workers_work():
     large = {"vcpu": 32, "ram_gb": 256}
     st = t.stand(tpch_trino_garage_polaris_ranger, machines = {"engine": large})
