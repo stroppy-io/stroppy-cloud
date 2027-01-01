@@ -20,14 +20,17 @@ WRITES = 5000
 sync = input.int("sync", min = 0, max = 2, default = 1, facet = "option")
 
 def stand(i, env):
-    db     = role("db", count = 3, disks = [disk("data", need = gigabytes(i.warehouses) * DISK_FACTOR + 10, cls = "ssd", mount = "/data")])
+    # Every commit waits for the journal: on the disk of the tables it would
+    # wait for their reads and checkpoints too.
+    db     = role("db", count = 3, disks = [disk("data", need = gigabytes(i.warehouses) * DISK_FACTOR + 10, cls = "ssd", mount = "/data"),
+                                            disk("wal", need = gigabytes(i.warehouses) * 0.3 + 20, cls = "ssd", mount = "/wal")])
     quorum = role("quorum", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
     front  = role("front")
     runner = role("runner", generator = True)
 
     dcs     = etcd(on = quorum, data = "data")
-    server  = orioledb_engine(i.version, clients = i.vus, data = "data")
-    cluster = patroni(on = db, etcd = dcs, key = "orioledb", engine = server, sync = i.sync, data = "data")
+    server  = orioledb_engine(i.version, clients = i.vus, data = "data", wal = "wal")
+    cluster = patroni(on = db, etcd = dcs, key = "orioledb", engine = server, sync = i.sync, data = "data", wal = "wal")
     writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
 
     return assemble([db, quorum, front, runner], [dcs, cluster, writes], generator = runner, talks = [to(writes, label = "transactions")],
@@ -49,7 +52,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_orioledb_patroni = test(
-    "stroppy/tpcc-orioledb-patroni", "1.0.10",
+    "stroppy/tpcc-orioledb-patroni", "1.0.11",
     inputs = [orioledb_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc, system = lambda i: {"OrioleDB": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},

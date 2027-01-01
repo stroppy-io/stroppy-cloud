@@ -47,3 +47,10 @@ def test_etcd_and_the_proxy_give_all_their_metrics():
     st = t.stand(tpcc_orioledb_patroni, inputs = {})
     t.eq("metrics: extensive\n" in list(st.etcd.files(st.quorum.first()).values())[0], True)
     t.eq("option socket-stats\n" in list(st.haproxy.files(st.front.first()).values())[0], True)
+
+def test_the_journal_lies_on_a_disk_of_its_own():
+    st = t.stand(tpcc_orioledb_patroni, inputs = {}, machines = {"db": {"vcpu": 52, "ram_gb": 416, "disks": {"data": 4092, "wal": 1302}}})
+    files = st.orioledb.files(st.orioledb.first().machine)
+    conf = files["/etc/stroppy/postgresql.conf"]
+    t.eq([line in conf for line in ["max_wal_size = 666624MB", "checkpoint_timeout = 1800"]], [True, True])
+    t.eq("- waldir: /var/lib/postgresql/wal/pg_wal" in files["/etc/stroppy/patroni.yml"], True)

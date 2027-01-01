@@ -55,7 +55,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_orioledb_patroni_pgbouncer = test(
-    "stroppy/tpcc-orioledb-patroni-pgbouncer", "1.0.10",
+    "stroppy/tpcc-orioledb-patroni-pgbouncer", "1.0.11",
     inputs = [orioledb_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

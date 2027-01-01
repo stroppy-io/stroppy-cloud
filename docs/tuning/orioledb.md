@@ -13,6 +13,7 @@
 | `orioledb.xid_buffers` | 8MB | дефолтный мегабайт при тысячах транзакций в секунду пишет их статусы на диск |
 | `orioledb.bgwriter_num_workers` | vCPU / 4, от 1 до 4 | больше одного — на многоядерных машинах |
 | `orioledb.checkpoint_completion_ratio` | 1.0 | рекомендация для базы только с таблицами OrioleDB |
+| `max_wal_size`, `checkpoint_timeout` | как у PostgreSQL: на своём диске журнала его половина и 1800 с | `engine(wal = "<диск>")`; так собран `tpcc-orioledb-patroni` |
 | `orioledb.recovery_pool_size`, `recovery_idx_pool_size` | vCPU / 2 (от 3 до 32) и vCPU / 4 (от 3 до 16) | реплика и рестарт проигрывают журнал по ключам, каждый процесс свою долю |
 | `max_worker_processes` | 2 · vCPU, не меньше 12 | вмещает bgwriter'ы и пулы восстановления |
 | `jit` | off | длинный запрос обрывал процесс внутри LLVM |

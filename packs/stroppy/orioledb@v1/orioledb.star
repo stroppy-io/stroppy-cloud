@@ -42,10 +42,11 @@ _queries = {
 def _within(value, low, high):
     return low if value < low else (high if value > high else value)
 
-def engine(version = "beta19-pg17", settings = {}, clients = 100, data = None, queries = 0):
+def engine(version = "beta19-pg17", settings = {}, clients = 100, data = None, wal = None, queries = 0):
     """The server every table of which is OrioleDB's, for patroni(engine = ...).
-    settings: the test's own, over the ones that fit the machine. queries:
-    analytic ones at once, for a load that is not transactions."""
+    settings: the test's own, over the ones that fit the machine. data, wal:
+    the disks patroni(...) got. queries: analytic ones at once, for a load
+    that is not transactions."""
     major = version[version.rfind("-pg") + 3:]
 
     def memory(m):
@@ -73,7 +74,7 @@ def engine(version = "beta19-pg17", settings = {}, clients = 100, data = None, q
         }
         if queries:
             own.update(analytic(m, major, queries, whole(m)))
-        return settings_of(m, major, clients, data, dict(own, **settings))
+        return settings_of(m, major, clients, data, dict(own, **settings), wal = wal)
 
     return struct(
         settings = tuned, locale = _locale, init = _init, flags = _flags, queries = dict(queries_of(major), **_queries),
@@ -84,6 +85,6 @@ def engine(version = "beta19-pg17", settings = {}, clients = 100, data = None, q
 
 def orioledb(on, key = "orioledb", version = "beta19-pg17", settings = {}, clients = 100, data = None, queries = 0):
     """on: one machine. The rest as engine(...) takes it."""
-    own = engine(version, settings, clients, data, queries)
+    own = engine(version, settings, clients, data, queries = queries)
     made = server_of(key, on, "orioledb/orioledb:" + version, own.settings, init = own.init, locale = own.locale, data = data, flags = own.flags, queries = own.queries)
     return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = own.huge_pages)
