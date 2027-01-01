@@ -85,7 +85,12 @@ def polaris(on, db, s3, access, warehouse, authz = None, key = "catalog", databa
             "CATALOG": json.encode({"catalog": {
                 "name": _name, "type": "INTERNAL",
                 # stroppy clears a table together with its files.
-                "properties": {"default-base-location": warehouse.location, "polaris.config.drop-with-purge.enabled": "true"},
+                # The storages have no STS, so there are no keys to hand out, and
+                # everyone holds the storage's own. A client takes these for its
+                # defaults: left alone, the one in Go asks for keys with every
+                # table, and Polaris refuses it.
+                "properties": {"default-base-location": warehouse.location, "polaris.config.drop-with-purge.enabled": "true",
+                               "header.X-Iceberg-Access-Delegation": "none"},
                 "storageConfigInfo": {"storageType": "S3", "allowedLocations": [warehouse.location], "endpoint": "http://127.0.0.1:%d" % s3.port, "region": access.region,
                                       "pathStyleAccess": True, "stsUnavailable": True},
             }}),

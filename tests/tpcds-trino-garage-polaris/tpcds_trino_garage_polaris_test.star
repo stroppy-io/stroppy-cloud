@@ -38,3 +38,7 @@ def test_the_whole_run_starts_from_the_report_of_the_load():
     t.eq(["--benchmark=true" in args, args[args.index("--load-report") + 1], "--catalog-uri" in args], [True, "/stroppy/load.json", True])
     # Only a load read back to the end counts, and stroppy gathers the statistics.
     t.eq([calls[-1]["files"]["/stroppy/load.json"], "verify" in str(calls[0]), "ANALYZE" in str(calls), "COMPUTE STATS" in str(calls)], [REPORT, False, False, False])
+
+def test_the_catalog_tells_its_clients_to_bring_their_own_keys():
+    made = json.decode(t.stand(tpcds_trino_garage_polaris, inputs = {}).catalog_warehouse.env["CATALOG"])["catalog"]
+    t.eq(made["properties"]["header.X-Iceberg-Access-Delegation"], "none")

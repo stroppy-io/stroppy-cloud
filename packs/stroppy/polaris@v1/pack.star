@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/polaris",
-    version = "1.0.7",
+    version = "1.0.8",
     abi = 1,
     locales = "locales",
     deps = {

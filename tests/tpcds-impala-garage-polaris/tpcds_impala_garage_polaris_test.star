@@ -50,3 +50,7 @@ def test_queries_at_once_share_the_memory():
     t.eq([share(large, {"whole": False}), share(large, {"streams": 4})], [1.0, 4.0])
     # A small node lets in fewer at once: the largest queries are given 8 GB of it.
     t.eq(share(small, {"streams": 4}) < 4, True)
+
+def test_the_catalog_tells_its_clients_to_bring_their_own_keys():
+    made = json.decode(t.stand(tpcds_impala_garage_polaris, inputs = {}).catalog_warehouse.env["CATALOG"])["catalog"]
+    t.eq(made["properties"]["header.X-Iceberg-Access-Delegation"], "none")

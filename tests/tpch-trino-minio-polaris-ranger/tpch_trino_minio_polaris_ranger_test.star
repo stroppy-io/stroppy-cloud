@@ -32,3 +32,7 @@ def test_the_whole_run_starts_from_the_report_of_the_load():
     args = work["args"]
     t.eq([args[args.index("--mode") + 1], args[args.index("--load-report") + 1], "--catalog-uri" in args], ["full", "/stroppy/load.json", True])
     t.eq([work["files"]["/stroppy/load.json"], ":8080?" in str(work)], [REPORT, True])
+
+def test_the_catalog_tells_its_clients_to_bring_their_own_keys():
+    made = json.decode(t.stand(tpch_trino_minio_polaris_ranger, inputs = {}).catalog_warehouse.env["CATALOG"])["catalog"]
+    t.eq(made["properties"]["header.X-Iceberg-Access-Delegation"], "none")
