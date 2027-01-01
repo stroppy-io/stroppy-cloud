@@ -15,6 +15,7 @@ const (
 	FailPull            = "image_pull_failed"
 	FailDeploy          = "deploy_failed"
 	FailServiceNotReady = "service_not_ready"
+	FailServiceDied     = "service_died"
 	FailLink            = "link_unreachable"
 	FailTooLarge        = "too_large"
 	FailMetrics         = "metrics_unavailable"
@@ -29,6 +30,7 @@ const (
 func PlatformFailures() []string {
 	return []string{
 		FailClosure, FailEval, FailProvision, FailMachine, FailQuota, FailAgent, FailDocker, FailPull, FailDeploy,
-		FailServiceNotReady, FailLink, FailTooLarge, FailMetrics, FailRunTimeout, FailStepTimeout, FailRefused,
+		FailServiceNotReady, FailServiceDied, FailLink, FailTooLarge, FailMetrics, FailRunTimeout,
+		FailStepTimeout, FailRefused,
 	}
 }

@@ -36,7 +36,7 @@ export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserve
 
 export const packKindValues = ["package", "test"] as const satisfies readonly Schemas['PackKind'][]
 
-export const packPlatformFailureValues = ["closure_unavailable", "evaluation_failed", "provision_failed", "machine_unavailable", "quota_exhausted", "too_large", "agent_lost", "docker_unavailable", "image_pull_failed", "deploy_failed", "service_not_ready", "link_unreachable", "metrics_unavailable", "run_timeout", "step_timeout", "refused"] as const satisfies readonly Schemas['PackPlatformFailure'][]
+export const packPlatformFailureValues = ["closure_unavailable", "evaluation_failed", "provision_failed", "machine_unavailable", "quota_exhausted", "too_large", "agent_lost", "docker_unavailable", "image_pull_failed", "deploy_failed", "service_not_ready", "service_died", "link_unreachable", "metrics_unavailable", "run_timeout", "step_timeout", "refused"] as const satisfies readonly Schemas['PackPlatformFailure'][]
 
 export const packPlatformRefusalValues = ["disk_below_need"] as const satisfies readonly Schemas['PackPlatformRefusal'][]
 

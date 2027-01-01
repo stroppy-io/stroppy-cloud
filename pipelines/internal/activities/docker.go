@@ -25,10 +25,11 @@ import (
 
 // Wire names of the docker-side bodies.
 const (
-	NamePullImage     = "stroppy.image.pull"
-	NameWaitHealthy   = "stroppy.container.wait-healthy"
-	NameWriteFiles    = "stroppy.files.write"
-	healthPollMinimum = time.Second
+	NamePullImage       = "stroppy.image.pull"
+	NameWaitHealthy     = "stroppy.container.wait-healthy"
+	NameContainerStates = "stroppy.container.states"
+	NameWriteFiles      = "stroppy.files.write"
+	healthPollMinimum   = time.Second
 )
 
 // PullImageRequest pre-pulls an image on the machine, with registry
@@ -209,6 +210,57 @@ func registryAuth(ctx context.Context, secret string) (string, error) {
 		return "", err
 	}
 	return base64.URLEncoding.EncodeToString(b), nil
+}
+
+// ContainerStatesRequest asks after containers of the machine by name.
+type ContainerStatesRequest struct {
+	Containers []string `json:"containers"`
+}
+
+// ContainerState is one container as the daemon has it. StartedAt is the
+// daemon's text: it changes when the container came back. A container that is
+// gone is one that does not run.
+type ContainerState struct {
+	Container string `json:"container"`
+	Running   bool   `json:"running"`
+	StartedAt string `json:"started_at,omitempty"`
+	ExitCode  int    `json:"exit_code,omitempty"`
+	OOMKilled bool   `json:"oom_killed,omitempty"`
+}
+
+// ContainerStatesResult answers in the order asked.
+type ContainerStatesResult struct {
+	States []ContainerState `json:"states"`
+}
+
+// ContainerStates reads what the daemon knows of the containers.
+func ContainerStates(ctx context.Context, req ContainerStatesRequest) (ContainerStatesResult, error) {
+	cli, err := dockerclient.NewClientWithOpts(dockerclient.FromEnv, dockerclient.WithAPIVersionNegotiation())
+	if err != nil {
+		return ContainerStatesResult{}, fmt.Errorf("docker client: %w", err)
+	}
+
+	defer func() { _ = cli.Close() }()
+
+	result := ContainerStatesResult{States: make([]ContainerState, 0, len(req.Containers))}
+
+	for _, name := range req.Containers {
+		state := ContainerState{Container: name}
+
+		insp, err := cli.ContainerInspect(ctx, name)
+		if err != nil && !cerrdefs.IsNotFound(err) {
+			return ContainerStatesResult{}, fmt.Errorf("inspect %s: %w", name, err)
+		}
+
+		if err == nil && insp.State != nil {
+			state.Running = insp.State.Running && !insp.State.Restarting
+			state.StartedAt, state.ExitCode, state.OOMKilled = insp.State.StartedAt, insp.State.ExitCode, insp.State.OOMKilled
+		}
+
+		result.States = append(result.States, state)
+	}
+
+	return result, nil
 }
 
 // WaitHealthyRequest polls a container until its health command succeeds.

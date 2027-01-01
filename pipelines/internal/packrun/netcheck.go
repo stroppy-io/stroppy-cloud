@@ -317,7 +317,7 @@ func (r *run) snapshotAll(ctx pipeline.Context, label, reason string) {
 	names := make([]string, 0, len(r.infra.Order))
 
 	for _, name := range r.infra.Order {
-		if !taken[name] {
+		if !taken[name] && !r.lost[name] {
 			names = append(names, name)
 			involved[name] = []string{reason}
 		}

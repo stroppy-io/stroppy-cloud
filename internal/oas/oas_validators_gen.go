@@ -6007,6 +6007,8 @@ func (s PackPlatformFailure) Validate() error {
 		return nil
 	case "service_not_ready":
 		return nil
+	case "service_died":
+		return nil
 	case "link_unreachable":
 		return nil
 	case "metrics_unavailable":

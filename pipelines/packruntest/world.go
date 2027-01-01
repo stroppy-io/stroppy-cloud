@@ -58,6 +58,9 @@ type Options struct {
 	// Health is a container's readiness: an error fails its wait for good;
 	// nil: every container is ready at once.
 	Health func(container string) error
+	// Containers is a container's state when the run asks after its stand;
+	// nil: every container is up since it was deployed.
+	Containers func(ctx workflow.Context, container string) (activities.ContainerState, error)
 	// Probe answers one probed path; nil: every path is ok.
 	Probe func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult
 	// PullsFail makes every image pull fail.
@@ -394,6 +397,30 @@ func installHealth(sim *pipelinetest.World, world *World) {
 			}
 
 			return activities.WaitHealthyResult{Attempts: 1}, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameContainerStates,
+		func(ctx workflow.Context, req activities.ContainerStatesRequest) (activities.ContainerStatesResult, error) {
+			result := activities.ContainerStatesResult{}
+
+			for _, name := range req.Containers {
+				state := activities.ContainerState{Container: name, Running: true}
+
+				if world.opts.Containers != nil {
+					answered, err := world.opts.Containers(ctx, name)
+					if err != nil {
+						return activities.ContainerStatesResult{}, err
+					}
+
+					state = answered
+				}
+
+				result.States = append(result.States, state)
+			}
+
+			return result, nil
 		},
 	)
 }

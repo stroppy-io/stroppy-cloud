@@ -19421,6 +19421,7 @@ const (
 	PackPlatformFailureImagePullFailed    PackPlatformFailure = "image_pull_failed"
 	PackPlatformFailureDeployFailed       PackPlatformFailure = "deploy_failed"
 	PackPlatformFailureServiceNotReady    PackPlatformFailure = "service_not_ready"
+	PackPlatformFailureServiceDied        PackPlatformFailure = "service_died"
 	PackPlatformFailureLinkUnreachable    PackPlatformFailure = "link_unreachable"
 	PackPlatformFailureMetricsUnavailable PackPlatformFailure = "metrics_unavailable"
 	PackPlatformFailureRunTimeout         PackPlatformFailure = "run_timeout"
@@ -19442,6 +19443,7 @@ func (PackPlatformFailure) AllValues() []PackPlatformFailure {
 		PackPlatformFailureImagePullFailed,
 		PackPlatformFailureDeployFailed,
 		PackPlatformFailureServiceNotReady,
+		PackPlatformFailureServiceDied,
 		PackPlatformFailureLinkUnreachable,
 		PackPlatformFailureMetricsUnavailable,
 		PackPlatformFailureRunTimeout,
@@ -19474,6 +19476,8 @@ func (s PackPlatformFailure) MarshalText() ([]byte, error) {
 	case PackPlatformFailureDeployFailed:
 		return []byte(s), nil
 	case PackPlatformFailureServiceNotReady:
+		return []byte(s), nil
+	case PackPlatformFailureServiceDied:
 		return []byte(s), nil
 	case PackPlatformFailureLinkUnreachable:
 		return []byte(s), nil
@@ -19525,6 +19529,9 @@ func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
 		return nil
 	case PackPlatformFailureServiceNotReady:
 		*s = PackPlatformFailureServiceNotReady
+		return nil
+	case PackPlatformFailureServiceDied:
+		*s = PackPlatformFailureServiceDied
 		return nil
 	case PackPlatformFailureLinkUnreachable:
 		*s = PackPlatformFailureLinkUnreachable

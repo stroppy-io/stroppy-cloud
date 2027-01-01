@@ -92,6 +92,9 @@ type run struct {
 	agents   map[string]pipeline.Agent
 	brought  map[string]pipeline.AttachedAgent
 	dirty    []spec.Dirty
+	// lost are the machines that stopped answering: nothing more is asked of
+	// them.
+	lost map[string]bool
 }
 
 func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
@@ -106,6 +109,7 @@ func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
 		tlsCAs:     map[string]string{},
 		tlsCerts:   map[string]tlsIssued{},
 		brought:    map[string]pipeline.AttachedAgent{},
+		lost:       map[string]bool{},
 	}
 }
 

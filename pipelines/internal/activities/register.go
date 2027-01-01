@@ -10,6 +10,7 @@ func Register(ctx pipeline.Context) {
 	ctx.RecordActivity(NameHostPrep, HostPrep)
 	ctx.RecordActivity(NamePullImage, PullImage)
 	ctx.RecordActivity(NameWaitHealthy, WaitHealthy)
+	ctx.RecordActivity(NameContainerStates, ContainerStates)
 	ctx.RecordActivity(NameNetProbe, NetProbe)
 	ctx.RecordActivity(NameNetSnapshot, NetSnapshot)
 	ctx.RecordActivity(NameWriteFiles, WriteFiles)

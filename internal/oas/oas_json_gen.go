@@ -28329,6 +28329,8 @@ func (s *PackPlatformFailure) Decode(d *jx.Decoder) error {
 		*s = PackPlatformFailureDeployFailed
 	case PackPlatformFailureServiceNotReady:
 		*s = PackPlatformFailureServiceNotReady
+	case PackPlatformFailureServiceDied:
+		*s = PackPlatformFailureServiceDied
 	case PackPlatformFailureLinkUnreachable:
 		*s = PackPlatformFailureLinkUnreachable
 	case PackPlatformFailureMetricsUnavailable:

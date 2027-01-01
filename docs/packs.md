@@ -1358,6 +1358,17 @@ list choices, such as transparent huge pages, the platform restores the
 selected token rather than the list. Teardown undoes applied settings in
 reverse order, including after a later setting fails.
 
+**The stand outlives the test.** A measurement counts on the whole stand
+only. Before `run(ctx, i, st)` and right after it the run reads the state of
+every container of the system on its machine: one that stopped or started
+again ends the run with `service_died` (its service, machine, exit code and
+whether it ran out of memory), a machine that does not answer within ten
+minutes ends it with `agent_lost`. What the test recorded stays readable, and
+a failed run enters no rating. A service that only reads others for their
+metrics (it has `scrape` and no link leads to it) may restart: that leaves a
+gap in a chart. What happens after the test, while the rows are gathered, no
+longer counts.
+
 **Container files.** `service` and `job` use the image's entrypoint unless
 `entrypoint` supplies a nonempty argument list. Deploy callbacks receive the
 bound machine, including its role and disks. Container `files` are written
@@ -1453,7 +1464,7 @@ remove the machines. `wait.*` use their own `timeout` argument.
 `provision_failed`, `machine_unavailable`, `quota_exhausted`, `too_large`,
 `agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
-`service_not_ready`, `link_unreachable`, `metrics_unavailable`,
+`service_not_ready`, `service_died`, `link_unreachable`, `metrics_unavailable`,
 `run_timeout`, `refused`, and `step_timeout` on runs recorded while steps
 still had a limit
 (`spec.PlatformFailures`, the contract's `PackPlatformFailure`; a

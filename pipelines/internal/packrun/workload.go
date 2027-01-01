@@ -20,6 +20,11 @@ import (
 // every ctx primitive acting through the run.
 func (r *run) workload(ctx pipeline.Context) error {
 	return r.phase(ctx, PhaseWorkload, func() error {
+		before, err := r.standing(ctx)
+		if err != nil {
+			return r.outcomeOf(err)
+		}
+
 		r.armNoise(ctx)
 
 		workloadContext, cancel := workflow.WithCancel(ctx.Context)
@@ -46,6 +51,10 @@ func (r *run) workload(ctx pipeline.Context) error {
 		)
 		r.stopNoise()
 		r.closeWindows(ctx)
+
+		if err == nil && r.failure == nil {
+			err = r.stillStanding(ctx, before)
+		}
 
 		return r.outcomeOf(err)
 	})
