@@ -38,14 +38,15 @@ def instances_for(m):
         return 1
     cores, room = m.vcpu - 2, int(m.ram_gb) // 8
     many = cores if cores < room else room
-    return 1 if many < 1 else (16 if many > 16 else many)
+    return 1 if many < 1 else many
 
 def _arena_mb(m, instances):
-    """What the machine's memory leaves to one instance's data: less the
-    system's reserve, its own arenas and a headroom, in 256 MB steps."""
+    """What the machine's memory leaves to one instance's data and indexes, in
+    256 MB steps: less the system's reserve and what a process takes beside its
+    arena, 0.33 GB under TPC-C."""
     ram = int(m.hardware.ram_gb * 1024)
-    reserve = ram * 8 // 100 if ram * 8 // 100 > 2048 else 2048
-    arena = (ram - reserve - 512 * instances) // instances * 100 // 115
+    reserve = ram // 25 if ram // 25 > 2048 else 2048
+    arena = (ram - reserve - 384 * instances) // instances
     return arena - arena % 256 if arena > 256 else 256
 
 def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wal = "fsync", sql = {}, clients = 64, instances = 1, voters = None):
@@ -60,7 +61,9 @@ def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wa
         fail("picodata puts %d copies on whole replica sets: %d machines do not divide by it" % (copies, on.count))
 
     image = "docker.binary.picodata.io/picodata:" + VERSIONS[version]
-    tiers = {"default": {"replication_factor": copies, "can_vote": voters == None, "bucket_count": 3000}}
+    # A hundred parts for every replica set spread the rows within a few percent.
+    parts = 100 * on.count * instances // copies
+    tiers = {"default": {"replication_factor": copies, "can_vote": voters == None, "bucket_count": parts if parts > 3000 else 3000}}
     if version == "26.2":
         # With two copies a commit that waits for both stops when one is lost.
         tiers["default"].update(replication_mode = "sync" if copies >= 3 and copies % 2 == 1 else "async", wal_mode = wal)
@@ -71,9 +74,16 @@ def picodata(on, key = "picodata", version = "26.2", data = None, copies = 1, wa
         """Whom a new instance asks; the first one of them founds the cluster, and it has to vote."""
         return keepers.on(voters).instances() if voters != None else servers[0].on(on).instances()
 
+    def together(m, n):
+        """The replica set of an instance: the n-th ones of as many machines as
+        there are copies. Left to themselves the last to join may meet on one
+        machine, which makes no set."""
+        names = sorted([p.machine.name for p in servers[0].on(on).instances()])
+        return "default_%d" % ((names.index(m.name) if m.name in names else 0) // copies * instances + n + 1)
+
     def config(m, n, tier = "default"):
         return json.encode({"cluster": {"name": "stroppy", "tier": tiers}, "instance": {
-            "name": m.name if n == 0 else "%s-%d" % (m.name, n + 1), "tier": tier, "instance_dir": _state, "admin_socket": _socket,
+            "name": m.name if n == 0 else "%s-%d" % (m.name, n + 1), "tier": tier, "replicaset_name": together(m, n) if tier == "default" else "voters_" + m.name, "instance_dir": _state, "admin_socket": _socket,
             "peer": ["%s:%d" % (p.ip, _iproto) for p in peers()], "failure_domain": {"host": m.name},
             "memtx": {"memory": "%dM" % (_arena_mb(m, instances) if tier == "default" else 256), "max_tuple_size": "1M", "system_memory": "256M"},
             "iproto": {"listen": "0.0.0.0:%d" % (_iproto + n), "advertise": "%s:%d" % (m.ip, _iproto + n)}, "http": {"listen": "0.0.0.0:%d" % (_http + n)},

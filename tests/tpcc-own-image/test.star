@@ -38,7 +38,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_own_image = test(
-    "stroppy/tpcc-own-image", "1.0.14",
+    "stroppy/tpcc-own-image", "1.0.15",
     inputs = [protocol, image.image, image.port, image.user, image.password, image.base, image.env, image.cmd, image.data, image.ready, image.metrics, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     rules = [rule("!root.procedures || !(root.protocol in ['picodata', 'ydb'])", "no_procedures"),
              rule("root.terminals != 'strict' || root.protocol != 'picodata'", "no_strict_terminals")],
