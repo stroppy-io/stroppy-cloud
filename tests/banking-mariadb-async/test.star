@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mariadb_async = test(
-    "stroppy/banking-mariadb-async", "1.0.8",
+    "stroppy/banking-mariadb-async", "1.0.9",
     inputs = [mariadb_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

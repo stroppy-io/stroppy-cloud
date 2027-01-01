@@ -2,6 +2,7 @@
   "title": "MySQL",
   "about": "One server, replicas or Group Replication, with exporters.",
   "inputs.version": "Version",
+  "failures.replicas_behind": "A replica did not apply the load within three hours",
   "metrics.mysql_cache": "InnoDB buffer pool hit ratio, %",
   "metrics.mysql_threads": "Threads by kind",
   "metrics.mysql_statements": "Commits, rollbacks and queries per second",

@@ -2,7 +2,7 @@
 # Replication), over the machines of a role. The first machine is the
 # primary. servers_of raises MariaDB too: the two share nearly everything.
 load("@stand", "host", "job", "link", "service")
-load("@test", "input", "pick")
+load("@test", "failure", "input", "pick")
 load("mysql_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v1", "product")
 
@@ -26,6 +26,9 @@ _recovery = struct(user = "stroppy_recovery", password = "stroppy_recovery")
 
 fields = struct(version = input.choice("version", VERSIONS, default = "8.4", facet = "system"))
 client = struct(driver = "mysql", pool = "sql", options = {})
+replicas_behind = failure("replicas_behind")
+# How long a replica may take to apply what a load of terabytes left it, in seconds.
+_patience = 3 * 3600
 
 # What the Metrics tab of a run watches on a MySQL or MariaDB server, as picks
 # of the tab's explorer. The lines of one chart are joined with the query's
@@ -168,8 +171,8 @@ def _follow(maria, source):
             "GET_SOURCE_PUBLIC_KEY=1;\nSTART REPLICA;\nSET PERSIST read_only = ON;\nSET PERSIST super_read_only = ON;\n") % (source, PORT, login.user, login.password)
 
 # -- Readiness --
-def _asks(maria, query, tail = ""):
-    return '%s -h127.0.0.1 -u%s -p%s -Nse "%s"%s' % ("mariadb" if maria else "mysql", login.user, login.password, query, tail)
+def _asks(maria, query, tail = "", host = "127.0.0.1"):
+    return '%s -h%s -u%s -p%s -Nse "%s"%s' % ("mariadb" if maria else "mysql", host, login.user, login.password, query, tail)
 
 def _ready(maria, replication, first, members):
     if replication == "group":
@@ -277,6 +280,26 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
         if clustered:
             items += [link(head, rest, protocol = "mysql", port = port, label = "replication"), link(rest, rest, protocol = "mysql", port = port, label = "replication")]
     return product(head, PORT, protocol = "mysql", items = items, on = on.first(), servers = servers, addresses = addresses, maria = maria, replication = replication)
+
+def caught_up(ctx, db, server, step):
+    """After a load and before a measurement: waits until every replica has
+    applied what the primary of the role `db` holds. Nothing else holds a load
+    back, and a replica hours behind is not the stand the test measures.
+    server: the primary's service on the stand."""
+    maria = server.image.startswith("mariadb:")
+    held = "SELECT @@GLOBAL.gtid_binlog_pos" if maria else "SELECT REPLACE(@@GLOBAL.gtid_executed, CHAR(10), '')"
+    applied = ("SELECT MASTER_GTID_WAIT('$held', %d)" if maria else "SELECT WAIT_FOR_EXECUTED_GTID_SET('$held', %d)") % _patience
+    result = ctx.container(db.first(), server.image, step = step, args = ["sh", "-ec", "\n".join([
+        "held=$(%s)" % _asks(maria, held, host = db.first().ip),
+        'test -n "$held"',
+        "for replica in %s; do" % " ".join([m.ip for m in db.rest()]),
+        "  answer=$(%s)" % _asks(maria, applied, host = "$replica"),
+        '  echo "$replica answered $answer, 0 is level with $held"',
+        '  test "$answer" = 0',
+        "done",
+    ])])
+    if not result.ok:
+        ctx.fail(replicas_behind, cause = result)
 
 def mysql(on, key = "mysql", version = "8.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], acks = 1, iops = 0, queries = 0, log = None):
     """on: a role; its first machine is the primary, the others follow it.

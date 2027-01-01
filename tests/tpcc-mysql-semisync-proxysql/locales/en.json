@@ -4,6 +4,7 @@
   "inputs.acks": "Replicas a commit waits for",
   "hints.acks": "The commit returns once this many replicas have the transaction.",
   "steps.fill": "Load",
+  "steps.settle": "Replicas catch up",
   "steps.work": "Measurement",
   "files.report": "stroppy report",
   "sections.results": "Results",

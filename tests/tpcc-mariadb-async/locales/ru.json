@@ -2,6 +2,7 @@
   "title": "TPC-C на MariaDB с асинхронными репликами",
   "about": "Заказы на складах. Главный сервер и две реплики: фиксация их не ждёт.",
   "steps.fill": "Загрузка",
+  "steps.settle": "Реплики догоняют",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",
   "sections.results": "Результаты",

@@ -4,6 +4,7 @@
   "inputs.acks": "Сколько реплик ждёт фиксация",
   "hints.acks": "Фиксация завершается, когда транзакция есть у стольких реплик.",
   "steps.fill": "Загрузка",
+  "steps.settle": "Реплики догоняют",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",
   "sections.results": "Результаты",

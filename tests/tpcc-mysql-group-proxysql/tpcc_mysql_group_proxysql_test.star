@@ -18,3 +18,9 @@ def test_the_journals_lie_on_a_disk_of_their_own():
     for one in [st.mysql, st.mysql_replica]:
         conf = one.files(one.first().machine)["/etc/mysql/conf.d/zz-stroppy.cnf"]
         t.eq([line in conf for line in ["innodb_log_group_home_dir = /var/lib/mysql-log\n", "log_bin = /var/lib/mysql-log/binlog\n", "innodb_redo_log_capacity = 262144M\n"]], [True, True, True])
+
+def test_the_measurement_waits_for_the_replicas():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcc_mysql_group_proxysql, ctx)
+    fill, wait, work = [str(call) for call in t.calls(ctx, "container")]
+    t.eq(["WAIT_FOR_EXECUTED_GTID_SET('$held'" in one for one in [fill, wait, work]], [False, True, False])

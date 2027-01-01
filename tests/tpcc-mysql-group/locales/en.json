@@ -2,6 +2,7 @@
   "title": "TPC-C on MySQL with Group Replication",
   "about": "Orders in warehouses. Three servers agree on every transaction, one of them takes writes.",
   "steps.fill": "Load",
+  "steps.settle": "Replicas catch up",
   "steps.work": "Measurement",
   "files.report": "stroppy report",
   "sections.results": "Results",

@@ -2,7 +2,7 @@
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
-load("stroppy/mariadb@v1", "client", "lag_metrics", "mariadb", "url", mariadb_fields = "fields", mariadb_metrics = "metrics")
+load("stroppy/mariadb@v1", "caught_up", "client", "lag_metrics", "mariadb", "replicas_behind", "url", mariadb_fields = "fields", mariadb_metrics = "metrics")
 load("stroppy/proxysql@v1", "proxysql", PROXY = "PORT", PROXYSQL = "VERSION", proxysql_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
@@ -21,13 +21,14 @@ def stand(i, env):
     return assemble([db, front, runner], [server, proxy], generator = runner, talks = [to(proxy, label = "transactions")],
                     extra = database_host(db))
 
-fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))
+fill, settle, work = step("fill", progress = progress_of("fill")), step("settle"), step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
     runner, address = st.runner.first(), url(st.front.first().ip, PROXY)
 
     load_data(ctx, runner, address, client, i.warehouses, fill, procedures = i.procedures, terminals = i.terminals)
+    caught_up(ctx, st.db, st.mariadb, settle)
     result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures, terminals = i.terminals,
                           warmup = i.warmup)
 
@@ -35,13 +36,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mariadb_semisync_proxysql = test(
-    "stroppy/tpcc-mariadb-semisync-proxysql", "1.0.10",
+    "stroppy/tpcc-mariadb-semisync-proxysql", "1.0.11",
     inputs = [mariadb_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
-    stand = stand, run = run, steps = [fill, work],
+    stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,
     system = lambda i: {"MariaDB": i.version, "ProxySQL": PROXYSQL},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, tpcc_fields.procedures], partition = [hw_class()])],
     metrics = transaction_metrics + mariadb_metrics + lag_metrics + proxysql_metrics,
-    files = [report], failures = stroppy_failures,
+    files = [report], failures = stroppy_failures + [replicas_behind],
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )

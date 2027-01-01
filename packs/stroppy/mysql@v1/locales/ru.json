@@ -2,6 +2,7 @@
   "title": "MySQL",
   "about": "Один сервер, реплики или Group Replication, с экспортерами.",
   "inputs.version": "Версия",
+  "failures.replicas_behind": "Реплика не применила загруженное за три часа",
   "metrics.mysql_cache": "Доля попаданий в буферный пул InnoDB, %",
   "metrics.mysql_threads": "Потоки по видам",
   "metrics.mysql_statements": "Фиксации, откаты и запросы в секунду",

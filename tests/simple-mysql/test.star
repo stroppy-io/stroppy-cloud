@@ -29,7 +29,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 simple_mysql = test(
-    "stroppy/simple-mysql", "1.0.8",
+    "stroppy/simple-mysql", "1.0.9",
     inputs = [mysql_fields.version, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = qps,

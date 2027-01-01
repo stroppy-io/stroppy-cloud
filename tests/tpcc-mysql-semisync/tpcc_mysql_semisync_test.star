@@ -16,3 +16,9 @@ def test_the_load_goes_to_the_server():
 def test_a_commit_waits_for_the_replicas_asked():
     st = t.stand(tpcc_mysql_semisync, inputs = {"acks": 2})
     t.eq("wait_for_replica_count = 2\n" in "\n".join(list(st.mysql.files(st.db.first()).values())), True)
+
+def test_the_measurement_waits_for_the_replicas():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcc_mysql_semisync, ctx)
+    fill, wait, work = [str(call) for call in t.calls(ctx, "container")]
+    t.eq(["WAIT_FOR_EXECUTED_GTID_SET('$held'" in one for one in [fill, wait, work]], [False, True, False])

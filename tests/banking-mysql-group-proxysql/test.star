@@ -40,7 +40,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mysql_group_proxysql = test(
-    "stroppy/banking-mysql-group-proxysql", "1.0.10",
+    "stroppy/banking-mysql-group-proxysql", "1.0.11",
     inputs = [mysql_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

@@ -12,3 +12,9 @@ def test_the_load_goes_to_the_server():
     t.run(tpcc_mysql_async, ctx)
     call = t.calls(ctx, "container")[-1]
     t.eq(["tpcc/procs" in str(call), ":3306)" in str(call)], [True, True])
+
+def test_the_measurement_waits_for_the_replicas():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcc_mysql_async, ctx)
+    fill, wait, work = [str(call) for call in t.calls(ctx, "container")]
+    t.eq(["WAIT_FOR_EXECUTED_GTID_SET('$held'" in one for one in [fill, wait, work]], [False, True, False])

@@ -40,7 +40,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_mysql_group_proxysql = test(
-    "stroppy/tpcb-mysql-group-proxysql", "1.0.10",
+    "stroppy/tpcb-mysql-group-proxysql", "1.0.11",
     inputs = [mysql_fields.version, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

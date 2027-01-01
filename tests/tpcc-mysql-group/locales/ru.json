@@ -2,6 +2,7 @@
   "title": "TPC-C на MySQL с Group Replication",
   "about": "Заказы на складах. Три сервера согласуют каждую транзакцию, запись принимает один.",
   "steps.fill": "Загрузка",
+  "steps.settle": "Реплики догоняют",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",
   "sections.results": "Результаты",
