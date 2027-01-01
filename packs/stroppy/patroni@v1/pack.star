@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/patroni",
-    version = "1.0.6",
+    version = "1.0.7",
     abi = 1,
     locales = "locales",
     deps = {

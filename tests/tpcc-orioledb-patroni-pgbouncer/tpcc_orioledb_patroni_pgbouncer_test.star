@@ -30,8 +30,10 @@ REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"k
 def test_it_loads_waits_and_measures():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(tpcc_orioledb_patroni_pgbouncer, ctx)
-    first, second = t.calls(ctx, "container")
+    first, wait, second = t.calls(ctx, "container")
     t.eq("--no-steps" in first["args"], True)
+    # Not by the clock: however far the load left them, both standbys hold it all.
+    t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
     t.eq("--duration" in second["args"], True)
     # The rows go past the pooler, the transactions through it.
     t.eq([":5000/" in str(first), "127.0.0.1:6432/" in str(second)], [True, True])
@@ -39,4 +41,4 @@ def test_it_loads_waits_and_measures():
 def test_the_transactions_move_into_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
     t.run(tpcc_orioledb_patroni_pgbouncer, ctx)
-    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, False, True])

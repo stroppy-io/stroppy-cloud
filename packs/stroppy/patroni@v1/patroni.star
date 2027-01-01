@@ -71,6 +71,28 @@ def _patroni_text(m, engine, dcs, sync, members, settings, wal):
     ]
     return "\n".join(out)
 
+# Less journal than a heavy load writes in a second, and how long a standby may
+# take to read what a load of terabytes left it.
+_level_bytes, _patience = 268435456, "3 hours"
+
+def caught_up(on):
+    """What to ask the primary after a load and before a measurement, for
+    execute_once: it answers once every standby of the role `on` holds what the
+    primary does. A load outruns the standbys by hundreds of gigabytes, and one
+    that still reads them takes the disk and the commits of the measurement."""
+    return {"standbys": """DO $$
+DECLARE
+  began timestamptz DEFAULT clock_timestamp();
+BEGIN
+  WHILE (SELECT count(*) FROM pg_stat_replication
+         WHERE state = 'streaming' AND pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) < %d) < %d LOOP
+    IF clock_timestamp() > began + interval '%s' THEN
+      RAISE EXCEPTION 'the standbys are still behind the load after %s';
+    END IF;
+    PERFORM pg_sleep(5);
+  END LOOP;
+END $$""" % (_level_bytes, on.count - 1, _patience, _patience)}
+
 def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, wal = None, sync = 0, queries = 0, engine = None, databases = []):
     """PostgreSQL on every machine of the role `on`; Patroni elects the
     primary among them through `etcd`. data, wal: the disks its files and its

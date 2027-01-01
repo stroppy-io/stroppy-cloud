@@ -21,8 +21,10 @@ REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"k
 def test_it_loads_waits_and_measures():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(tpcc_orioledb_patroni, ctx)
-    first, second = t.calls(ctx, "container")
+    first, wait, second = t.calls(ctx, "container")
     t.eq("--no-steps" in first["args"], True)
+    # Not by the clock: however far the load left them, both standbys hold it all.
+    t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
     t.eq("--duration" in second["args"], True)
 
 def test_every_version_has_its_image():
@@ -41,7 +43,7 @@ def test_patroni_starts_orioledb_the_way_upstream_tests_it():
 def test_the_transactions_move_into_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
     t.run(tpcc_orioledb_patroni, ctx)
-    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, False, True])
 
 def test_etcd_and_the_proxy_give_all_their_metrics():
     st = t.stand(tpcc_orioledb_patroni, inputs = {})

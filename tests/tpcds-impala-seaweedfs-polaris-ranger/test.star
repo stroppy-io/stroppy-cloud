@@ -83,7 +83,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_seaweedfs_polaris_ranger = test(
-    "stroppy/tpcds-impala-seaweedfs-polaris-ranger", "1.0.26",
+    "stroppy/tpcds-impala-seaweedfs-polaris-ranger", "1.0.27",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],

@@ -67,7 +67,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_trino_seaweedfs_lakekeeper = test(
-    "stroppy/tpch-trino-seaweedfs-lakekeeper", "1.0.15",
+    "stroppy/tpch-trino-seaweedfs-lakekeeper", "1.0.16",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],

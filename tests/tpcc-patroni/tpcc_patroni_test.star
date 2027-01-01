@@ -1,5 +1,6 @@
 load("@test", "minutes")
 load("@testing", "t")
+load("stroppy/tpcc@v1", "values")
 load("test.star", "tpcc_patroni")
 
 def test_the_stand_is_what_the_test_says():
@@ -35,8 +36,10 @@ REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"k
 def test_it_loads_waits_and_measures():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(tpcc_patroni, ctx)
-    first, second = t.calls(ctx, "container")
+    first, wait, second = t.calls(ctx, "container")
     t.eq("--no-steps" in first["args"], True)
+    # Not by the clock: however far the load left them, both standbys hold it all.
+    t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
     t.eq("--duration" in second["args"], True)
 
 def test_every_major_has_its_image():
@@ -47,7 +50,7 @@ def test_every_major_has_its_image():
 def test_the_transactions_move_into_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
     t.run(tpcc_patroni, ctx)
-    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])
+    t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, False, True])
 
 def test_etcd_and_the_proxy_give_all_their_metrics():
     st = t.stand(tpcc_patroni, inputs = {})
@@ -61,7 +64,7 @@ PACED = json.encode({"errors": {}, "metrics": {"iteration_duration": {"percentil
 def test_strict_terminals_warm_up_inside_the_measurement():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": PACED}, inputs = {"terminals": "strict", "warmup": minutes(30), "procedures": True})
     t.run(tpcc_patroni, ctx)
-    fill, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
+    fill, _, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
     t.eq("--terminal-model strict --executor constant-vus" in fill, True)
     t.eq("--no-steps initialize_terminals,workload,delivery_results" in fill, True)
     t.eq("--steps initialize_terminals,workload,delivery_results" in work, True)
@@ -85,9 +88,7 @@ STRICT = json.encode({"errors": {"terminal_errors": 2}, "metrics": {
 }}]})
 
 def test_strict_terminals_answer_by_their_pacing():
-    ctx = t.fake_ctx(files = {"/ws/out/report.json": STRICT}, inputs = {"terminals": "strict"})
-    t.run(tpcc_patroni, ctx)
-    got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
+    got = {str(measure): value for measure, value in values(struct(data = json.decode(STRICT))).items()}
     t.eq([got['<measure "%s">' % key] for key in ["tpmc", "response_p90_ms", "ceiling_percent", "errors"]], [48712.6, 20.0, 37.9, 2])
     # The histogram holds the warm-up too: no number is better than that one.
     t.eq('<measure "latency_p99_ms">' in got, False)
@@ -95,6 +96,6 @@ def test_strict_terminals_answer_by_their_pacing():
 def test_without_pauses_the_load_is_what_it_was():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"warmup": minutes(5)})
     t.run(tpcc_patroni, ctx)
-    fill, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
+    fill, _, work = [" ".join(call["args"]) for call in t.calls(ctx, "container")]
     t.eq("--terminal-model" in fill + work, False)
     t.eq("--steps warmup,workload" in work, True)

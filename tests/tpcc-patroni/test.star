@@ -1,11 +1,12 @@
 # TPC-C on a Patroni cluster. The whole test is here: the machines, what runs
 # on them, who talks to whom, the order of work, the result.
 load("@stand", "disk", "role")
-load("@test", "file", "hw_class", "input", "minutes", "rank", "step", "test")
+load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
+load("stroppy/execute-sql@v1", "execute_once", "statement_failed")
 load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION", haproxy_metrics = "metrics")
-load("stroppy/patroni@v1", "patroni", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_client = "client", postgres_fields = "fields",
+load("stroppy/patroni@v1", "caught_up", "patroni", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_client = "client", postgres_fields = "fields",
      postgres_url = "url")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
@@ -42,7 +43,7 @@ def run(ctx, i, st):
     url = postgres_url(st.haproxy.first().ip, WRITES)
 
     load_data(ctx, runner, url, postgres_client, i.warehouses, fill, procedures = i.procedures, terminals = i.terminals)
-    ctx.sleep(minutes(2), step = settle)          # the standbys catch up with the load
+    execute_once(ctx, runner, url, postgres_client, caught_up(st.db), settle, name = "standbys")
     result = measure_rate(ctx, runner, url, postgres_client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures, terminals = i.terminals,
                           warmup = i.warmup)
 
@@ -50,12 +51,12 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_patroni = test(
-    "stroppy/tpcc-patroni", "1.0.15",
+    "stroppy/tpcc-patroni", "1.0.16",
     inputs = [postgres_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, tpcc_fields.procedures], partition = [hw_class()])],
     metrics = transaction_metrics + patroni_metrics + etcd_metrics + haproxy_metrics,
-    files = [report], failures = stroppy_failures,
+    files = [report], failures = stroppy_failures + [statement_failed],
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )
