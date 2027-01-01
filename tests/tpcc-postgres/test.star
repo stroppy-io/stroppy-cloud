@@ -32,7 +32,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_postgres = test(
-    "stroppy/tpcc-postgres", "1.0.13",
+    "stroppy/tpcc-postgres", "1.0.14",
     inputs = [postgres_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc, system = lambda i: {"PostgreSQL": i.version},

@@ -35,7 +35,7 @@ def stand(i, env):
     writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
 
     return assemble([db, quorum, front, runner], [dcs, cluster, writes], generator = runner, talks = [to(writes, label = "transactions")],
-                    extra = database_host(db, huge_pages = cluster.huge_pages))
+                    extra = database_host(db, huge_pages = cluster.huge_pages, journal = "/wal"))
 
 fill, settle, work = step("fill", progress = progress_of("fill")), step("settle"), step("work", progress = progress_of("work"))
 report = file("report")
@@ -53,7 +53,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_orioledb_patroni = test(
-    "stroppy/tpcc-orioledb-patroni", "1.0.17",
+    "stroppy/tpcc-orioledb-patroni", "1.0.18",
     inputs = [orioledb_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc, system = lambda i: {"OrioleDB": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},

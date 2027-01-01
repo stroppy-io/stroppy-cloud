@@ -176,6 +176,7 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 
 					requireOrdered(t, loaded)
 					requireObserved(t, bound)
+					requireReadAhead(t, bound)
 					requireWritten(t, loaded.Thread, bound)
 				})
 			}
@@ -273,6 +274,29 @@ func requireObserved(t *testing.T, bound *bind.Bound) {
 		// It has no metrics: it is alone on its machine, whose agent tells its load.
 		require.True(t, observed[service.Key] || unmetered[service.Key], "nothing answers the metrics of service %s", service.Key)
 		require.True(t, linked[service.Key] || service.Key == outside, "service %s stands on no link", service.Key)
+	}
+}
+
+// journals are the mount points of the disks that hold nothing but a
+// database's journal.
+var journals = map[string]bool{"/wal": true, "/log": true}
+
+// requireReadAhead holds every stand that gives a journal its own disk to
+// reading it ahead: a standby that fell behind the load is served from that
+// disk, and at the kernel's 128 KB at a time it never catches up.
+func requireReadAhead(t *testing.T, bound *bind.Bound) {
+	t.Helper()
+
+	for _, role := range bound.Stand.Roles {
+		for _, disk := range role.Disks {
+			if !journals[disk.Mount] {
+				continue
+			}
+
+			require.True(t, slices.ContainsFunc(bound.Stand.Hosts, func(setting *abi.HostSetting) bool {
+				return setting.Kind == "unit" && setting.On.Role == role && strings.Contains(setting.Content, "--target "+disk.Mount+" ")
+			}), "the journal disk %s of %s is not read ahead", disk.Mount, role.Key)
+		}
 	}
 }
 

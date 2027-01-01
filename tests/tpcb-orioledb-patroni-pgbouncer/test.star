@@ -37,7 +37,7 @@ def stand(i, env):
     near    = haproxy(on = runner, target = pool, port = POOL, key = "balancer")
 
     return assemble([db, quorum, entry, runner], [dcs, cluster, writes, pool, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
-                    extra = database_host(db, huge_pages = cluster.huge_pages))
+                    extra = database_host(db, huge_pages = cluster.huge_pages, journal = "/wal"))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
@@ -51,7 +51,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_orioledb_patroni_pgbouncer = test(
-    "stroppy/tpcb-orioledb-patroni-pgbouncer", "1.0.16",
+    "stroppy/tpcb-orioledb-patroni-pgbouncer", "1.0.17",
     inputs = [orioledb_fields.version, sync, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

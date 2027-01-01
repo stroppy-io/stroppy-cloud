@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/mariadb",
-    version = "1.0.5",
+    version = "1.0.6",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/mysql@v1": "1.0.5",
+        "stroppy/mysql@v1": "1.0.6",
     },
 )

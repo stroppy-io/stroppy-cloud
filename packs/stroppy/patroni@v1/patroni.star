@@ -86,6 +86,9 @@ DECLARE
 BEGIN
   WHILE (SELECT count(*) FROM pg_stat_replication
          WHERE state = 'streaming' AND pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) < %d) < %d LOOP
+    IF EXISTS (SELECT FROM pg_replication_slots WHERE wal_status = 'lost') THEN
+      RAISE EXCEPTION 'a standby fell so far behind the load that the primary no longer has the journal it needs';
+    END IF;
     IF clock_timestamp() > began + interval '%s' THEN
       RAISE EXCEPTION 'the standbys are still behind the load after %s';
     END IF;

@@ -276,7 +276,7 @@ that come with it, and a link to every product it was given. It also offers
 
 | Package | What |
 |---|---|
-| `std` | the glue and nothing else: `product`, `to` (a connection), `assemble` (the stand's list), `database_host` (the kernel of a database machine), `metrics_relay` (a server's second metrics endpoint) |
+| `std` | the glue and nothing else: `product`, `to` (a connection), `assemble` (the stand's list), `database_host` (the kernel of a database machine, and the read-ahead of the disk that holds only its journal), `metrics_relay` (a server's second metrics endpoint) |
 | `postgres`, `patroni`, `orioledb`, `mysql`, `mariadb`, `cockroach`, `picodata`, `ydb` | databases |
 | `mpp` | the Greenplum family: Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry |
 | `pg-noop` | answers the PostgreSQL protocol and stores nothing: the ceiling of a load |

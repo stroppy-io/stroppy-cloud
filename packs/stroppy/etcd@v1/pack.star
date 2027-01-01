@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/etcd",
-    version = "1.0.0",
+    version = "1.0.1",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/std@v1": "1.0.0",
+        "stroppy/std@v1": "1.0.1",
     },
 )

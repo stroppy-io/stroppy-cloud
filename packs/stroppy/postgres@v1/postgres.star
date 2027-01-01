@@ -107,11 +107,14 @@ def tuned(m, version, clients, disk = None, queries = 0, wal = None):
         "max_parallel_maintenance_workers": _least(4, _most(2, cpu // 2)),
     }
     if wal or disk:
-        # A disk of its own is the journal's to fill: half of it, the rest is
-        # what a standby that fell behind still needs.
-        room = int(m.disk(wal).gb) * 1024 // 2 if wal else _least(262144, int(m.disk(disk).gb) * 1024 // 10)
-        size = _most(2048, room)
-        out.update({"max_wal_size": "%dMB" % size, "min_wal_size": "%dMB" % (size // 4)})
+        # A disk of its own is the journal's to fill: half of it between
+        # checkpoints, and nearly all the rest for a standby that fell behind.
+        # Past that the standby is given up: without a limit its slot holds
+        # the journal until the disk is full, and then the primary stops.
+        whole = int((m.disk(wal) if wal else m.disk(disk)).gb) * 1024
+        size = _most(2048, whole // 2 if wal else _least(262144, whole // 10))
+        kept = _most(2048, whole * 45 // 100 if wal else whole // 4)
+        out.update({"max_wal_size": "%dMB" % size, "min_wal_size": "%dMB" % (size // 4), "max_slot_wal_keep_size": "%dMB" % kept})
     if wal:
         # The journal then holds the longest interval TPC-C allows; every
         # checkpoint makes it carry whole pages again.

@@ -25,6 +25,8 @@ def test_it_loads_waits_and_measures():
     t.eq("--no-steps" in first["args"], True)
     # Not by the clock: however far the load left them, both standbys hold it all.
     t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
+    # A standby whose journal is gone never comes level: the wait says so at once.
+    t.eq("wal_status = 'lost'" in str(wait), True)
     t.eq("--duration" in second["args"], True)
 
 def test_every_version_has_its_image():
@@ -54,5 +56,5 @@ def test_the_journal_lies_on_a_disk_of_its_own():
     st = t.stand(tpcc_orioledb_patroni, inputs = {}, machines = {"db": {"vcpu": 52, "ram_gb": 416, "disks": {"data": 4092, "wal": 1302}}})
     files = st.orioledb.files(st.orioledb.first().machine)
     conf = files["/etc/stroppy/postgresql.conf"]
-    t.eq([line in conf for line in ["max_wal_size = 666624MB", "checkpoint_timeout = 1800"]], [True, True])
+    t.eq([line in conf for line in ["max_wal_size = 666624MB", "max_slot_wal_keep_size = 599961MB", "checkpoint_timeout = 1800"]], [True] * 3)
     t.eq("- waldir: /var/lib/postgresql/wal/pg_wal" in files["/etc/stroppy/patroni.yml"], True)

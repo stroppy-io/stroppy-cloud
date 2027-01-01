@@ -26,7 +26,7 @@ def stand(i, env):
     near   = haproxy(on = runner, target = proxy, port = PROXY, key = "balancer")
 
     return assemble([db, entry, runner], [server, proxy, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
-                    extra = database_host(db))
+                    extra = database_host(db, journal = "/log"))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
@@ -40,7 +40,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_mariadb_galera_proxysql = test(
-    "stroppy/tpcb-mariadb-galera-proxysql", "1.0.11",
+    "stroppy/tpcb-mariadb-galera-proxysql", "1.0.12",
     inputs = [mariadb_fields.version, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

@@ -26,7 +26,7 @@ def stand(i, env):
     near   = haproxy(on = runner, target = proxy, port = PROXY, key = "balancer")
 
     return assemble([db, entry, runner], [server, proxy, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
-                    extra = database_host(db))
+                    extra = database_host(db, journal = "/log"))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
@@ -40,7 +40,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mysql_group_proxysql = test(
-    "stroppy/banking-mysql-group-proxysql", "1.0.12",
+    "stroppy/banking-mysql-group-proxysql", "1.0.13",
     inputs = [mysql_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

@@ -22,7 +22,7 @@ def test_the_journal_lies_on_a_disk_of_its_own():
     st = t.stand(tpcc_patroni_pgbouncer, machines = {"db": {"vcpu": 52, "ram_gb": 416, "disks": {"data": 4092, "wal": 1302}}})
     files = st.postgres.files(st.postgres.first().machine)
     conf, manager = files["/etc/stroppy/postgresql.conf"], files["/etc/stroppy/patroni.yml"]
-    t.eq([line in conf for line in ["max_wal_size = 666624MB", "bgwriter_delay = 10ms", "bgwriter_lru_maxpages = 1000"]], [True] * 3)
+    t.eq([line in conf for line in ["max_wal_size = 666624MB", "max_slot_wal_keep_size = 599961MB", "bgwriter_delay = 10ms", "bgwriter_lru_maxpages = 1000"]], [True] * 4)
     t.eq("- waldir: /var/lib/postgresql/wal/pg_wal" in manager, True)
 
 REPORT = json.encode({"errors": {"terminal_errors": 0}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {"tpm_c": 12397}}]})
@@ -34,6 +34,8 @@ def test_it_loads_waits_and_measures():
     t.eq("--no-steps" in first["args"], True)
     # Not by the clock: however far the load left them, both standbys hold it all.
     t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
+    # A standby whose journal is gone never comes level: the wait says so at once.
+    t.eq("wal_status = 'lost'" in str(wait), True)
     t.eq("--duration" in second["args"], True)
     # The rows go past the pooler, the transactions through it.
     t.eq([":5000/" in str(first), "127.0.0.1:6432/" in str(second)], [True, True])

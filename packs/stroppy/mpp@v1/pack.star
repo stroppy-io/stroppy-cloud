@@ -1,10 +1,10 @@
 pack(
     name = "stroppy/mpp",
-    version = "1.0.9",
+    version = "1.0.10",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/postgres@v1": "1.0.5",
-        "stroppy/std@v1": "1.0.0",
+        "stroppy/postgres@v1": "1.0.6",
+        "stroppy/std@v1": "1.0.1",
     },
 )

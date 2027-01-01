@@ -32,7 +32,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_mariadb_galera_maxscale = test(
-    "stroppy/tpch-mariadb-galera-maxscale", "1.0.12",
+    "stroppy/tpch-mariadb-galera-maxscale", "1.0.13",
     inputs = [mariadb_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

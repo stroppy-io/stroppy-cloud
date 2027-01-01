@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/postgres",
-    version = "1.0.5",
+    version = "1.0.6",
     abi = 1,
     locales = "locales",
     deps = {
-        "stroppy/std@v1": "1.0.0",
+        "stroppy/std@v1": "1.0.1",
     },
 )

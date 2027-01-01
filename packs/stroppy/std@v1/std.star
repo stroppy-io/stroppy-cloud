@@ -79,14 +79,35 @@ _PROFILE = {
     "net.ipv4.tcp_keepalive_time": 300, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
 }
 
-def database_host(on, huge_pages = None, sysctl = {}, thp = "never"):
+# The kernel reads 128 KB ahead. A standby that fell behind the load is sent
+# the journal from the disk, and a busy network disk answers in milliseconds:
+# that is 60-150 MB/s, less than the load writes, so it never catches up. At
+# 4 MB, the size the cloud asks for its full bandwidth, it does.
+_read_ahead_sectors = 8192
+_READ_AHEAD = """[Unit]
+Description=Read ahead of the journal disk
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -ec "findmnt -nvo SOURCE --target {mount} | xargs blockdev --getra > /run/stroppy-read-ahead"
+ExecStart=/bin/sh -ec "findmnt -nvo SOURCE --target {mount} | xargs blockdev --setra {sectors}"
+ExecStop=/bin/sh -ec "{{ cat /run/stroppy-read-ahead; findmnt -nvo SOURCE --target {mount} ; }} | xargs blockdev --setra"
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+def database_host(on, huge_pages = None, sysctl = {}, thp = "never", journal = None):
     """huge_pages: a function of the machine, how many 2 MB pages its
     server's shared memory takes (a product offers it). thp: transparent
-    huge pages, never or madvise."""
+    huge pages, never or madvise. journal: where the disk that holds only
+    the journal is mounted; it is then read ahead for the standbys."""
     def values(m):
         out = dict(_PROFILE, **sysctl)
         out["vm.nr_hugepages"] = huge_pages(m) if huge_pages else 0
         return out
 
-    return [host.sysctl(values, on = on), host.sysfs(_THP + "enabled", thp, on = on),
-            host.sysfs(_THP + "defrag", "defer+madvise" if thp == "madvise" else thp, on = on)]
+    ahead = [host.unit("stroppy-read-ahead.service", _READ_AHEAD.format(mount = journal, sectors = _read_ahead_sectors), on = on)] if journal else []
+    return ahead + [host.sysctl(values, on = on), host.sysfs(_THP + "enabled", thp, on = on),
+                    host.sysfs(_THP + "defrag", "defer+madvise" if thp == "madvise" else thp, on = on)]

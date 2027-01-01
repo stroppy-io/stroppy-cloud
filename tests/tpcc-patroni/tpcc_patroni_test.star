@@ -21,7 +21,7 @@ def test_the_settings_the_test_fixed_reach_the_server():
 def test_the_journal_fits_a_large_machine():
     st = t.stand(tpcc_patroni, inputs = {"version": "18", "warehouses": 10000}, machines = {"db": {"vcpu": 52, "ram_gb": 208, "disks": {"data": 4092, "wal": 1302}}})
     conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
-    t.eq([line in conf for line in ["wal_buffers = 256MB", "max_wal_size = 666624MB", "checkpoint_timeout = 1800", "io_workers = 13"]], [True, True, True, True])
+    t.eq([line in conf for line in ["wal_buffers = 256MB", "max_wal_size = 666624MB", "max_slot_wal_keep_size = 599961MB", "checkpoint_timeout = 1800", "io_workers = 13"]], [True] * 5)
 
 def test_the_journal_lies_on_a_disk_of_its_own():
     st = t.stand(tpcc_patroni, inputs = {}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 279, "wal": 93}}})
@@ -40,6 +40,8 @@ def test_it_loads_waits_and_measures():
     t.eq("--no-steps" in first["args"], True)
     # Not by the clock: however far the load left them, both standbys hold it all.
     t.eq(["pg_stat_replication" in str(wait), ") < 2 LOOP" in str(wait), ":5000/" in str(wait)], [True, True, True])
+    # A standby whose journal is gone never comes level: the wait says so at once.
+    t.eq("wal_status = 'lost'" in str(wait), True)
     t.eq("--duration" in second["args"], True)
 
 def test_every_major_has_its_image():
