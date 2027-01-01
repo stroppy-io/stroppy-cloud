@@ -13,6 +13,8 @@ def test_the_stand():
     t.eq([st.garage.count, st.trino.count, st.trino_worker.count, st.s3_engine.count], [6, 1, 3, 3])
     # Any one machine of the catalog may be lost.
     t.eq([st.catalog.count, st.postgres.count, st.etcd.count], [3, 3, 3])
+    # Garage refuses an upload with the checksum an AWS SDK adds by default.
+    t.eq(st.catalog.env(st.meta.first())["AWS_REQUEST_CHECKSUM_CALCULATION"], "WHEN_REQUIRED")
 
 def test_the_head_plans_and_the_workers_work():
     large = {"vcpu": 32, "ram_gb": 256}

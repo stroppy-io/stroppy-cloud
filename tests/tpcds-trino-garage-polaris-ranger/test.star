@@ -43,7 +43,7 @@ def stand(i, env):
     s3      = doors([meta, head, engine, runner], objects, port = S3, key = "s3", check = objects.healthy)
 
     rights  = ranger(on = meta.first(), db = db.at(meta), kind = "polaris", user = ROOT)
-    kept    = polaris(on = meta, db = db.at(meta), s3 = s3.at(meta), access = access, warehouse = WAREHOUSE, authz = rights)
+    kept    = polaris(on = meta, db = db.at(meta), s3 = s3.at(meta), access = objects.access, warehouse = WAREHOUSE, authz = rights)
     asked   = doors([head, runner], kept, port = WAREHOUSE.port, key = "catalog", check = kept.healthy, metrics_port = 8406)
     catalog = through(kept, asked.at(head))
     sql     = trino(head = head, on = engine, catalog = catalog, s3 = s3, access = access)
@@ -73,7 +73,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_trino_garage_polaris_ranger = test(
-    "stroppy/tpcds-trino-garage-polaris-ranger", "1.0.22",
+    "stroppy/tpcds-trino-garage-polaris-ranger", "1.0.23",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],

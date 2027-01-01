@@ -2,12 +2,18 @@
 load("@stand", "job", "service")
 load("@test", "pick")
 load("stroppy/std@v1", "product")
-load("stroppy/s3@v1", "PORT", "access", "bucket_jobs", "in_order")
+load("stroppy/s3@v1", "PORT", "bucket_jobs", "in_order", _shared = "access")
 
 VERSION = "2.6.0"
 _conf, _rpc, _admin = "/etc/garage.toml", 3901, 3903
 _rpc_secret = "5374726f707079206761726167652072706320736563726574206f6e6c792121"
 _admin_token = "stroppy-stand-admin"
+
+# An AWS SDK adds a signed checksum after the data by default, and Garage counts
+# that signature wrong: https://git.deuxfleurs.fr/Deuxfleurs/garage/issues/1549.
+# The data itself stays signed without it.
+access = struct(key = _shared.key, secret = _shared.secret, region = _shared.region,
+                env = dict(_shared.env, AWS_REQUEST_CHECKSUM_CALCULATION = "WHEN_REQUIRED"))
 
 def _config(ip, disks, gb, copies):
     return "\n".join([
