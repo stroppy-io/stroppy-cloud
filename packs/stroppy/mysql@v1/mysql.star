@@ -8,6 +8,9 @@ load("stroppy/std@v1", "product")
 
 PORT = 3306
 _group_port, _exporter_port = 33061, 9104
+# What a member of a group holds outside InnoDB: a gigabyte of messages, the
+# certification of a load's rows, and the server itself.
+_group_mb = 3072
 _galera_ports = [4567, 4568, 4444]
 _data, _log, _conf = "/var/lib/mysql", "/var/lib/mysql-log", "/etc/mysql/conf.d/zz-stroppy.cnf"
 _init, _start = "/docker-entrypoint-initdb.d/10-stroppy.sql", "/usr/local/bin/stroppy-start.sh"
@@ -88,12 +91,14 @@ def _analytic(m, maria, queries):
         out["temptable_max_ram"] = "%dM" % _within(ram // 32, 512, 8192)
     return out
 
-def _tuned(m, maria, clients, disk, iops, queries, log = None):
+def _tuned(m, maria, clients, disk, iops, queries, log = None, beside = 0):
     """What fits the machine: 70 % of the memory as the buffer pool, a redo
     log of a quarter of it within a tenth of the disk, room for the clients.
     log: a disk of the journals' own, which gives the redo log a tenth too, as
-    large as it is: the rest is the binary log of the load."""
-    pool, cpu = int(m.hardware.ram_gb * 1024) * 7 // 10, int(m.hardware.cpu)
+    large as it is: the rest is the binary log of the load. beside: memory in
+    MB the pool leaves free on any machine."""
+    ram, cpu = int(m.hardware.ram_gb * 1024), int(m.hardware.cpu)
+    pool = _within(_within(ram * 7 // 10, 0, ram - beside), 512, ram)
     iops = iops or _iops(m, disk)
     out = {"innodb_log_buffer_size": "64M", "innodb_io_capacity": iops // 2, "innodb_io_capacity_max": iops, "innodb_flush_neighbors": 0, "skip_name_resolve": "ON",
            "max_connections": _within(clients * 3 // 2 + 100, 300, 100000), "binlog_expire_logs_seconds": 86400, "sync_binlog": 1}
@@ -226,7 +231,7 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
         ips = addresses()
         number = ips.index(m.ip) + 1 if m.ip in ips else 1
         own = _common(m, maria, number)
-        own.update(_tuned(m, maria, clients, data, iops, queries, log))
+        own.update(_tuned(m, maria, clients, data, iops, queries, log, beside = _group_mb if replication == "group" else 0))
         own.update(_replicated(m, maria, replication, first, acks, ips, data))
         if not first and not clustered:
             own["read_only"] = "ON"

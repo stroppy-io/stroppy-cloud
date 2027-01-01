@@ -36,7 +36,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mysql_async_proxysql = test(
-    "stroppy/tpcc-mysql-async-proxysql", "1.0.11",
+    "stroppy/tpcc-mysql-async-proxysql", "1.0.12",
     inputs = [mysql_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,

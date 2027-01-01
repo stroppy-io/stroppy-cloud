@@ -33,7 +33,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mariadb_semisync = test(
-    "stroppy/tpcc-mariadb-semisync", "1.0.11",
+    "stroppy/tpcc-mariadb-semisync", "1.0.12",
     inputs = [mariadb_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, settle, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,

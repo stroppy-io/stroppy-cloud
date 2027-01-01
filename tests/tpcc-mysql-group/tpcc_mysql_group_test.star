@@ -18,3 +18,10 @@ def test_the_measurement_waits_for_the_replicas():
     t.run(tpcc_mysql_group, ctx)
     fill, wait, work = [str(call) for call in t.calls(ctx, "container")]
     t.eq(["WAIT_FOR_EXECUTED_GTID_SET('$held'" in one for one in [fill, wait, work]], [False, True, False])
+
+def test_the_group_has_memory_beside_the_pool():
+    def pool(ram):
+        st = t.stand(tpcc_mysql_group, inputs = {}, machines = {"db": {"vcpu": 2, "ram_gb": ram, "disks": {"data": 93}}})
+        text = "\n".join(list(st.mysql.files(st.db.first()).values()))
+        return text.split("innodb_buffer_pool_size = ")[1].split("\n")[0]
+    t.eq([pool(4), pool(32)], ["1024M", "22912M"])
