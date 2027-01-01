@@ -1,4 +1,4 @@
-# TPC-C on a CockroachDB cluster. Every node takes clients, HAProxy spreads them, each row is kept three times.
+# TPC-C on a CockroachDB cluster. Every node takes clients, two machines with HAProxy spread them, each row is kept three times.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -18,20 +18,23 @@ def stand(i, env):
     count  = int(i.nodes)
     # Three copies of every row, whatever the number of nodes.
     db     = role("db", count = count, disks = [disk("data", need = gigabytes(i.warehouses) * 1.5 * 3 / count + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     cluster = cockroach(on = db, version = i.version, data = "data")
-    entry   = haproxy(on = front, target = cluster, port = SQL, check = cluster.healthy)
+    ways    = haproxy(on = entry, target = cluster, port = SQL, check = cluster.healthy)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = ways, port = SQL, key = "balancer")
 
-    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "transactions")],
+    return assemble([db, entry, runner], [cluster, ways, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
                     extra = database_host(db, thp = kernel.thp))
 
 fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.haproxy.first().ip, SQL)
+    runner, address = st.runner.first(), url("127.0.0.1", SQL)
 
     load_data(ctx, runner, address, client, i.warehouses, fill, procedures = i.procedures, terminals = i.terminals)
     result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work, procedures = i.procedures, terminals = i.terminals,
@@ -41,7 +44,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_cockroach_cluster = test(
-    "stroppy/tpcc-cockroach-cluster", "1.0.10",
+    "stroppy/tpcc-cockroach-cluster", "1.0.11",
     inputs = [cockroach_fields.version, nodes, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,

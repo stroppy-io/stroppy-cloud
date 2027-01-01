@@ -67,10 +67,11 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
         hosts = "\n".join(["- host: %s\n  node_id: %d\n  host_config_id: 1\n  port: %d\n  location:\n    data_center: '%s'\n    rack: 'rack-%d'" % (
             p.ip, n + 1, _interconnect, centre(p.machine, n, nodes), n + 1) for n, p in enumerate(nodes)])
         domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _state + "/pdisk-1.data", "pdisk_category": "SSD"}]} for n in range(len(nodes))]
-        rings = [{"fail_domains": domains}]
+        # A group takes eight of the nodes, however many there are.
+        rings = [{"fail_domains": domains[:width]}]
         if erasure == "mirror-3-dc":
             named = [centre(p.machine, n, nodes) for n, p in enumerate(nodes)]
-            rings = [{"fail_domains": [d for n, d in enumerate(domains) if named[n] == dc]} for dc in sorted({one: True for one in named})]
+            rings = [{"fail_domains": [d for n, d in enumerate(domains) if named[n] == dc][:3]} for dc in sorted({one: True for one in named})]
         cpu, ram = int(m.hardware.cpu), int(m.hardware.ram_gb * 1024) // (1 + together)
         reserve = 3072 if ram > 32768 else (2048 if ram > 8192 else ram // 4)
         count = (cpu - (2 if cpu > 8 else 1)) if kind == "STORAGE" or cpu >= 8 else cpu

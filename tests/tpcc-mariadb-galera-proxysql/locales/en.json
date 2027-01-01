@@ -1,6 +1,6 @@
 {
   "title": "TPC-C on MariaDB with Galera behind ProxySQL",
-  "about": "Orders in warehouses. Three servers certify every transaction together, the load goes to one of them. ProxySQL stands in front and sends the load to the primary.",
+  "about": "Orders in warehouses. Three servers certify every transaction together, the load goes to one of them; the journals lie on disks of their own. Two machines with ProxySQL stand in front and send the load to the primary.",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "files.report": "stroppy report",

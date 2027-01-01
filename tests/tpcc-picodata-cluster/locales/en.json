@@ -1,6 +1,6 @@
 {
   "title": "TPC-C on a Picodata cluster",
-  "about": "Orders in warehouses. Three shards, each kept as many times as asked, behind HAProxy.",
+  "about": "Orders in warehouses. Three shards, each kept as many times as asked; with three copies a commit waits for two of them. Three small machines keep the cluster's state, two with HAProxy spread the clients.",
   "inputs.copies": "Copies of every row",
   "hints.copies": "Each copy adds three machines.",
   "steps.fill": "Load",

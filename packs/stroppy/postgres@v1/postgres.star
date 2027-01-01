@@ -120,6 +120,10 @@ def tuned(m, version, clients, disk = None, queries = 0, wal = None):
         out["io_workers"] = _most(3, cpu // 4)
     if queries:
         out.update(analytic(m, version, queries, shared))
+    else:
+        # At its own pace (100 pages in 0.2 s) sessions wrote the pages out
+        # themselves, and each waited for the disk.
+        out.update({"bgwriter_delay": "10ms", "bgwriter_lru_maxpages": 1000, "bgwriter_lru_multiplier": 4})
     return out
 
 def settings_of(m, version, clients, disk, given, queries = 0, wal = None):

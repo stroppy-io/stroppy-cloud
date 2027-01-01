@@ -61,7 +61,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_trino_seaweedfs_polaris = test(
-    "stroppy/tpch-trino-seaweedfs-polaris", "1.0.10",
+    "stroppy/tpch-trino-seaweedfs-polaris", "1.0.11",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],

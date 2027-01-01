@@ -1,7 +1,7 @@
 # MySQL: one server, a primary with replicas, or a cluster of equals (Group
 # Replication), over the machines of a role. The first machine is the
 # primary. servers_of raises MariaDB too: the two share nearly everything.
-load("@stand", "job", "link", "service")
+load("@stand", "host", "job", "link", "service")
 load("@test", "input", "pick")
 load("mysql_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v1", "product")
@@ -9,7 +9,7 @@ load("stroppy/std@v1", "product")
 PORT = 3306
 _group_port, _exporter_port = 33061, 9104
 _galera_ports = [4567, 4568, 4444]
-_data, _conf = "/var/lib/mysql", "/etc/mysql/conf.d/zz-stroppy.cnf"
+_data, _log, _conf = "/var/lib/mysql", "/var/lib/mysql-log", "/etc/mysql/conf.d/zz-stroppy.cnf"
 _init, _start = "/docker-entrypoint-initdb.d/10-stroppy.sql", "/usr/local/bin/stroppy-start.sh"
 VERSIONS = ["8.4", "8.0"]
 # The group's name is any UUID; the stand is private to its run.
@@ -85,15 +85,21 @@ def _analytic(m, maria, queries):
         out["temptable_max_ram"] = "%dM" % _within(ram // 32, 512, 8192)
     return out
 
-def _tuned(m, maria, clients, disk, iops, queries):
+def _tuned(m, maria, clients, disk, iops, queries, log = None):
     """What fits the machine: 70 % of the memory as the buffer pool, a redo
-    log of a quarter of it within a tenth of the disk, room for the clients."""
+    log of a quarter of it within a tenth of the disk, room for the clients.
+    log: a disk of the journals' own, which gives the redo log a tenth too, as
+    large as it is: the rest is the binary log of the load."""
     pool, cpu = int(m.hardware.ram_gb * 1024) * 7 // 10, int(m.hardware.cpu)
     iops = iops or _iops(m, disk)
     out = {"innodb_log_buffer_size": "64M", "innodb_io_capacity": iops // 2, "innodb_io_capacity_max": iops, "innodb_flush_neighbors": 0, "skip_name_resolve": "ON",
            "max_connections": _within(clients * 3 // 2 + 100, 300, 100000), "binlog_expire_logs_seconds": 86400, "sync_binlog": 1}
     redo = _within(pool // 4, 2048, 131072)
-    if disk != None:
+    if log != None:
+        redo = _within(int(m.disk(log).gb) * 1024 // 10, 128, 262144)
+        # The server writes both in turns at every commit: nothing else waits for that disk.
+        out.update({"innodb_log_group_home_dir": _log, "log_bin": _log + "/binlog", "relay_log": _log + "/relay"})
+    elif disk != None:
         redo = _within(redo, 128, int(m.disk(disk).gb) * 1024 // 10)
     if maria:
         out["innodb_log_file_size"] = "%dM" % redo
@@ -130,7 +136,10 @@ def _replicated(m, maria, replication, first, acks, peers, disk):
                 "loose-rpl_semi_sync_source_wait_for_replica_count": acks} if first else {
             "plugin_load_add": "semisync_replica.so", "loose-rpl_semi_sync_replica_enabled": "ON"}
     if replication == "group":
-        own = {"group_name": _group, "start_on_boot": "OFF", "bootstrap_group": "OFF", "single_primary_mode": "ON", "consistency": "BEFORE",
+        own = {"group_name": _group, "start_on_boot": "OFF", "bootstrap_group": "OFF", "single_primary_mode": "ON",
+               # The primary alone is asked: it needs no word of the others before a
+               # transaction, and one leader orders them all.
+               "consistency": "BEFORE_ON_PRIMARY_FAILOVER", "paxos_single_leader": "ON",
                "local_address": "%s:%d" % (m.ip, _group_port), "group_seeds": ",".join(["%s:%d" % (ip, _group_port) for ip in peers]),
                "communication_stack": "XCOM", "ssl_mode": "REQUIRED", "recovery_use_ssl": "ON", "ip_allowlist": ",".join(peers + _private), "exit_state_action": "READ_ONLY"}
         return dict({"loose-group_replication_" + name: own[name] for name in own}, plugin_load_add = "group_replication.so", sql_generate_invisible_primary_key = "ON")
@@ -199,7 +208,7 @@ def _exporter(key, on, server, maria, group):
         collect += ["perf_schema.replication_group_members", "perf_schema.replication_group_member_stats"]
     return exporter_of(key, on, server, "127.0.0.1:%d" % PORT, monitor.user, monitor.password, collectors = collect)
 
-def servers_of(on, key, image, maria, replication, settings, clients, data, databases, acks, iops, queries):
+def servers_of(on, key, image, maria, replication, settings, clients, data, databases, acks, iops, queries, log = None):
     """The first server and, on the other machines, those that follow it."""
     clustered = replication in ["group", "galera"]
     if clustered and on.count < 3:
@@ -214,7 +223,7 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
         ips = addresses()
         number = ips.index(m.ip) + 1 if m.ip in ips else 1
         own = _common(m, maria, number)
-        own.update(_tuned(m, maria, clients, data, iops, queries))
+        own.update(_tuned(m, maria, clients, data, iops, queries, log))
         own.update(_replicated(m, maria, replication, first, acks, ips, data))
         if not first and not clustered:
             own["read_only"] = "ON"
@@ -242,7 +251,7 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
                 env["MYSQL_INITDB_SKIP_TZINFO"] = "1"
         return service(
             name, on = where, image = image, ports = [PORT] + ({"group": [_group_port], "galera": _galera_ports}.get(replication, [])), env = env, after = after,
-            restart = "always", mounts = {_data: data + "/" + key} if data else {}, files = lambda m: files(m, first),
+            restart = "always", mounts = ({_data: data + "/" + key} if data else {}) | ({_log: log + "/" + key} if log else {}), files = lambda m: files(m, first),
             cmd = ["bash", _start] if clustered else [], ready = _ready(maria, replication, first, 1 if first else 2),
             # MariaDB reads and writes over io_uring, which Docker's profile refuses.
             ulimits = {"nofile": 1048576, "memlock": -1} if maria else {"nofile": 1048576}, security_opt = ["seccomp=unconfined"] if maria else [],
@@ -250,7 +259,9 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
 
     head = server(key, on.first(), True, [])
     servers = [struct(service = head, on = on.first())]
-    items = _exporter(key, on.first(), head, maria, replication == "group")
+    # The images give their user (999) the data directory only.
+    owned = [host.dir("/%s/stroppy/%s" % (log, key), mode = "0750", owner = "999:999", on = on)] if log else []
+    items = owned + _exporter(key, on.first(), head, maria, replication == "group")
     if on.count > 1:
         rest = server(key + "_replica", on.rest(), False, [head])
         servers.append(struct(service = rest, on = on.rest()))
@@ -267,15 +278,16 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
             items += [link(head, rest, protocol = "mysql", port = port, label = "replication"), link(rest, rest, protocol = "mysql", port = port, label = "replication")]
     return product(head, PORT, protocol = "mysql", items = items, on = on.first(), servers = servers, addresses = addresses, maria = maria, replication = replication)
 
-def mysql(on, key = "mysql", version = "8.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], acks = 1, iops = 0, queries = 0):
+def mysql(on, key = "mysql", version = "8.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], acks = 1, iops = 0, queries = 0, log = None):
     """on: a role; its first machine is the primary, the others follow it.
     replication: async, semi_sync (a commit waits for `acks` replicas) or
     group (Group Replication, three machines or more). iops: pages a second
     InnoDB may flush, what the disk takes without it. queries: analytic ones
     at once, for a load that is not transactions. settings: the test's own, over the
-    ones that fit the machine."""
+    ones that fit the machine. data, log: the disks its tables and its journals
+    (redo, binary and relay logs) lie on; without log they lie together."""
     if replication not in ["async", "semi_sync", "group"]:
         fail("MySQL replicates async, semi_sync or group, not " + replication)
     # 8.4 always finds the transactions a replica may apply side by side; 8.0 is told to.
     known = {"binlog_transaction_dependency_tracking": "WRITESET"} if version == "8.0" else {}
-    return servers_of(on, key, "mysql:" + version, False, replication, dict(known, **settings), clients, data, databases, acks, iops, queries)
+    return servers_of(on, key, "mysql:" + version, False, replication, dict(known, **settings), clients, data, databases, acks, iops, queries, log)

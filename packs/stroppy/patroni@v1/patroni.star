@@ -49,7 +49,8 @@ def _patroni_text(m, engine, dcs, sync, members, settings, wal):
         out += [
             "bootstrap:", "  post_init: sh " + _init, "  initdb:", "  - data-checksums", "  - locale: " + engine.locale, "  - encoding: UTF8"] + waldir + [
             "  dcs:", "    ttl: 30", "    loop_wait: 10", "    retry_timeout: 10", "    maximum_lag_on_failover: 1048576",
-            "    synchronous_mode: %s" % ("on" if sync else "off"), "    synchronous_node_count: %d" % (sync or 1),
+            # Whichever standbys answer first, as the majority of other engines.
+            "    synchronous_mode: %s" % ("quorum" if sync else "off"), "    synchronous_node_count: %d" % (sync or 1),
             "    postgresql:", "      use_pg_rewind: %s" % ("true" if engine.rewind else "false"), "      use_slots: true", "      parameters:",
         ]
         # What every member must hold alike comes from the cluster.
@@ -67,13 +68,13 @@ def _patroni_text(m, engine, dcs, sync, members, settings, wal):
     ]
     return "\n".join(out)
 
-def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, wal = None, sync = 0, queries = 0, engine = None):
+def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, wal = None, sync = 0, queries = 0, engine = None, databases = []):
     """PostgreSQL on every machine of the role `on`; Patroni elects the
     primary among them through `etcd`. data, wal: the disks its files and its
     journal lie on; without wal the journal lies among the files. sync:
     standbys a commit waits for. queries: analytic ones at once, for a load that is not transactions.
     engine: a fork's server (orioledb's engine(...)), which has its own version,
-    settings, clients and queries."""
+    settings, clients and queries. databases: created beside the default one."""
     engine = engine or _postgres(version, clients, data, wal, settings, queries)
     if sync >= on.count:
         fail("a commit cannot wait for %d standbys of %d machines" % (sync, on.count))
@@ -82,7 +83,7 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
         own = engine.settings(m)
         members = [p.machine.name for p in server.on(on).instances()]
         return {CONF: text_of(own), HBA: hba_text, _patroni: _patroni_text(m, engine, etcd, sync, members, own, wal),
-                _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 <<'SQL'\nCREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n%sSQL\n" % engine.init} | ({_start: _start_text} if wal else {})
+                _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 <<'SQL'\nCREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n%sSQL\n" % (engine.init + "".join(["CREATE DATABASE %s;\n" % name for name in databases]))} | ({_start: _start_text} if wal else {})
 
     server = service(
         key, on = on, image = engine.image,

@@ -9,9 +9,9 @@ DIALECT = "mariadb"
 fields = struct(version = input.choice("version", VERSIONS, default = "11.4", facet = "system"))
 client, url, metrics, lag_metrics, galera_metrics = mysql_client, mysql_url, mysql_metrics, mysql_lag, mysql_galera
 
-def mariadb(on, key = "mariadb", version = "11.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], iops = 0, queries = 0):
+def mariadb(on, key = "mariadb", version = "11.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], iops = 0, queries = 0, log = None):
     """As mysql(...); replication: async, semi_sync (a commit waits for one
     replica) or galera (three machines or more)."""
     if replication not in ["async", "semi_sync", "galera"]:
         fail("MariaDB replicates async, semi_sync or galera, not " + replication)
-    return servers_of(on, key, "mariadb:" + version, True, replication, settings, clients, data, databases, 1, iops, queries)
+    return servers_of(on, key, "mariadb:" + version, True, replication, settings, clients, data, databases, 1, iops, queries, log)

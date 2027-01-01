@@ -1,6 +1,6 @@
 {
   "title": "TPC-C on MySQL with Group Replication behind ProxySQL",
-  "about": "Orders in warehouses. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.",
+  "about": "Orders in warehouses. Three servers agree on every transaction, one of them takes writes; the journals lie on disks of their own. Two machines with ProxySQL stand in front and send the load to the primary.",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "files.report": "stroppy report",
