@@ -21,11 +21,14 @@ func (e *e2e) yandexProfile(tok, slug string) string {
 	}
 	e.want(e.req(http.MethodPost, "/api/v1/t/"+slug+"/providers", body, tok), http.StatusCreated, &created)
 	var got struct {
-		Status string `json:"status"`
+		Status           string     `json:"status"`
+		QuotasObservedAt *time.Time `json:"quotas_observed_at"`
 	}
+	// The quotas are read once more after the profile turns ready. A refresh
+	// that comes meanwhile joins that read and answers what it saw.
 	eventually(e.t, 10*time.Second, func() bool {
 		e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/providers/"+created.ID, nil, tok), http.StatusOK, &got)
-		return got.Status == "ready"
+		return got.Status == "ready" && got.QuotasObservedAt != nil
 	})
 	return created.ID
 }
