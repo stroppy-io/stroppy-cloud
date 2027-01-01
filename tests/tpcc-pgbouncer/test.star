@@ -38,7 +38,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_pgbouncer = test(
-    "stroppy/tpcc-pgbouncer", "1.0.12",
+    "stroppy/tpcc-pgbouncer", "1.0.13",
     inputs = [postgres_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "PgBouncer": PGBOUNCER},

@@ -51,7 +51,7 @@ metrics = [
          'label_replace(sum(rate(pg_stat_database_blk_read_time[1m])) / 1000, "blocks", "read", "", "")',
          'label_replace(sum(rate(pg_stat_database_blk_write_time[1m])) / 1000, "blocks", "write", "", "")'])),
     pick("pg_temp", expr = "sum(rate(pg_stat_database_temp_bytes[1m]))"),
-    pick("pg_oldest", expr = "max(pg_long_running_transactions_oldest_timestamp_seconds)"),
+    pick("pg_oldest", expr = "max(pg_stat_activity_max_tx_duration)"),
 ]
 
 # -- The configuration --
@@ -158,8 +158,10 @@ def pages_of(version, clients, disk, given):
     return of
 
 # -- Its metrics --
+# Without long_running_transactions: it fails on every scrape while nothing
+# runs, and pg_stat_activity has the age of the oldest one.
 _collectors = ["--collector." + name for name in [
-    "database_wraparound", "long_running_transactions", "postmaster", "process_idle", "stat_activity_autovacuum", "stat_checkpointer",
+    "database_wraparound", "postmaster", "process_idle", "stat_activity_autovacuum", "stat_checkpointer",
     "stat_statements", "stat_statements.include_query", "stat_wal_receiver", "statio_user_indexes",
 ]] + ["--collector.stat_statements.query_length=200"]
 _queries = _dir + "queries.yaml"

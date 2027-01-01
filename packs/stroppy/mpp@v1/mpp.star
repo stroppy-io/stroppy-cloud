@@ -179,7 +179,7 @@ def mpp(coordinator, segments, engine, version, standby = None, key = "mpp", dat
     )
     # The 9.4 forks lack several views.
     collectors = ["--no-collector.stat_user_tables", "--collector.postmaster", "--collector.stat_activity_autovacuum", "--collector.statio_user_indexes",
-                  "--collector.long_running_transactions", "--collector.process_idle"] + (
+                  "--collector.process_idle"] + (
         ["--no-collector.wal", "--no-collector.replication", "--no-collector.replication_slot", "--no-collector.stat_progress_vacuum"] if chosen.legacy else
         ["--collector.database_wraparound"])
     watched = lambda port: "postgresql://%s:%s@127.0.0.1:%d/stroppy?sslmode=disable" % (watcher.user, watcher.password, port)
