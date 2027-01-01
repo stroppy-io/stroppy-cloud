@@ -1,6 +1,6 @@
 {
   "title": "TPC-H on MySQL with Group Replication behind ProxySQL",
-  "about": "Twenty-two analytic queries. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.",
+  "about": "Twenty-two analytic queries. Three servers agree on every transaction, one of them takes writes. Two machines with ProxySQL stand in front and send the load to the primary.",
   "steps.bench": "Load and benchmark",
   "files.report": "stroppy report",
   "sections.results": "Results",

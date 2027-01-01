@@ -8,10 +8,10 @@ REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.benchm
 
 def test_the_stand():
     st = t.stand(tpcds_mysql_group_proxysql, inputs = {})
-    t.eq([st.mysql.count, st.mysql_replica.count, st.proxysql.count], [1, 2, 1])
+    t.eq([st.mysql.count, st.mysql_replica.count, st.proxysql.count, st.balancer.count], [1, 2, 2, 1])
 
 def test_the_load_goes_to_the_proxy():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(tpcds_mysql_group_proxysql, ctx)
     call = t.calls(ctx, "container")[-1]
-    t.eq(["--benchmark=true" in call["args"], ":6033)" in str(call)], [True, True])
+    t.eq(["--benchmark=true" in call["args"], "127.0.0.1:6033)" in str(call)], [True, True])

@@ -1,6 +1,6 @@
 {
   "title": "TPC-B on a CockroachDB cluster",
-  "about": "The bank teller transaction. Every node takes clients, HAProxy spreads them, each row is kept three times.",
+  "about": "The bank teller transaction. Every node takes clients, two machines with HAProxy spread them, each row is kept three times.",
   "inputs.nodes": "Nodes",
   "hints.nodes": "A cluster needs an odd number to keep a majority.",
   "steps.work": "Load and measurement",

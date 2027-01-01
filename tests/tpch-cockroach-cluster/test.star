@@ -1,4 +1,4 @@
-# TPC-H on a CockroachDB cluster. Every node takes clients, HAProxy spreads them, each row is kept three times.
+# TPC-H on a CockroachDB cluster. Every node takes clients, two machines with HAProxy spread them, each row is kept three times.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -17,20 +17,23 @@ def stand(i, env):
     count  = int(i.nodes)
     # Three copies of every row, whatever the number of nodes.
     db     = role("db", count = count, disks = [disk("data", need = i.scale_factor * 2 * 1.5 * 3 / count + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     cluster = cockroach(on = db, version = i.version, data = "data")
-    entry   = haproxy(on = front, target = cluster, port = SQL, check = cluster.healthy)
+    ways    = haproxy(on = entry, target = cluster, port = SQL, check = cluster.healthy)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = ways, port = SQL, key = "balancer")
 
-    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "queries")],
+    return assemble([db, entry, runner], [cluster, ways, near], generator = runner, talks = [to(near, label = "queries", local = True)],
                     extra = database_host(db, thp = kernel.thp))
 
 bench = step("bench", progress = progress_of("bench"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.haproxy.first().ip, SQL)
+    runner, address = st.runner.first(), url("127.0.0.1", SQL)
 
     result = tpch(ctx, runner, address, client, i.scale_factor, i.mode, i.query_timeout, bench)
 
@@ -38,7 +41,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_cockroach_cluster = test(
-    "stroppy/tpch-cockroach-cluster", "1.0.13",
+    "stroppy/tpch-cockroach-cluster", "1.0.14",
     inputs = [cockroach_fields.version, nodes, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],

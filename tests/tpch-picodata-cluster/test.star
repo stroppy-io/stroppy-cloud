@@ -1,4 +1,4 @@
-# TPC-H on a Picodata cluster. Three shards, each kept as many times as asked, behind HAProxy.
+# TPC-H on a Picodata cluster. Three shards, each kept as many times as asked; with three copies a commit waits for two of them. Three small machines keep the cluster's state, two with HAProxy spread the clients.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -15,20 +15,26 @@ copies = input.int("copies", min = 1, max = 3, default = 1, facet = "option")
 
 def stand(i, env):
     db     = role("db", count = 3 * i.copies, disks = [disk("data", need = i.scale_factor * 2 * 2 / 3 + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    # They keep the cluster's own state: a loaded data node would be late with it.
+    voters = role("voters", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
-    cluster = picodata(on = db, version = i.version, copies = i.copies, data = "data", clients = 40, instances = instances_for(env.machine("db")))
-    entry   = haproxy(on = front, target = cluster, port = SQL)
+    cluster = picodata(on = db, version = i.version, copies = i.copies, data = "data", clients = 40, instances = instances_for(env.machine("db")),
+                       voters = voters)
+    ways    = haproxy(on = entry, target = cluster, port = SQL)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = ways, port = SQL, key = "balancer")
 
-    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "queries")],
+    return assemble([db, voters, entry, runner], [cluster, ways, near], generator = runner, talks = [to(near, label = "queries", local = True)],
                     extra = database_host(db))
 
 bench = step("bench", progress = progress_of("bench"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.haproxy.first().ip, SQL)
+    runner, address = st.runner.first(), url("127.0.0.1", SQL)
 
     result = tpch(ctx, runner, address, client, i.scale_factor, "pass", i.query_timeout, bench)
 
@@ -36,7 +42,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_picodata_cluster = test(
-    "stroppy/tpch-picodata-cluster", "1.0.10",
+    "stroppy/tpch-picodata-cluster", "1.0.11",
     inputs = [picodata_fields.version, copies, tpch_fields.scale_factor, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [pass_seconds, queries_per_hour], score = pass_seconds,

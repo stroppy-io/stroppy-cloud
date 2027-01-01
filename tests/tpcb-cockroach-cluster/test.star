@@ -1,4 +1,4 @@
-# TPC-B on a CockroachDB cluster. Every node takes clients, HAProxy spreads them, each row is kept three times.
+# TPC-B on a CockroachDB cluster. Every node takes clients, two machines with HAProxy spread them, each row is kept three times.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -17,20 +17,23 @@ def stand(i, env):
     count  = int(i.nodes)
     # Three copies of every row, whatever the number of nodes.
     db     = role("db", count = count, disks = [disk("data", need = gigabytes(i.branches) * 1.5 * 3 / count + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     cluster = cockroach(on = db, version = i.version, data = "data")
-    entry   = haproxy(on = front, target = cluster, port = SQL, check = cluster.healthy)
+    ways    = haproxy(on = entry, target = cluster, port = SQL, check = cluster.healthy)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = ways, port = SQL, key = "balancer")
 
-    return assemble([db, front, runner], [cluster, entry], generator = runner, talks = [to(entry, label = "transactions")],
+    return assemble([db, entry, runner], [cluster, ways, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
                     extra = database_host(db, thp = kernel.thp))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.haproxy.first().ip, SQL)
+    runner, address = st.runner.first(), url("127.0.0.1", SQL)
 
     result = tpcb(ctx, runner, address, client, i.branches, i.vus, i.duration, work, procedures = i.procedures)
 
@@ -38,7 +41,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcb_cockroach_cluster = test(
-    "stroppy/tpcb-cockroach-cluster", "1.0.11",
+    "stroppy/tpcb-cockroach-cluster", "1.0.12",
     inputs = [cockroach_fields.version, nodes, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

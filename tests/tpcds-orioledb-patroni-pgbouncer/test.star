@@ -1,4 +1,4 @@
-# TPC-DS on OrioleDB with Patroni behind PgBouncer. Three servers under Patroni and a pooler in front of them.
+# TPC-DS on OrioleDB with Patroni behind PgBouncer. Three servers under Patroni. Two entry machines hold HAProxy, which finds the primary, and PgBouncer, which lends its few connections to many clients.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -20,8 +20,7 @@ sync = input.int("sync", min = 0, max = 2, default = 1, facet = "option")
 def stand(i, env):
     db     = role("db", count = 3, disks = [disk("data", need = i.scale_factor * 2 * DISK_FACTOR + 10, cls = "ssd", mount = "/data")])
     quorum = role("quorum", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
-    front  = role("front")
-    pooler = role("pooler")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     # Every stream and every loader keeps a connection: the queries do not queue in the pooler.
@@ -29,17 +28,20 @@ def stand(i, env):
     dcs     = etcd(on = quorum, data = "data")
     server  = orioledb_engine(i.version, clients = lent + 20, data = "data", queries = i.streams if i.whole else 1)
     cluster = patroni(on = db, etcd = dcs, key = "orioledb", engine = server, sync = i.sync, data = "data")
-    writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
-    pool    = pgbouncer(on = pooler, target = writes, clients = lent, pool = lent)
+    writes  = haproxy(on = entry, target = cluster, port = WRITES, check = cluster.primary)
+    pool    = pgbouncer(on = entry, target = writes, clients = lent, pool = lent)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = pool, port = POOL, key = "balancer")
 
-    return assemble([db, quorum, front, pooler, runner], [dcs, cluster, writes, pool], generator = runner, talks = [to(pool, label = "queries")],
+    return assemble([db, quorum, entry, runner], [dcs, cluster, writes, pool, near], generator = runner, talks = [to(near, label = "queries", local = True)],
                     extra = database_host(db, huge_pages = cluster.huge_pages))
 
 bench = step("bench", progress = progress_of("bench"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.pgbouncer.first().ip, POOL)
+    runner, address = st.runner.first(), url("127.0.0.1", POOL)
 
     if i.whole:
         result = benchmark(ctx, runner, address, client, i.scale_factor, i.streams, i.query_timeout, bench)
@@ -50,7 +52,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcds_orioledb_patroni_pgbouncer = test(
-    "stroppy/tpcds-orioledb-patroni-pgbouncer", "1.0.15",
+    "stroppy/tpcds-orioledb-patroni-pgbouncer", "1.0.16",
     inputs = [orioledb_fields.version, sync, tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = [qphds, power_seconds, pass_seconds],

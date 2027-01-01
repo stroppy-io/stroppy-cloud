@@ -1,7 +1,8 @@
-# TPC-H on MySQL with Group Replication behind ProxySQL. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.
+# TPC-H on MySQL with Group Replication behind ProxySQL. Three servers agree on every transaction, one of them takes writes. Two machines with ProxySQL stand in front and send the load to the primary.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
 load("stroppy/mysql@v1", "client", "group_metrics", "mysql", "url", mysql_fields = "fields", mysql_metrics = "metrics")
 load("stroppy/proxysql@v1", "proxysql", PROXY = "PORT", PROXYSQL = "VERSION", proxysql_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
@@ -11,20 +12,23 @@ load("stroppy/tpch@v1", "at_once", "pass_seconds", "power_seconds", "qphh", "thr
 
 def stand(i, env):
     db     = role("db", count = 3, disks = [disk("data", need = i.scale_factor * 2 * 2 + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     server = mysql(on = db, version = i.version, replication = "group", data = "data", clients = 40, queries = at_once(i.scale_factor, i.mode))
-    proxy  = proxysql(on = front, target = server, clients = 40)
+    proxy  = proxysql(on = entry, target = server, clients = 40)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near   = haproxy(on = runner, target = proxy, port = PROXY, key = "balancer")
 
-    return assemble([db, front, runner], [server, proxy], generator = runner, talks = [to(proxy, label = "queries")],
+    return assemble([db, entry, runner], [server, proxy, near], generator = runner, talks = [to(near, label = "queries", local = True)],
                     extra = database_host(db))
 
 bench = step("bench", progress = progress_of("bench"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.front.first().ip, PROXY)
+    runner, address = st.runner.first(), url("127.0.0.1", PROXY)
 
     result = tpch(ctx, runner, address, client, i.scale_factor, i.mode, i.query_timeout, bench)
 
@@ -32,7 +36,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpch_mysql_group_proxysql = test(
-    "stroppy/tpch-mysql-group-proxysql", "1.0.11",
+    "stroppy/tpch-mysql-group-proxysql", "1.0.12",
     inputs = [mysql_fields.version, tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [bench],
@@ -40,7 +44,7 @@ tpch_mysql_group_proxysql = test(
     system = lambda i: {"MySQL": i.version, "ProxySQL": PROXYSQL},
     ranks = [rank("best", qphh, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()]),
              rank("pass", pass_seconds, aggregate = "best", compare_by = [tpch_fields.scale_factor, tpch_fields.mode], partition = [hw_class()])],
-    metrics = query_metrics + mysql_metrics + group_metrics + proxysql_metrics,
+    metrics = query_metrics + mysql_metrics + group_metrics + proxysql_metrics + haproxy_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(qphh.value()), stat(power_seconds.value()), stat(throughput_seconds.value()), stat(pass_seconds.value())), chart(queries_per_hour.series()))),
 )

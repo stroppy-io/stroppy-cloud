@@ -1,6 +1,6 @@
 {
   "title": "TPC-C on YDB with erasure coding block-4-2",
-  "about": "Orders in warehouses. Eight storage machines, any two may be lost.",
+  "about": "Orders in warehouses. Any two of the machines that keep the data may be lost.",
   "inputs.storage": "Machines that keep the data",
   "hints.storage": "Any two may be lost. Ten leave room to rebuild a lost one.",
   "inputs.compute": "Machines that run queries",

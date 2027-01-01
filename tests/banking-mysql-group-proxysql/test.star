@@ -1,8 +1,9 @@
-# Banking on MySQL with Group Replication behind ProxySQL. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.
+# Banking on MySQL with Group Replication behind ProxySQL. Three servers agree on every transaction, one of them takes writes; the journals lie on disks of their own. Two machines with ProxySQL stand in front and send the load to the primary.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/banking@v1", "banking", banking_fields = "fields")
+load("stroppy/haproxy@v1", "haproxy", haproxy_metrics = "metrics")
 load("stroppy/mysql@v1", "client", "group_metrics", "mysql", "url", mysql_fields = "fields", mysql_metrics = "metrics")
 load("stroppy/proxysql@v1", "proxysql", PROXY = "PORT", PROXYSQL = "VERSION", proxysql_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
@@ -10,21 +11,28 @@ load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "tr
      stroppy_fields = "fields")
 
 def stand(i, env):
-    db     = role("db", count = 3, disks = [disk("data", need = i.accounts * 0.0000001 * 2 + 20, cls = "ssd", mount = "/data")])
-    front  = role("front")
+    # Every commit waits for the journals: on the disk of the tables they would
+    # wait for their reads and writes too. The load alone fills the binary log
+    # with every row.
+    db     = role("db", count = 3, disks = [disk("data", need = i.accounts * 0.0000001 * 2 + 20, cls = "ssd", mount = "/data"),
+                                            disk("log", need = i.accounts * 0.0000001 * 2 + 20, cls = "ssd", mount = "/log")])
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
-    server = mysql(on = db, version = i.version, replication = "group", data = "data", clients = i.vus)
-    proxy  = proxysql(on = front, target = server, clients = i.vus)
+    server = mysql(on = db, version = i.version, replication = "group", data = "data", log = "log", clients = i.vus)
+    proxy  = proxysql(on = entry, target = server, clients = i.vus)
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near   = haproxy(on = runner, target = proxy, port = PROXY, key = "balancer")
 
-    return assemble([db, front, runner], [server, proxy], generator = runner, talks = [to(proxy, label = "transactions")],
+    return assemble([db, entry, runner], [server, proxy, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
                     extra = database_host(db))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.front.first().ip, PROXY)
+    runner, address = st.runner.first(), url("127.0.0.1", PROXY)
 
     result = banking(ctx, runner, address, client, i.accounts, i.vus, i.duration, work)
 
@@ -32,13 +40,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_mysql_group_proxysql = test(
-    "stroppy/banking-mysql-group-proxysql", "1.0.9",
+    "stroppy/banking-mysql-group-proxysql", "1.0.10",
     inputs = [mysql_fields.version, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,
     system = lambda i: {"MySQL": i.version, "ProxySQL": PROXYSQL},
     ranks = [rank("best", tps, aggregate = "best", compare_by = [banking_fields.accounts], partition = [hw_class()])],
-    metrics = transaction_metrics + mysql_metrics + group_metrics + proxysql_metrics,
+    metrics = transaction_metrics + mysql_metrics + group_metrics + proxysql_metrics + haproxy_metrics,
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(tps.series()), chart(latency.series()))),
 )

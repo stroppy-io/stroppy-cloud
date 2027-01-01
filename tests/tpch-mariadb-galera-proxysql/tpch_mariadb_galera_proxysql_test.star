@@ -6,10 +6,10 @@ REPORT = json.encode({"workload_reports": [{"kind": "tpch.benchmark", "status": 
 
 def test_the_stand():
     st = t.stand(tpch_mariadb_galera_proxysql, inputs = {})
-    t.eq([st.mariadb.count, st.mariadb_replica.count, st.proxysql.count], [1, 2, 1])
+    t.eq([st.mariadb.count, st.mariadb_replica.count, st.proxysql.count, st.balancer.count], [1, 2, 2, 1])
 
 def test_the_load_goes_to_the_proxy():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 10})
     t.run(tpch_mariadb_galera_proxysql, ctx)
     call = t.calls(ctx, "container")[-1]
-    t.eq([call["args"][call["args"].index("--streams") + 1] == "3", ":6033)" in str(call)], [True, True])
+    t.eq([call["args"][call["args"].index("--streams") + 1] == "3", "127.0.0.1:6033)" in str(call)], [True, True])

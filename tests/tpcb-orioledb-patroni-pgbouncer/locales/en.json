@@ -1,6 +1,6 @@
 {
   "title": "TPC-B on OrioleDB with Patroni behind PgBouncer",
-  "about": "The bank teller transaction. Three servers under Patroni and a pooler in front of them.",
+  "about": "The bank teller transaction. Three servers under Patroni with their journals on disks of their own. Two entry machines hold HAProxy, which finds the primary, and PgBouncer, which lends its few connections to many clients.",
   "inputs.sync": "Synchronous standbys",
   "hints.sync": "How many standbys a commit waits for.",
   "steps.work": "Load and measurement",

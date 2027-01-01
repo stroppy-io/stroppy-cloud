@@ -57,6 +57,14 @@ vCPU и 30 МБ/с диска на vCPU. У 52 vCPU это 1,5 ГБ/с — бо�
 Состояние кластера хранят отдельные машины без данных (`voters`), иначе
 нагрузка мешает им вовремя отвечать.
 
+## Другие нагрузки на те же базы
+
+Тесты `tpcb-`, `banking-`, `tpch-` и `tpcds-` с теми же окончаниями имён
+(`patroni-pgbouncer`, `orioledb-patroni-pgbouncer`, `mysql-group-proxysql`,
+`mariadb-galera-proxysql`, `cockroach-cluster`, `ydb-block`,
+`picodata-cluster`) стоят на тех же ролях. Отличие одно: в TPC-H и TPC-DS нет
+отдельного диска журнала — запросы только читают.
+
 ## Lakehouse
 
 Один стенд на все тесты `tpch-<движок>-<хранилище>-<каталог>` и `tpcds-…`:

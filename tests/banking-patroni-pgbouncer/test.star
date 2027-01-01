@@ -1,4 +1,4 @@
-# Banking on PostgreSQL with Patroni behind PgBouncer. Three servers under Patroni and a pooler in front of them.
+# Banking on PostgreSQL with Patroni behind PgBouncer. Three servers under Patroni with their journals on disks of their own. Two entry machines hold HAProxy, which finds the primary, and PgBouncer, which lends its few connections to many clients.
 load("@stand", "disk", "role")
 load("@test", "file", "hw_class", "input", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
@@ -6,7 +6,7 @@ load("stroppy/banking@v1", "banking", banking_fields = "fields")
 load("stroppy/etcd@v1", "etcd", etcd_metrics = "metrics")
 load("stroppy/haproxy@v1", "haproxy", HAPROXY = "VERSION", haproxy_metrics = "metrics")
 load("stroppy/patroni@v1", "client", "patroni", "url", PATRONI = "VERSION", patroni_metrics = "metrics", postgres_fields = "fields")
-load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", PGBOUNCER = "VERSION", POOL = "PORT", pgbouncer_metrics = "metrics")
+load("stroppy/pgbouncer@v1", "pgbouncer", "pool_for", "processes_for", PGBOUNCER = "VERSION", POOL = "PORT", pgbouncer_metrics = "metrics")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
      stroppy_fields = "fields")
@@ -17,26 +17,31 @@ WRITES = 5000
 sync = input.int("sync", min = 0, max = 2, default = 1, facet = "option")
 
 def stand(i, env):
-    db     = role("db", count = 3, disks = [disk("data", need = i.accounts * 0.0000001 * 3 + 10, cls = "ssd", mount = "/data")])
+    # Every commit waits for the journal: on the disk of the tables it would
+    # wait for their reads and checkpoints too.
+    db     = role("db", count = 3, disks = [disk("data", need = i.accounts * 0.0000001 * 3 + 10, cls = "ssd", mount = "/data"),
+                                            disk("wal", need = i.accounts * 0.0000001 * 0.3 + 20, cls = "ssd", mount = "/wal")])
     quorum = role("quorum", count = 3, disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
-    front  = role("front")
-    pooler = role("pooler")
+    entry  = role("entry", count = 2)
     runner = role("runner", generator = True)
 
     lent    = pool_for(env.machine("db").vcpu)
     dcs     = etcd(on = quorum, data = "data")
-    cluster = patroni(on = db, etcd = dcs, version = i.version, sync = i.sync, data = "data", clients = lent + 20)
-    writes  = haproxy(on = front, target = cluster, port = WRITES, check = cluster.primary)
-    pool    = pgbouncer(on = pooler, target = writes, clients = i.vus, pool = lent)
+    cluster = patroni(on = db, etcd = dcs, version = i.version, sync = i.sync, data = "data", wal = "wal", clients = lent + 20)
+    writes  = haproxy(on = entry, target = cluster, port = WRITES, check = cluster.primary)
+    pool    = pgbouncer(on = entry, target = writes, clients = i.vus, pool = lent, processes = processes_for(env.machine("entry").vcpu))
+    # What a load balancer of the network is to an application: one address
+    # over both entry machines.
+    near    = haproxy(on = runner, target = pool, port = POOL, key = "balancer")
 
-    return assemble([db, quorum, front, pooler, runner], [dcs, cluster, writes, pool], generator = runner, talks = [to(pool, label = "transactions")],
+    return assemble([db, quorum, entry, runner], [dcs, cluster, writes, pool, near], generator = runner, talks = [to(near, label = "transactions", local = True)],
                     extra = database_host(db, huge_pages = cluster.huge_pages))
 
 work = step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner, address = st.runner.first(), url(st.pgbouncer.first().ip, POOL)
+    runner, address = st.runner.first(), url("127.0.0.1", POOL)
 
     result = banking(ctx, runner, address, client, i.accounts, i.vus, i.duration, work)
 
@@ -44,7 +49,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 banking_patroni_pgbouncer = test(
-    "stroppy/banking-patroni-pgbouncer", "1.0.11",
+    "stroppy/banking-patroni-pgbouncer", "1.0.12",
     inputs = [postgres_fields.version, sync, banking_fields.accounts, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [work],
     measures = [tps, qps, latency, errors], score = tps,

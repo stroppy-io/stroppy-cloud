@@ -6,10 +6,10 @@ REPORT = json.encode({"workload_reports": [{"kind": "tpch.benchmark", "status": 
 
 def test_the_stand():
     st = t.stand(tpch_cockroach_cluster, inputs = {})
-    t.eq([st.cockroach.count, st.haproxy.count], [3, 1])
+    t.eq([st.cockroach.count, st.haproxy.count, st.balancer.count], [3, 2, 1])
 
 def test_the_load_goes_to_the_proxy():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 10})
     t.run(tpch_cockroach_cluster, ctx)
     call = t.calls(ctx, "container")[-1]
-    t.eq([call["args"][call["args"].index("--streams") + 1] == "3", ":26257/" in str(call)], [True, True])
+    t.eq([call["args"][call["args"].index("--streams") + 1] == "3", "127.0.0.1:26257/" in str(call)], [True, True])

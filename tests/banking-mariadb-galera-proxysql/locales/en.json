@@ -1,6 +1,6 @@
 {
   "title": "Banking on MariaDB with Galera behind ProxySQL",
-  "about": "Transfers money between accounts and then checks that none was lost. Three servers certify every transaction together, the load goes to one of them. ProxySQL stands in front and sends the load to the primary.",
+  "about": "Transfers money between accounts and then checks that none was lost. Three servers certify every transaction together, the load goes to one of them; the journals lie on disks of their own. Two machines with ProxySQL stand in front and send the load to the primary.",
   "steps.work": "Load, transfers and check",
   "files.report": "stroppy report",
   "sections.results": "Results",

@@ -6,7 +6,7 @@ REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.benchm
 
 def test_the_stand():
     st = t.stand(tpcds_ydb_block, inputs = {})
-    t.eq([st.ydb_storage.count, st.ydb.count], [8, 3])
+    t.eq([st.ydb_storage.count, st.ydb.count], [10, 3])
 
 def test_the_load_goes_to_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"whole": False})

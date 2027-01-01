@@ -1,6 +1,6 @@
 {
   "title": "TPC-H on PostgreSQL with Patroni behind PgBouncer",
-  "about": "Twenty-two analytic queries. Three servers under Patroni and a pooler in front of them.",
+  "about": "Twenty-two analytic queries. Three servers under Patroni. Two entry machines hold HAProxy, which finds the primary, and PgBouncer, which lends its few connections to many clients.",
   "inputs.sync": "Synchronous standbys",
   "hints.sync": "How many standbys a commit waits for.",
   "steps.bench": "Load and benchmark",

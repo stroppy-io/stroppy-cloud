@@ -5,10 +5,10 @@ REPORT = json.encode({"errors": {"terminal_errors": 0}, "metrics": {"tps": {"tot
 
 def test_the_stand():
     st = t.stand(banking_cockroach_cluster, inputs = {})
-    t.eq([st.cockroach.count, st.haproxy.count], [3, 1])
+    t.eq([st.cockroach.count, st.haproxy.count, st.balancer.count], [3, 2, 1])
 
 def test_the_load_goes_to_the_proxy():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(banking_cockroach_cluster, ctx)
     call = t.calls(ctx, "container")[-1]
-    t.eq(["--accounts" in call["args"], ":26257/" in str(call)], [True, True])
+    t.eq(["--accounts" in call["args"], "127.0.0.1:26257/" in str(call)], [True, True])
