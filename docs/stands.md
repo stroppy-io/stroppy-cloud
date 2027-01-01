@@ -32,7 +32,7 @@
 | MariaDB 11.8, `tpcc-mariadb-galera-proxysql` | то же | — | то же |
 | CockroachDB 26.3, `tpcc-cockroach-cluster` | 5 × 32/256, `data` 2 604 ГБ | — | 2 × 8/16: HAProxy |
 | YDB 26.3, `tpcc-ydb-block` | хранение 10 × 6/48, `data` 930 ГБ; запросы 3 × 32/256 | — | клиент сам распределяет запросы |
-| Picodata 26.2, `tpcc-picodata-cluster` | 9 × 52/416, `data` 1 302 ГБ | голосующие 3 × 2/4 | 2 × 8/16: HAProxy |
+| Picodata 26.2, `tpcc-picodata-cluster` | 9 × 48/384, `data` 1 302 ГБ | голосующие 3 × 2/4 | 2 × 8/16: HAProxy |
 
 **PostgreSQL, OrioleDB.** Patroni с `synchronous_mode: quorum`: коммит ждёт
 любую одну из двух реплик, как большинство в MySQL и CockroachDB. HAProxy
