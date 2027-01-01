@@ -7,7 +7,7 @@ load("stroppy/protocols@v1", "NAMES")
 load("stroppy/std@v1", "assemble")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
      stroppy_fields = "fields")
-load("stroppy/tpcc@v1", "ceiling", "latency", "load_data", "measure_rate", "tpmc", "transaction_metrics", "values",
+load("stroppy/tpcc@v1", "ceiling", "latency", "load_data", "measure_rate", "response", "tpmc", "transaction_metrics", "values",
      tpcc_fields = "fields")
 
 outside = external_fields()
@@ -36,15 +36,15 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_external = test(
-    "stroppy/tpcc-external", "1.0.15",
+    "stroppy/tpcc-external", "1.0.16",
     inputs = [protocol, outside.dsn, outside.drop_tables, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     rules = [rule("!root.procedures || !(root.protocol in ['picodata', 'ydb'])", "no_procedures"),
              rule("root.terminals != 'strict' || root.protocol != 'picodata'", "no_strict_terminals")],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,
+    measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,
     system = lambda i: {NAMES[i.protocol]: "external"},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, tpcc_fields.procedures, protocol])],
     metrics = transaction_metrics,
     files = [report], failures = stroppy_failures,
-    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
+    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )

@@ -26,7 +26,7 @@ def test_the_journal_lies_on_a_disk_of_its_own():
     st = t.stand(tpcc_patroni, inputs = {}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 279, "wal": 93}}})
     first = st.db.first()
     text = st.postgres.files(first)["/etc/stroppy/patroni.yml"]
-    t.eq("  basebackup:\n  - waldir: /var/lib/postgresql/wal/pg_wal" in text, True)
+    t.eq("  basebackup:\n  - checkpoint: fast\n  - waldir: /var/lib/postgresql/wal/pg_wal" in text, True)
     t.eq("chown postgres:postgres /var/lib/postgresql/wal" in st.postgres.files(first)["/etc/stroppy/start.sh"], True)
     t.eq("max_wal_size = 47616MB" in st.postgres.files(first)["/etc/stroppy/postgresql.conf"], True)
 
@@ -55,7 +55,7 @@ def test_etcd_and_the_proxy_give_all_their_metrics():
     t.eq("option socket-stats\n" in list(st.haproxy.files(st.front.first()).values())[0], True)
 
 PACED = json.encode({"errors": {}, "metrics": {"iteration_duration": {"percentiles": {"p99": 7200000}}}, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {
-    "tpm_c": 123000, "paced": True, "transactions": [{"name": "payment", "p99_ms": 9}, {"name": "new_order", "p99_ms": 41}], "pacing": {"ceiling_fraction": 0.95},
+    "tpm_c": 123000, "paced": True, "transactions": [{"name": "payment", "p99_ms": 9}, {"name": "new_order", "p90_ms": 12, "p99_ms": 41}], "pacing": {"ceiling_fraction": 0.95},
 }}]})
 
 def test_strict_terminals_warm_up_inside_the_measurement():
@@ -72,7 +72,7 @@ def test_a_paced_run_answers_by_its_transactions():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": PACED}, inputs = {"terminals": "strict"})
     t.run(tpcc_patroni, ctx)
     got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
-    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "latency_p99_ms", "ceiling_percent"]], [123000, 41, 95.0])
+    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "response_p90_ms", "latency_p99_ms", "ceiling_percent"]], [123000, 12, 41, 95.0])
 
 # What stroppy 6.8 writes for strict terminals: no transactions, no tpm_c, the
 # rate in `pacing`; an iteration is a worker's whole life.
@@ -80,14 +80,17 @@ STRICT = json.encode({"errors": {"terminal_errors": 2}, "metrics": {
     "iteration_duration": {"count": 256, "bounds": [30000, 60000], "bucket_counts": [0, 0, 256], "percentiles": {"p99": 60000}},
     "tpcc_new_order_duration": {"count": 100, "bounds": [10, 20, 40], "bucket_counts": [50, 48, 2, 0], "percentiles": {"p99": 40}},
 }, "workload_reports": [{"kind": "tpcc.compliance", "status": "ok", "data": {
-    "paced": True, "tpm_c": 0, "transactions": None, "pacing": {"measured_tpmc": 48712.6, "ceiling_fraction": 0.379},
+    "paced": True, "tpm_c": 0, "transactions": None, "pacing": {"measured_tpmc": 48712.6, "ceiling_fraction": 0.379, "transactions": [{"name": "new_order"}, {"name": "payment"}]},
+    "terminal_model": {"statistics": {"transactions": [{"p90_seconds": 0.02}, {"p90_seconds": 0.01}]}},
 }}]})
 
 def test_strict_terminals_answer_by_their_pacing():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": STRICT}, inputs = {"terminals": "strict"})
     t.run(tpcc_patroni, ctx)
     got = {str(measure): value for measure, value in t.calls(ctx, "record")[0]["values"].items()}
-    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "latency_p99_ms", "ceiling_percent", "errors"]], [48712.6, 30.0, 37.9, 2])
+    t.eq([got['<measure "%s">' % key] for key in ["tpmc", "response_p90_ms", "ceiling_percent", "errors"]], [48712.6, 20.0, 37.9, 2])
+    # The histogram holds the warm-up too: no number is better than that one.
+    t.eq('<measure "latency_p99_ms">' in got, False)
 
 def test_without_pauses_the_load_is_what_it_was():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"warmup": minutes(5)})

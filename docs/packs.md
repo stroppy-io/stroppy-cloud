@@ -362,8 +362,10 @@ absent; nothing is inferred from throughput.
   of stroppy for every terminal, `vus` connections.
 
 The way is a facet, and runs of different ways are neither compared nor
-ranked together. With pauses the latency is New-Order's own from the
-compliance report: an iteration there holds the pauses. `warmup` runs before
+ranked together. `response_p90_ms` is New-Order's own answer from the
+compliance report, the one the standard limits to five seconds; it leaves the
+warm-up out. With pauses `latency_p99_ms` is New-Order's too, an iteration
+there holds the pauses; `strict` does not report it. `warmup` runs before
 the measurement and stays out of the result.
 
 ## Windows of a run

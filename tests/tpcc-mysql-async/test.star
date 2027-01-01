@@ -6,7 +6,7 @@ load("stroppy/mysql@v1", "client", "lag_metrics", "mysql", "url", mysql_fields =
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
      stroppy_fields = "fields")
-load("stroppy/tpcc@v1", "ceiling", "gigabytes", "latency", "load_data", "measure_rate", "tpmc", "transaction_metrics", "values",
+load("stroppy/tpcc@v1", "ceiling", "gigabytes", "latency", "load_data", "measure_rate", "response", "tpmc", "transaction_metrics", "values",
      tpcc_fields = "fields")
 
 def stand(i, env):
@@ -32,13 +32,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_mysql_async = test(
-    "stroppy/tpcc-mysql-async", "1.0.9",
+    "stroppy/tpcc-mysql-async", "1.0.10",
     inputs = [mysql_fields.version, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,
+    measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,
     system = lambda i: {"MySQL": i.version},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, tpcc_fields.procedures], partition = [hw_class()])],
     metrics = transaction_metrics + mysql_metrics + lag_metrics,
     files = [report], failures = stroppy_failures,
-    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
+    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )

@@ -2,7 +2,7 @@
 # When to do either, and which number is the result, the test says.
 load("@source", "metric")
 load("@test", "input", "measure", "minutes")
-load("stroppy/stroppy@v1", "OUT", "p99_of", "part", "stroppy", "transaction_metrics_of", iteration_latency = "latency", load_values = "values")
+load("stroppy/stroppy@v1", "OUT", "part", "stroppy", "transaction_metrics_of", iteration_latency = "latency", load_values = "values")
 
 # How the terminals of a warehouse work. stress: `vus` users without pauses.
 # strict: ten terminals a warehouse with the pauses of the standard; `vus` is
@@ -39,6 +39,8 @@ _responses = "sum by (le) (%s)" % " or ".join(['label_replace(sum by (le) (rate(
     ("stock_level", "stroppy_tpcc_stock_level_duration_bucket"),
 ]])
 latency = measure("latency_p99_ms", unit = "ms", better = "lower", series = metric("histogram_quantile(0.99, %s)" % _responses))
+# What the standard limits: nine New-Orders of ten in five seconds.
+response = measure("response_p90_ms", unit = "ms", better = "lower")
 transaction_metrics = transaction_metrics_of(_responses)
 
 def _script(procedures):
@@ -81,14 +83,20 @@ def values(report):
     rate = compliance.get("tpm_c") or pacing.get("measured_tpmc")
     if rate:
         out[tpmc] = rate
+    listed = [one for one in compliance.get("transactions") or [] if one["name"] == "new_order"]
+    if listed and listed[0].get("p90_ms"):
+        out[response] = listed[0]["p90_ms"]
     if compliance.get("paced"):
-        # New-Order's own: its response time, without the pauses. Strict
-        # terminals list no transactions: theirs is the histogram's, warm-up included.
+        # An iteration holds the pauses: New-Order's own answer. Strict
+        # terminals give its 90th percentile alone; their histogram holds the
+        # warm-up too, a cold cache among the answers.
         out.pop(latency, None)
-        listed = [one["p99_ms"] for one in compliance.get("transactions") or [] if one["name"] == "new_order" and one.get("p99_ms")]
-        p99 = listed[0] if listed else p99_of(report, "tpcc_new_order_duration")
-        if p99:
-            out[latency] = p99
+        if listed and listed[0].get("p99_ms"):
+            out[latency] = listed[0]["p99_ms"]
+        observed = ((compliance.get("terminal_model") or {}).get("statistics") or {}).get("transactions") or []
+        for one, seen in zip(pacing.get("transactions") or [], observed):
+            if one["name"] == "new_order" and seen.get("p90_seconds"):
+                out[response] = seen["p90_seconds"] * 1000
         share = pacing.get("ceiling_fraction")
         if share:
             out[ceiling] = share * 100

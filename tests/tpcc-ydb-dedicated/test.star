@@ -5,7 +5,7 @@ load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/std@v1", "assemble")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
      stroppy_fields = "fields")
-load("stroppy/tpcc@v1", "ceiling", "latency", "load_data", "measure_rate", "tpmc", "transaction_metrics", "values",
+load("stroppy/tpcc@v1", "ceiling", "latency", "load_data", "measure_rate", "response", "tpmc", "transaction_metrics", "values",
      tpcc_fields = "fields")
 load("stroppy/ydb-managed@v1", "client", "dedicated", "url", ydb_fields = "fields")
 
@@ -30,13 +30,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_ydb_dedicated = test(
-    "stroppy/tpcc-ydb-dedicated", "1.0.7",
+    "stroppy/tpcc-ydb-dedicated", "1.0.8",
     inputs = [ydb_fields.preset, ydb_fields.nodes, ydb_fields.storage_groups, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,
+    measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,
     system = lambda i: {"Managed YDB": "%s x%d" % (i.preset, i.nodes)},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.terminals, ydb_fields.preset, ydb_fields.nodes])],
     metrics = transaction_metrics,
     files = [report], failures = stroppy_failures,
-    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
+    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )

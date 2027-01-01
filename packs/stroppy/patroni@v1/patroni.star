@@ -59,7 +59,10 @@ def _patroni_text(m, engine, dcs, sync, members, settings, wal):
         out += ['        max_wal_senders: "10"', '        max_replication_slots: "10"', '        max_locks_per_transaction: "64"', '        wal_keep_size: "2048MB"']
     out += [
         "postgresql:", "  listen: 0.0.0.0:%d" % PORT, "  connect_address: %s:%d" % (m.ip, PORT), "  data_dir: %s/pgdata" % DATA,
-        "  bin_dir: " + engine.bin_dir] + (["  basebackup:"] + waldir if wal else []) + [
+        "  bin_dir: " + engine.bin_dir,
+        # A copy begins with a checkpoint. Left alone it is spread over minutes, as
+        # the server's own ones are, and the standbys wait for it.
+        "  basebackup:", "  - checkpoint: fast"] + waldir + [
         "  custom_conf: " + CONF, "  parameters:", "    hba_file: " + HBA,
         "  authentication:",
         "    superuser:", "      username: " + login.user, '      password: "%s"' % login.password,

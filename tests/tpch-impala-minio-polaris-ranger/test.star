@@ -81,7 +81,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpch_impala_minio_polaris_ranger = test(
-    "stroppy/tpch-impala-minio-polaris-ranger", "1.0.14",
+    "stroppy/tpch-impala-minio-polaris-ranger", "1.0.15",
     inputs = [tpch_fields.scale_factor, tpch_fields.mode, stroppy_fields.query_timeout],
     rules = tpch_rules,
     stand = stand, run = run, steps = [fill, gather, work],

@@ -7,7 +7,7 @@ load("stroppy/picodata@v1", "client", "instances_for", "picodata", "url", picoda
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "progress_of", "qps", "tps", stroppy_failures = "failures",
      stroppy_fields = "fields")
-load("stroppy/tpcc@v1", "ceiling", "gigabytes", "latency", "load_data", "measure_rate", "tpmc", "transaction_metrics", "values",
+load("stroppy/tpcc@v1", "ceiling", "gigabytes", "latency", "load_data", "measure_rate", "response", "tpmc", "transaction_metrics", "values",
      tpcc_fields = "fields")
 
 SQL = 4300 # the instances take 4327 and the ports after it
@@ -37,13 +37,13 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_picodata = test(
-    "stroppy/tpcc-picodata", "1.0.10",
+    "stroppy/tpcc-picodata", "1.0.11",
     inputs = [picodata_fields.version, tpcc_fields.warehouses, tpcc_fields.paced_terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors, ceiling], score = tpmc,
+    measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,
     system = lambda i: {"Picodata": i.version, "HAProxy": HAPROXY},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses, tpcc_fields.paced_terminals], partition = [hw_class()])],
     metrics = transaction_metrics + picodata_metrics + haproxy_metrics,
     files = [report], failures = stroppy_failures,
-    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(latency.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
+    pages = pages(results = section("results", grid(stat(tpmc.value()), stat(response.value()), stat(errors.value())), chart(tpmc.series()), chart(latency.series()))),
 )
