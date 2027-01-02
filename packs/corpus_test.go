@@ -179,6 +179,7 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 					requireObserved(t, bound)
 					requireReadAhead(t, bound)
 					requireKeptAlive(t, loaded.Thread, bound)
+					requirePatient(t, loaded.Thread, bound)
 					requireWritten(t, loaded.Thread, bound)
 					requireLent(t, loaded.Thread, bound)
 				})
@@ -337,6 +338,42 @@ func requireKeptAlive(t *testing.T, thread *starlark.Thread, bound *bind.Bound) 
 				require.NoError(t, err)
 				require.Less(t, seconds, idleLimit, "%s of %s", knob, machine.Name)
 			}
+		}
+	}
+}
+
+// silence is how long a machine of Yandex Cloud was seen to lose its TCP while
+// it carried the interconnect of a Greenplum: eight minutes at the most.
+const silence = 480
+
+// requirePatient holds the machines of the Greenplum family to keeping a
+// connection through such a silence: the segment that gives up sooner ends a
+// query of a run that is half a day old.
+func requirePatient(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
+	t.Helper()
+
+	for _, setting := range bound.Stand.Hosts {
+		serves := slices.ContainsFunc(bound.Stand.Services, func(service *abi.Service) bool {
+			return strings.HasPrefix(service.Key, "mpp_") && service.On.Role == setting.On.Role
+		})
+		if setting.Kind != "sysctl" || !serves {
+			continue
+		}
+
+		for _, machine := range decl.Select(bound.Roles[setting.On.Role.Key], setting.On) {
+			result, err := starlark.Call(thread, setting.ValuesFn, starlark.Tuple{decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)}, nil)
+			require.NoError(t, err)
+
+			values, err := decl.SysctlValues(result)
+			require.NoError(t, err)
+
+			probes, err := strconv.Atoi(values["net.ipv4.tcp_keepalive_probes"])
+			require.NoError(t, err)
+
+			interval, err := strconv.Atoi(values["net.ipv4.tcp_keepalive_intvl"])
+			require.NoError(t, err)
+
+			require.Greater(t, probes*interval, 2*silence, "keepalive of %s", machine.Name)
 		}
 	}
 }

@@ -126,7 +126,11 @@ def _kernel(m, instances, queries):
         "vm.dirty_ratio": 10 if small else _most(1, 409600 // ram), "vm.dirty_background_ratio": 3 if small else _most(1, 153600 // ram),
         "vm.max_map_count": 262144, "vm.nr_hugepages": 0, "vm.min_free_kbytes": ram * 1024 * 3 // 100, "kernel.sem": "250 32000 100 128",
         "fs.file-max": 2097152, "fs.aio-max-nr": 1048576, "net.core.somaxconn": 4096, "net.core.rmem_max": 16777216, "net.core.wmem_max": 16777216,
-        "net.ipv4.tcp_keepalive_time": 60, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
+        # Under the interconnect's flood a machine of the cloud loses its TCP for
+        # up to eight minutes, while the query goes on over UDP. A connection is
+        # asked every 30 seconds and given up after twenty minutes, a new one is
+        # tried for as long as gp_segment_connect_timeout lets it.
+        "net.ipv4.tcp_keepalive_time": 60, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 40, "net.ipv4.tcp_syn_retries": 9,
     }
 
 def mpp(coordinator, segments, engine, version, standby = None, key = "mpp", data = "data", per_host = 0, clients = 100, queries = 0, settings = {}):

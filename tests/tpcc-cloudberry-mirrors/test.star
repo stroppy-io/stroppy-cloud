@@ -38,7 +38,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcc_cloudberry_mirrors = test(
-    "stroppy/tpcc-cloudberry-mirrors", "1.0.18",
+    "stroppy/tpcc-cloudberry-mirrors", "1.0.19",
     inputs = [fields.version, hosts, tpcc_fields.warehouses, tpcc_fields.terminals, stroppy_fields.vus, stroppy_fields.duration, tpcc_fields.warmup, tpcc_fields.procedures],
     stand = stand, run = run, steps = [fill, work],
     measures = [tpmc, tps, qps, response, latency, errors, ceiling], score = tpmc,

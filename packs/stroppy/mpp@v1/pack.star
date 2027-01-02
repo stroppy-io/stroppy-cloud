@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/mpp",
-    version = "1.0.11",
+    version = "1.0.12",
     abi = 1,
     locales = "locales",
     deps = {
