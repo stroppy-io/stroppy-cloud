@@ -56,6 +56,15 @@ mkdir -p /etc/ceph /var/run/ceph
   echo "mon_data = /$FIRST/mon"
   echo "[mgr]"
   echo "mgr_data = /$FIRST/mgr"
+  # The cloud reports its volumes as spinning, and a container can't ask about
+  # them: Ceph would give a disk one queue and count on 315 operations a
+  # second. These are its own figures for solid-state disks.
+  echo "[osd]"
+  echo "bluestore_debug_enforce_settings = ssd"
+  echo "osd_op_num_shards = 8"
+  echo "osd_op_num_threads_per_shard = 2"
+  echo "osd_mclock_max_capacity_iops_hdd = 21500"
+  echo "osd_mclock_max_sequential_bandwidth_hdd = 1200M"
 } > /etc/ceph/ceph.conf
 printf '[client.admin]\\n\\tkey = %s\\n\\tcaps mds = "allow *"\\n\\tcaps mgr = "allow *"\\n\\tcaps mon = "allow *"\\n\\tcaps osd = "allow *"\\n' "$ADMIN_KEY" > /etc/ceph/ceph.client.admin.keyring
 

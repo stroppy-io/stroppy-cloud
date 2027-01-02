@@ -17,6 +17,12 @@ def test_the_head_plans_and_the_workers_work():
     worker = st.impala_worker.cmd(st.engine.first())
     t.eq(["-is_executor=false" in st.impala.cmd(st.head.first()), "-is_coordinator=false" in worker, "-mem_limit=230gb" in worker], [True, True, True])
 
+def test_the_cloud_disks_are_not_taken_for_spinning_ones():
+    st = t.stand(tpch_impala_ceph_lakekeeper, inputs = {})
+    node = st.ceph.files["/node.sh"]
+    t.eq(["bluestore_debug_enforce_settings = ssd" in node, "osd_op_num_shards = 8" in node], [True, True])
+    t.eq("-num_io_threads_per_rotational_disk=8" in st.impala_worker.cmd(st.engine.first()), True)
+
 def test_loads_then_gathers_statistics_then_asks():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"mode": "pass"})
     t.run(tpch_impala_ceph_lakekeeper, ctx)

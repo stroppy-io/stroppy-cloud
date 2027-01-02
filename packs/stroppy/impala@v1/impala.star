@@ -123,6 +123,8 @@ def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", cat
             "-is_executor=false" if leads else "-is_coordinator=false",
             "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
             "-mem_limit=%dgb" % limit(m, leads), "-scratch_dirs=/tmp:%dG" % scratch_gb,
+            # The cloud reports its volumes as spinning, which get one thread; a solid-state disk gets eight.
+            "-num_io_threads_per_rotational_disk=8",
         ] + ([
             "-mt_dop_auto_fallback=true", "-fair_scheduler_allocation_path=" + _conf + "fair-scheduler.xml", "-llama_site_path=" + _conf + "llama-site.xml",
             "-default_query_options=default_file_format=parquet,default_transactional_type=insert_only,mt_dop=%d" % threads(example(m)),
