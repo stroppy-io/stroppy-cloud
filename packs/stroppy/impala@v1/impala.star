@@ -2,7 +2,7 @@
 # state and its catalogue, and executors over a role: one coordinator serves
 # ten of them and more. Its catalog, its storage and its metastore are handed
 # to it.
-load("@stand", "service")
+load("@stand", "host", "service")
 load("@test", "pick")
 load("stroppy/hive-metastore@v1", "site")
 load("stroppy/iceberg@v1", "address_of")
@@ -18,6 +18,7 @@ _catalogs = ["tpcds_rest", "tpch_rest"]
 # One image holds every daemon.
 _image = "apache/impala:" + VERSION + "-impalad_coord_exec"
 _conf, _bin = "/opt/impala/conf/", "/opt/impala/bin/"
+_scratch = "/scratch"
 _entry = [_bin + "daemon_entrypoint.sh"]
 _web, _state_web, _catalog_web = 25000, 25010, 25020
 _peers, _state, _catalog_port, _state_reader, _catalog_reader = 27000, 24000, 26000, 23000, 23020
@@ -47,12 +48,13 @@ def _least(a, b):
 def _most(a, b):
     return a if a > b else b
 
-def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", catalog_heap_gb = 2, scratch_gb = 15, queries = 1):
+def impala(head, on, scratch, catalog, s3, access, metastore, bucket, key = "impala", catalog_heap_gb = 2, queries = 1):
     """head: a role of one machine that plans the queries and hands out the
-    results. on: a role, the executors. catalog: as the head sees it. s3:
-    doors(...) to the storage on both roles. metastore: a hive-metastore on the
-    head. bucket: where the tables of its own lie. scratch_gb: how much of the
-    system disk big sorts and joins may take. queries: how many run at once.
+    results. on: a role, the executors. scratch: the key of their disk, mounted
+    at /<key>, for sorts and joins that outgrow the memory. catalog: as the
+    head sees it. s3: doors(...) to the storage on both roles. metastore: a
+    hive-metastore on the head. bucket: where the tables of its own lie.
+    queries: how many run at once.
     Each may take its share of an executor, and one that does not fit waits:
     without it a query reserves nearly the whole node and the next one fails."""
     lead = head.first()
@@ -122,7 +124,7 @@ def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", cat
             "-hostname=" + m.ip, "-state_store_host=%s" % state.on(lead).ip, "-catalog_service_host=%s" % names.on(lead).ip,
             "-is_executor=false" if leads else "-is_coordinator=false",
             "-use_local_catalog=true", "-mem_limit_includes_jvm=true",
-            "-mem_limit=%dgb" % limit(m, leads), "-scratch_dirs=/tmp:%dG" % scratch_gb,
+            "-mem_limit=%dgb" % limit(m, leads), "-scratch_dirs=" + ("/tmp:15G" if leads else _scratch),
             # The cloud reports its volumes as spinning, which get one thread; a solid-state disk gets eight.
             "-num_io_threads_per_rotational_disk=8",
         ] + ([
@@ -148,6 +150,7 @@ def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", cat
             name, on = where, image = _image, entrypoint = _entry, cmd = lambda m: work(m, leads), ports = [PORT, _peers, _web, _state_reader] if leads else [_peers, _web, _state_reader],
             restart = "always", ulimits = {"nofile": 1048576}, after = after, env = lambda m: env(heap(m, leads)),
             files = lambda m: files(m) | (pool(m) if leads else {}), ready = _healthy(_web), scrape = ":%d/metrics_prometheus" % _web,
+            mounts = {} if leads else {_scratch: scratch + "/impala"},
         )
 
     worker = node(key + "_worker", on, False, [names, s3.at(on).service])
@@ -156,7 +159,9 @@ def impala(head, on, catalog, s3, access, metastore, bucket, key = "impala", cat
     seen = to(catalog, label = "table metadata", local = True)
     keeper = product(state, _state)
     memory = product(names, _catalog_port, talks = [to(keeper, label = "cluster state", local = True), to(metastore, label = "table names", local = True), seen])
-    workers = product(worker, _peers, on = on, cluster = struct(port = _peers, label = "exchange"), talks = [to(keeper, label = "cluster state"), to(s3.at(on), label = "data", local = True)])
+    # The image runs as impala (1000).
+    owned = host.dir("/%s/stroppy/impala" % scratch, mode = "0750", owner = "1000:1000", on = on)
+    workers = product(worker, _peers, on = on, items = [owned], cluster = struct(port = _peers, label = "exchange"), talks = [to(keeper, label = "cluster state"), to(s3.at(on), label = "data", local = True)])
     return product(
         server, PORT, items = keeper.items + memory.items + workers.items, on = head,
         talks = [to(workers, label = "parts of the queries"), to(keeper, label = "cluster state", local = True), to(memory, label = "table definitions", local = True), seen,

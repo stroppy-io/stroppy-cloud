@@ -15,7 +15,7 @@ def test_the_head_plans_and_the_workers_work():
     large = {"vcpu": 32, "ram_gb": 256}
     st = t.stand(tpch_impala_ceph_lakekeeper, machines = {"engine": large})
     worker = st.impala_worker.cmd(st.engine.first())
-    t.eq(["-is_executor=false" in st.impala.cmd(st.head.first()), "-is_coordinator=false" in worker, "-mem_limit=230gb" in worker], [True, True, True])
+    t.eq(["-is_executor=false" in st.impala.cmd(st.head.first()), "-is_coordinator=false" in worker, "-mem_limit=230gb" in worker, "-scratch_dirs=/scratch" in worker], [True, True, True, True])
 
 def test_the_cloud_disks_are_not_taken_for_spinning_ones():
     st = t.stand(tpch_impala_ceph_lakekeeper, inputs = {})

@@ -29,7 +29,8 @@ def stand(i, env):
     # The catalog in three copies, its database in as many, and who leads it.
     meta   = role("meta", count = 3, disks = [disk("data", need = 30, cls = "ssd", mount = "/data")])
     head   = role("head")  # plans the queries, works on none
-    engine = role("engine", count = 3)
+    # Sorts and joins that outgrow the memory go to a disk of the executor.
+    engine = role("engine", count = 3, disks = [disk("scratch", need = i.scale_factor / 3 + 30, cls = "ssd", mount = "/scratch")])
     runner = role("runner", generator = True)
 
     # Whoever asks a service of several machines asks a proxy of its own: it
@@ -45,7 +46,7 @@ def stand(i, env):
     asked   = doors([head, runner], kept, port = WAREHOUSE.port, key = "catalog", check = kept.healthy, metrics_port = 8406)
     catalog = through(kept, asked.at(head))
     hms     = metastore(on = head.first(), s3 = s3.at(head), bucket = WAREHOUSE.bucket)
-    sql     = impala(head = head, on = engine, catalog = catalog, s3 = s3, access = access, metastore = hms, bucket = WAREHOUSE.bucket, queries = i.streams if i.whole else 1)
+    sql     = impala(head = head, on = engine, scratch = "scratch", catalog = catalog, s3 = s3, access = access, metastore = hms, bucket = WAREHOUSE.bucket, queries = i.streams if i.whole else 1)
 
     return assemble([nodes, meta, head, engine, runner], [dcs, store, db, objects, s3, kept, asked, hms, sql], generator = runner,
                     talks = [to(sql, label = "queries"), to(asked.at(runner), label = "commits", local = True), to(s3.at(runner), label = "parquet files", local = True)],
@@ -80,7 +81,7 @@ def run(ctx, i, st):
     ctx.record(values(done))
 
 tpcds_impala_seaweedfs_polaris = test(
-    "stroppy/tpcds-impala-seaweedfs-polaris", "1.0.30",
+    "stroppy/tpcds-impala-seaweedfs-polaris", "1.0.31",
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [fill, gather, work],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds, write_seconds, loaded_bytes], score = [qphds, power_seconds, pass_seconds],

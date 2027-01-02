@@ -15,7 +15,7 @@ def test_the_head_plans_and_the_workers_work():
     large = {"vcpu": 32, "ram_gb": 256}
     st = t.stand(tpch_impala_seaweedfs_lakekeeper, machines = {"engine": large})
     worker = st.impala_worker.cmd(st.engine.first())
-    t.eq(["-is_executor=false" in st.impala.cmd(st.head.first()), "-is_coordinator=false" in worker, "-mem_limit=230gb" in worker], [True, True, True])
+    t.eq(["-is_executor=false" in st.impala.cmd(st.head.first()), "-is_coordinator=false" in worker, "-mem_limit=230gb" in worker, "-scratch_dirs=/scratch" in worker], [True, True, True, True])
 
 def test_loads_then_gathers_statistics_then_asks():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"mode": "pass"})
