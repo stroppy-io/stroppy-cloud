@@ -38,7 +38,7 @@ def run(ctx, i, st):
     ctx.record(values(result))
 
 tpcds_ydb_mirror = test(
-    "stroppy/tpcds-ydb-mirror", "1.0.11",
+    "stroppy/tpcds-ydb-mirror", "1.0.12",
     inputs = [ydb_fields.version, compute_nodes, tpcds_fields.scale_factor, tpcds_fields.streams, tpcds_fields.whole, stroppy_fields.query_timeout],
     stand = stand, run = run, steps = [bench],
     measures = [qphds, queries_per_hour, power_seconds, throughput_seconds, maintenance_seconds, pass_seconds], score = [qphds, power_seconds, pass_seconds],

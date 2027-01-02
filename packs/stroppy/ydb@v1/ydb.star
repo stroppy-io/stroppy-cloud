@@ -9,6 +9,9 @@ _storage_port, _interconnect, _monitor = 2135, 19001, 8765
 _public = 8775 # the metrics of the database itself, on the storage node and after it
 _conf, _state = "/opt/ydb/cfg/config.yaml", "/ydb_data"
 VERSIONS = {"26.3": "26.3.1.14", "26.2": "26.2.1.14", "26.1": "26.1.1.22", "25.4": "25.4.1.15"}
+# How YDB treats a disk. It lets four requests at a time to an SSD and 128 to
+# an NVMe drive; a cloud volume, like the latter, is fast only with a queue.
+_drive, _pool = "NVME", "nvme"
 # Machines an erasure needs, nodes that keep its state storage, the groups' width.
 _erasures = {"none": (1, 0, 1), "block-4-2": (8, 5, 8), "mirror-3-dc": (9, 9, 9)}
 
@@ -63,10 +66,10 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     def config(m, kind):
         shift = together if kind == "COMPUTE" else 0
         nodes = store.on(storage).instances()
-        drive = "\n".join(["  - path: %s/pdisk-%d.data\n    type: SSD" % (_state, n + 1) for n in range(drives)])
+        drive = "\n".join(["  - path: %s/pdisk-%d.data\n    type: %s" % (_state, n + 1, _drive) for n in range(drives)])
         hosts = "\n".join(["- host: %s\n  node_id: %d\n  host_config_id: 1\n  port: %d\n  location:\n    data_center: '%s'\n    rack: 'rack-%d'" % (
             p.ip, n + 1, _interconnect, centre(p.machine, n, nodes), n + 1) for n, p in enumerate(nodes)])
-        domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _state + "/pdisk-1.data", "pdisk_category": "SSD"}]} for n in range(len(nodes))]
+        domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _state + "/pdisk-1.data", "pdisk_category": _drive}]} for n in range(len(nodes))]
         # A group takes eight of the nodes, however many there are.
         rings = [{"fail_domains": domains[:width]}]
         if erasure == "mirror-3-dc":
@@ -83,14 +86,14 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
         room = int(m.disk(data).gb) << 30
         return "\n".join([
             "static_erasure: " + erasure, "host_configs:", "- host_config_id: 1", "  drive:", drive, "hosts:", hosts,
-            "domains_config:", "  domain:", "  - name: Root", "    storage_pool_types:", "    - kind: ssd", "      pool_config:", "        box_id: 1",
-            "        erasure_species: " + erasure, "        kind: ssd", "        pdisk_filter:", "        - property:", "          - type: SSD",
+            "domains_config:", "  domain:", "  - name: Root", "    storage_pool_types:", "    - kind: " + _pool, "      pool_config:", "        box_id: 1",
+            "        erasure_species: " + erasure, "        kind: " + _pool, "        pdisk_filter:", "        - property:", "          - type: " + _drive,
             "        vdisk_kind: Default", "  state_storage:", "  - ssid: 1", "    ring:",
             "      node: [%s]" % ", ".join([str(n + 1) for n in range(len(nodes))]), "      nto_select: %d" % voters,
             "  security_config:", "    enforce_user_token_requirement: false", "blob_storage_config:",
             "  service_set: " + json.encode({"groups": [{"erasure_species": erasure, "rings": rings}]}),
             "channel_profile_config:", "  profile:", "  - profile_id: 0", "    channel:",
-        ] + ["    - erasure_species: %s\n      pdisk_category: 1\n      storage_pool_kind: ssd" % erasure] * 3 + [
+        ] + ["    - erasure_species: %s\n      pdisk_category: 1\n      storage_pool_kind: %s" % (erasure, _pool)] * 3 + [
             "actor_system_config:", "  use_auto_config: true", "  node_type: " + kind, "  cpu_count: %d" % (count if count > 1 else 1),
             "grpc_config:", "  port: %d" % PORT, "interconnect_config:", "  start_tcp: true", "monitoring_config:", "  monitoring_port: %d" % (_monitor + shift),
             "table_service_config:"] + heavy + ["  enable_query_service_spilling: true", "  spilling_service_config:", "    local_file_config:", "      enable: true",
@@ -121,8 +124,8 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     form = job(
         key + "_init", on = storage.first(), image = image, entrypoint = ["/bin/sh"], after = [store], files = lambda m: {_conf: config(m, "STORAGE")},
         cmd = lambda m: ["-c", ("set -e\nuntil /ydbd -s {0} admin blobstorage config init --yaml-file {1}; do sleep 5; done\n" +
-                                "until /ydbd -s {0} admin database {2} create ssd:{3}; do sleep 5; done\n").format(
-            "grpc://%s:%d" % (m.ip, _storage_port), _conf, database, groups)],
+                                "until /ydbd -s {0} admin database {2} create {3}:{4}; do sleep 5; done\n").format(
+            "grpc://%s:%d" % (m.ip, _storage_port), _conf, database, _pool, groups)],
     )
     server = service(
         key, on = compute, image = image, entrypoint = ["/bin/sh"], ports = [PORT, _interconnect + together, _monitor + together], after = [form],

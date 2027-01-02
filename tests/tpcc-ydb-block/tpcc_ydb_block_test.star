@@ -7,6 +7,12 @@ def test_the_stand():
     st = t.stand(tpcc_ydb_block, inputs = {})
     t.eq([st.ydb_storage.count, st.ydb.count], [10, 3])
 
+def test_the_disks_take_a_queue():
+    # An SSD gets four requests at a time from YDB, whatever the disk can do.
+    st = t.stand(tpcc_ydb_block, inputs = {})
+    conf = st.ydb_storage.files(st.storage.first())["/opt/ydb/cfg/config.yaml"]
+    t.eq([conf.count("type: NVME"), "SSD" in conf], [2, False])
+
 def test_the_load_goes_to_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
     t.run(tpcc_ydb_block, ctx)
