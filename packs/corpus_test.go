@@ -180,6 +180,7 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 					requireReadAhead(t, bound)
 					requireKeptAlive(t, loaded.Thread, bound)
 					requireWritten(t, loaded.Thread, bound)
+					requireLent(t, loaded.Thread, bound)
 				})
 			}
 		})
@@ -363,6 +364,64 @@ func requireWritten(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
 				if os.Getenv("STROPPY_PACK_SHOW_FILES") != "" {
 					t.Logf("%s@%s %s", service.Key, machine.Name, result)
 				}
+			}
+		}
+	}
+}
+
+// lentServer is one server in ProxySQL's file: its address and how many
+// connections the proxy may hold to it.
+var lentServer = regexp.MustCompile(`address="([0-9.]+)",.* max_connections=(\d+)`)
+
+// requireLent holds the proxies of a stand to a few connections per core of
+// each server, together: the clients wait in the proxy, not as a thousand
+// threads that fight for the server's cores.
+func requireLent(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
+	t.Helper()
+
+	defer decl.WithResolver(thread, boundAddresses{bound})()
+
+	const perCore, least = 4, 20
+
+	for _, service := range bound.Stand.Services {
+		files, isFunction := service.Files.(starlark.Callable)
+		if service.Key != "proxysql" || !isFunction {
+			continue
+		}
+
+		lent := map[string]int{}
+		proxies := decl.Select(bound.Roles[service.On.Role.Key], service.On)
+
+		for _, machine := range proxies {
+			value := decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)
+
+			result, err := starlark.Call(thread, files, starlark.Tuple{value}, nil)
+			require.NoError(t, err)
+
+			written, isDict := result.(*starlark.Dict)
+			require.True(t, isDict)
+
+			content, found, err := written.Get(starlark.String("/etc/proxysql.cnf"))
+			require.NoError(t, err)
+			require.True(t, found)
+
+			text, isText := starlark.AsString(content)
+			require.True(t, isText)
+
+			for _, server := range lentServer.FindAllStringSubmatch(text, -1) {
+				connections, err := strconv.Atoi(server[2])
+				require.NoError(t, err)
+
+				lent[server[1]] += connections
+			}
+		}
+
+		require.NotEmpty(t, lent, "%s names no server", service.Key)
+
+		for _, machine := range bound.All {
+			if connections, isServer := lent[machine.Value.IP]; isServer {
+				most := max(perCore*machine.Value.CPU, least) + len(proxies) - 1
+				require.LessOrEqual(t, connections, most, "%s over all the proxies", machine.Name)
 			}
 		}
 	}
